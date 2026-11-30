@@ -167,5 +167,5 @@ echo "  automasi/check.sh          → verifikasi cepat (lint+test+audit) sebelu
 echo "  automasi/check.sh --full   → verifikasi penuh + security-audit + design audit + graf"
 echo "  git commit / git push      → hook pre-commit & pre-push berjalan otomatis"
 echo
-echo "Selanjutnya: mulai modul Kotlin pertama (Fase 0). Automasi akan otomatis aktif."
+echo "Selanjutnya: lihat ROADMAP.md — Fase 1 (pencatatan aktivitas & aturan aplikasi)."
 echo -e "${GREEN}══════════════════════════════════════════════════════════${NC}"
