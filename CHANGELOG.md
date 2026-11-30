@@ -25,3 +25,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 - Menambahkan `.gitignore` (secret, build, output skill) dan `TOOLING.md`.
 - `PRODUCT.md` dibuat via `/impeccable init` (Platform: android; pengguna pilot = keluarga sendiri; merek prioritas Xiaomi/Oppo/Vivo/Samsung; batasan: gratis, bahasa Indonesia, tanpa pelacak).
 - `uv` + `graphify` CLI terpasang; `.graphifyignore` disiapkan (graf kode dibangun setelah modul Kotlin ada).
+
+### Automation
+- `bash automasi/setup.sh` — setup sekali: prasyarat, git hooks, config impeccable, graphify, verifikasi skill.
+- `automasi/check.sh` (+`--full`) — satu perintah verifikasi otomatis.
+- Git hooks (`pre-commit`, `pre-push`) via `.githooks/` (core.hooksPath).
+- GitHub Actions: `ci.yml` (docs guard + android + design-detector + graph), `release.yml` (APK), `maintenance.yml` (keep-alive + backup).
+- Dokumentasi: `AUTOMASI.md`.

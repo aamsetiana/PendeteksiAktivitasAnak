@@ -61,6 +61,8 @@ Proyek ini sudah memasang lima *agent skill* (lihat **`TOOLING.md`** untuk pemak
 | **graphify** | Memetakan keterkaitan modul/kontrak sebelum perubahan besar; `query`/`path`/`explain`. |
 
 > Ingat Larangan Keras (§5). Skill hanya membantu; keputusan tetap mengikuti dokumen ini.
+>
+> **Otomatisasi sudah aktif** — lihat **`AUTOMASI.md`**. Setup sekali: `bash automasi/setup.sh`. Verifikasi: `automasi/check.sh` (`--full` untuk audit lengkap). Git hooks & CI (`.github/workflows/`) menjalankan pemeriksaan otomatis.
 
 ---
 

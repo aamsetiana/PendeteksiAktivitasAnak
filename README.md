@@ -65,6 +65,7 @@ cp .env.example .env                           # Supabase/FCM (jangan commit)
 | [ROADMAP.md](ROADMAP.md) | Peta jalan & milestone |
 | [CHANGELOG.md](CHANGELOG.md) | Riwayat perubahan |
 | [TOOLING.md](TOOLING.md) | Agent skills terpasang (security-audit, impeccable, hallmark, ECC, graphify) |
+| [AUTOMASI.md](AUTOMASI.md) | Cara otomatisasi skill berjalan (git hooks, `check.sh`, CI, release, backup) |
 | [ADR/](ADR/) | Catatan keputusan arsitektur |
 
 ---
