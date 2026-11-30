@@ -1,0 +1,61 @@
+package id.penjagaanak.core.data.remote
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+// DTO kontrak API (lihat API.md). Jangan ubah tanpa memperbarui API.md.
+
+@Serializable
+data class DeviceInfo(
+    val model: String,
+    @SerialName("agent_version") val agentVersion: String,
+    val android: Int,
+)
+
+@Serializable
+data class PairRedeemRequest(val code: String, val device: DeviceInfo)
+
+@Serializable
+data class PairRedeemResponse(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("device_token") val deviceToken: String,
+    @SerialName("child_id") val childId: String,
+    @SerialName("policy_version") val policyVersion: Int,
+)
+
+@Serializable
+data class EventItem(
+    @SerialName("event_id") val eventId: String,
+    val ts: String,
+    val type: String,
+    val packageName: String? = null,
+    val domain: String? = null,
+    val action: String? = null,
+    @SerialName("duration_ms") val durationMs: Long? = null,
+)
+
+@Serializable
+data class EventsBatchRequest(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("policy_version") val policyVersion: Int,
+    val events: List<EventItem>,
+)
+
+@Serializable
+data class EventsBatchResponse(
+    val accepted: Int,
+    val duplicates: Int,
+    @SerialName("policy_version") val policyVersion: Int,
+)
+
+@Serializable
+data class HeartbeatRequest(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("battery_pct") val batteryPct: Int,
+    @SerialName("protection_ok") val protectionOk: Boolean,
+    @SerialName("agent_version") val agentVersion: String,
+    @SerialName("applied_policy_version") val appliedPolicyVersion: Int,
+)
+
+@Serializable
+data class HeartbeatResponse(@SerialName("policy_version") val policyVersion: Int)

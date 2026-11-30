@@ -15,6 +15,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 export PATH="$HOME/.local/bin:$PATH"
 
+# Siapkan JAVA_HOME/Android SDK (JDK 17, dll). No-op bila tidak ada.
+if [ -f "$ROOT/automasi/env.sh" ]; then . "$ROOT/automasi/env.sh"; fi
+
 FULL=0; [ "${1:-}" = "--full" ] && FULL=1
 
 GREEN="\033[0;32m"; YELLOW="\033[1;33m"; RED="\033[0;31m"; BLUE="\033[0;34m"; NC="\033[0m"
@@ -51,14 +54,31 @@ if [ -z "$MISSING" ]; then ok "semua dokumen inti ada"; else bad "dokumen hilang
 # 2. Android: format + lint + unit test
 # ---------------------------------------------------------------------------
 if has_gradle && has_kt; then
-  run "ktlint / format" ./gradlew --quiet ktlintCheck 2>/dev/null || warn "task ktlintCheck tidak ada (lewati)"
-  run "lint"          ./gradlew --quiet lint
-  run "unit test"     ./gradlew --quiet testDebugUnitTest
+  # ktlint opsional (tidak dikonfigurasi di scaffold awal).
+  if ./gradlew :tasks --all 2>/dev/null | grep -qi ktlintCheck; then
+    run "ktlint" ./gradlew --quiet ktlintCheck
+  else
+    warn "ktlint belum dikonfigurasi (lewati)"
+  fi
+  run "lint"       ./gradlew --quiet lint
+  run "unit test"  ./gradlew --quiet testDebugUnitTest
   # Cakupan core-policy (bila ada task-nya)
   if [ -d core-policy ]; then
     step "Cakupan core-policy"
     if ./gradlew :core-policy:tasks --all 2>/dev/null | grep -qi jacocoTestReport; then
       ./gradlew --quiet :core-policy:jacocoTestReport >/dev/null 2>&1 && ok "laporan cakupan dibuat" || warn "jacoco gagal"
+      # Gerbang cakupan ≥ 90% (INSTRUCTION).
+      if command -v python3 >/dev/null 2>&1 && [ -f core-policy/build/reports/jacoco/test/jacocoTestReport.xml ]; then
+        PCT=$(python3 - <<'PY'
+import xml.etree.ElementTree as ET
+r = ET.parse('core-policy/build/reports/jacoco/test/jacocoTestReport.xml').getroot()
+c = next(x for x in r.findall('counter') if x.get('type') == 'INSTRUCTION')
+cov, miss = int(c.get('covered')), int(c.get('missed'))
+print(f"{100*cov/(cov+miss):.1f}")
+PY
+)
+        awk "BEGIN{exit !($PCT>=90)}" && ok "cakupan core-policy ${PCT}% (≥ 90%)" || { bad "cakupan core-policy ${PCT}% < 90%"; FAILED=1; }
+      fi
     else
       warn "jacoco belum dikonfigurasi untuk core-policy"
     fi
@@ -69,10 +89,19 @@ fi
 
 # ---------------------------------------------------------------------------
 # 3. Backend: uji RLS (bila ada supabase lokal)
+#    `supabase db lint` butuh tambang lokal berjalan (Docker). Bila tidak ada,
+#    hanya peringatan — bukan kegagalan — agar CI lokal tanpa Docker tetap hijau.
 # ---------------------------------------------------------------------------
 if has_sql; then
-  if command -v supabase >/dev/null 2>&1; then
-    run "supabase db lint" supabase db lint
+  if command -v supabase >/dev/null 2>&1 || command -v npx >/dev/null 2>&1; then
+    SB=(supabase); command -v supabase >/dev/null 2>&1 || SB=(npx -y supabase)
+    if "${SB[@]}" db lint >/tmp/supabase-lint.log 2>&1; then
+      step "supabase db lint"; ok "lint SQL lulus"
+    elif grep -qiE "ECONNREFUSED|DbConnectError|Docker|supabase start" /tmp/supabase-lint.log; then
+      warn "supabase lokal tidak berjalan (lewati lint SQL) — jalankan: supabase start"
+    else
+      step "supabase db lint"; bad "lint SQL GAGAL (lihat /tmp/supabase-lint.log)"; FAILED=1
+    fi
   else
     warn "supabase CLI tidak ada — lewati lint SQL"
   fi

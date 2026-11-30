@@ -15,6 +15,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# Siapkan JAVA_HOME/Android SDK otomatis.
+if [ -f "$ROOT/automasi/env.sh" ]; then . "$ROOT/automasi/env.sh"; fi
+
 GREEN="\033[0;32m"; YELLOW="\033[1;33m"; RED="\033[0;31m"; BLUE="\033[0;34m"; NC="\033[0m"
 say()  { echo -e "${BLUE}▸${NC} $*"; }
 ok()   { echo -e "${GREEN}✓${NC} $*"; }

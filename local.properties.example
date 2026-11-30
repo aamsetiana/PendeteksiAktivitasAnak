@@ -1,0 +1,7 @@
+# Salin ke local.properties dan sesuaikan. JANGAN commit local.properties.
+# Lokasi Android SDK (contoh macOS):
+sdk.dir=/Users/macairm2/Library/Android/sdk
+
+# Contoh konfigurasi (isi lewat secret/CI, jangan commit nilai asli):
+# SUPABASE_URL=https://xxxx.supabase.co
+# SUPABASE_ANON_KEY=xxxx

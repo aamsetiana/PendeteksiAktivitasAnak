@@ -29,24 +29,42 @@ Dua aplikasi + satu backend, dibangun dengan Kotlin + Jetpack Compose dan Supaba
 
 ---
 
-## Mulai cepat (rencana)
+## Mulai cepat
+
+Prasyarat: **JDK 17** dan Android SDK. Automasi mendeteksi keduanya otomatis
+(`automasi/env.sh`), jadi `./gradlew` langsung jalan.
 
 ```bash
-# 1. Clone
+# 1. Clone & siapkan automasi (sekali)
 git clone <repo-url> && cd PendeteksiAktivitasAnak
+bash automasi/setup.sh
 
-# 2. Konfigurasi
-cp local.properties.example local.properties   # isi SDK + kunci (jangan commit)
-cp .env.example .env                           # Supabase/FCM (jangan commit)
+# 2. Konfigurasi SDK (hanya bila tidak terdeteksi otomatis)
+cp local.properties.example local.properties   # sdk.dir=... (jangan commit)
 
-# 3. Build
-./gradlew assembleDebug
+# 3. Build kedua aplikasi
+./gradlew :app-child:assembleDebug :app-parent:assembleDebug
 
-# 4. Test logika
-./gradlew :core-policy:test
+# 4. Uji logika inti (PolicyEngine) + cakupan ≥ 90%
+./gradlew :core-policy:test :core-policy:jacocoTestReport
+
+# 5. Semua pemeriksaan sekaligus
+automasi/check.sh          # cepat: dokumen, lint, unit test, cakupan
+automasi/check.sh --full   # + design detector, security-audit prompt, graf
 ```
 
-> Struktur modul `app-child`, `app-parent`, `core-policy`, `core-data`, `core-ui`, `supabase` — lihat `RANCANGAN.md` §6.
+### Backend (Supabase)
+
+```bash
+# Butuh Docker + Supabase CLI
+supabase start                 # jalankan stack lokal
+supabase db reset              # terapkan 4 migrasi + seed.sql
+supabase db lint --local       # lint skema & RLS
+supabase functions serve       # jalankan Edge Functions lokal
+```
+
+> **Struktur modul:** `app-child`, `app-parent`, `core-policy`, `core-data`,
+> `core-ui`, `supabase/` — lihat `RANCANGAN.md` §6. Detail automasi: `AUTOMASI.md`.
 
 ---
 
@@ -66,6 +84,7 @@ cp .env.example .env                           # Supabase/FCM (jangan commit)
 | [CHANGELOG.md](CHANGELOG.md) | Riwayat perubahan |
 | [TOOLING.md](TOOLING.md) | Agent skills terpasang (security-audit, impeccable, hallmark, ECC, graphify) |
 | [AUTOMASI.md](AUTOMASI.md) | Cara otomatisasi skill berjalan (git hooks, `check.sh`, CI, release, backup) |
+| [STRUKTUR.md](STRUKTUR.md) | Peta direktori proyek & alur data inti |
 | [ADR/](ADR/) | Catatan keputusan arsitektur |
 
 ---
@@ -82,8 +101,16 @@ cp .env.example .env                           # Supabase/FCM (jangan commit)
 
 ## Status Proyek
 
-🚧 **Perencanaan / Fase 0** — fondasi repo, backend, dan CI.
-Lihat [ROADMAP.md](ROADMAP.md) untuk progres.
+🚧 **Fase 0 selesai — fondasi siap dikembangkan.** Struktur Gradle multi-modul,
+`PolicyEngine` (21 test, 92% cakupan), skema Supabase + RLS teruji, Edge Functions
+inti, dan automasi CI. Lihat [ROADMAP.md](ROADMAP.md) untuk langkah berikutnya (Fase 1:
+pencatatan aktivitas & aturan aplikasi).
+
+**Sudah terverifikasi secara lokal:**
+- `./gradlew test` → 21 test lulus; cakupan instruksi `core-policy` **92%**.
+- `./gradlew lint` → bersih; kedua APK debug dibangun.
+- Migrasi Supabase + RLS diuji di Postgres: isolasi antar-keluarga & antar-perangkat terbukti menolak akses lintas pemilik.
+- `automasi/check.sh` → **LULUS**.
 
 ---
 

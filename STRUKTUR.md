@@ -1,0 +1,110 @@
+# STRUKTUR.md — Peta Proyek
+
+Panduan cepat "file apa di mana" untuk proyek Penjaga Anak. Untuk alasan desain
+lihat `RANCANGAN.md`; untuk aturan kontribusi lihat `AGENTS.md`.
+
+---
+
+## 1. Pohon Direktori
+
+```
+PendeteksiAktivitasAnak/
+├── app-child/                  # Aplikasi HP anak (Child Agent)
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       ├── kotlin/id/penjagaanak/child/
+│       │   ├── PenjagaChildApp.kt   # @HiltAndroidApp
+│       │   └── MainActivity.kt
+│       └── res/                     # ikon adaptif, tema, string
+├── app-parent/                 # Aplikasi orang tua (Parent App)
+│   └── src/main/…                # struktur sama seperti app-child
+├── core-policy/                # ★ INTI: PolicyEngine (Kotlin murni, JVM)
+│   ├── src/main/kotlin/id/penjagaanak/core/policy/
+│   │   ├── Decision.kt           # TargetType, Decision, ReasonCode
+│   │   ├── Models.kt             # Schedule, PolicyRules, PolicyInput/Result
+│   │   └── PolicyEngine.kt       # urutan evaluasi 1–9
+│   └── src/test/kotlin/…/PolicyEngineTest.kt   # 21 test, cakupan 92%
+├── core-data/                  # Room + Retrofit + DTO + repository
+│   └── src/main/kotlin/id/penjagaanak/core/data/
+│       ├── local/               # Entity, DAO, PenjagaDatabase
+│       ├── remote/              # Dto.kt, Api.kt (kontrak API.md)
+│       ├── repository/          # EventRepository
+│       └── di/                  # DatabaseModule, RepositoryModule (Hilt)
+├── core-ui/                    # Tema Material 3 + komponen bersama
+│   └── src/main/kotlin/id/penjagaanak/core/ui/
+│       ├── theme/Theme.kt
+│       └── component/BlockScreen.kt
+├── supabase/                   # Backend (diterapkan via Supabase CLI)
+│   ├── config.toml
+│   ├── seed.sql                 # data contoh lokal
+│   ├── migrations/
+│   │   ├── 0001_init_schema.sql # tabel + partisi
+│   │   ├── 0002_rls.sql         # RLS semua tabel
+│   │   ├── 0003_triggers.sql    # versi aturan + audit
+│   │   └── 0004_cron_jobs.sql   # job terjadwal (pg_cron)
+│   └── functions/               # Edge Functions (Deno)
+│       ├── _shared/             # cors.ts, auth.ts
+│       ├── pair-create/  pair-redeem/
+│       ├── policy/  events-batch/  heartbeat/
+├── automasi/                   # Otomatisasi lokal
+│   ├── setup.sh                 # setup sekali
+│   ├── check.sh                 # verifikasi (cepat / --full)
+│   ├── env.sh                   # deteksi JAVA_HOME & Android SDK
+│   └── hooks/                   # pre-commit, pre-push
+├── .github/workflows/          # CI, release, maintenance
+├── ADR/                        # catatan keputusan arsitektur (001–008)
+├── gradle/libs.versions.toml   # katalog versi terpusat
+├── build.gradle.kts, settings.gradle.kts, gradlew*
+└── *.md                        # dokumentasi (lihat README indeks)
+```
+
+---
+
+## 2. Modul Gradle
+
+| Modul | Plugin | Tujuan |
+|---|---|---|
+| `core-policy` | Kotlin JVM | Logika keputusan murni — tanpa Android, mudah diuji |
+| `core-data` | Android Library | Room, Retrofit, DTO, repository, Hilt module |
+| `core-ui` | Android Library | Tema Material 3, komponen Compose bersama |
+| `app-child` | Android App | Child Agent (mengonsumsi semua core) |
+| `app-parent` | Android App | Parent App |
+
+Ketergantungan: `app-* → core-ui, core-data, core-policy`; `core-data → core-policy`.
+
+---
+
+## 3. Alur Data Inti
+
+```
+Aksi pengguna/aturan (Parent App / Supabase)
+        │
+        ▼
+PolicyRules (snapshot) ──room──► core-data ──► Child Agent
+        │
+        ▼
+PolicyInput ──► PolicyEngine.evaluate() ──► PolicyResult(Decision, ReasonCode)
+        │
+        ▼
+Layar blokir / izinkan  (+ EventQueue → dikirim via Edge Function)
+```
+
+`PolicyEngine` **murni** (input → output, tanpa efek samping) sehingga aturan bisa
+diuji tanpa emulator dan dieksekusi offline di perangkat.
+
+---
+
+## 4. Berkas yang Sering Disentuh
+
+| Ingin mengubah… | Edit di |
+|---|---|
+| Urutan/aturan keputusan | `core-policy/…/PolicyEngine.kt` + test |
+| Skema database / RLS | `supabase/migrations/` (buat migrasi baru, jangan ubah yang lama) |
+| Kontrak API | `API.md` **lalu** `core-data/…/remote/` & `supabase/functions/` |
+| Tema / komponen UI bersama | `core-ui/` |
+| Versi dependensi | `gradle/libs.versions.toml` |
+| Job CI | `.github/workflows/` |
+
+> **Aturan emas:** dokumen (`RANCANGAN.md`, `API.md`, `DATABASE.md`) adalah sumber
+> kebenaran. Perubahan kode yang mengubah kontrak **wajib** memperbarui dokumen
+> terkait dalam PR yang sama (lihat `AGENTS.md`).

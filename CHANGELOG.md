@@ -9,11 +9,25 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   - `RANCANGAN.md` (v2.0, sumber kebenaran desain)
   - `PRD.md`, `AGENTS.md`, `API.md`, `DATABASE.md`
   - `SECURITY-PRIVACY.md`, `TESTING.md`, `WORKFLOW.md`, `ROADMAP.md`
-  - `ADR/` (catatan keputusan arsitektur)
-- Struktur repo multi-modul (rencana).
+  - `ADR/` (catatan keputusan arsitektur 001–008)
+- **Scaffold Fase 0 (kode nyata, siap dikembangkan):**
+  - **Gradle multi-modul**: `app-child`, `app-parent`, `core-policy`, `core-data`, `core-ui`; version catalog `gradle/libs.versions.toml`; Gradle wrapper 8.11.1.
+  - **`core-policy`** — `PolicyEngine` (urutan evaluasi 1–9) + `ReasonCode`; **21 unit test**, cakupan instruksi **92%** (Jacoco).
+  - **`core-data`** — Room (`PolicySnapshotEntity`, `EventQueueEntity`, DAO, DB), DTO & kontrak `ChildApi`/`ParentApi`, `EventRepository`, modul Hilt; skema Room diekspor.
+  - **`core-ui`** — tema Material 3 (`PenjagaTheme`) + `BlockScreen`.
+  - **`app-child` & `app-parent`** — `@HiltAndroidApp`, `MainActivity` Compose, manifest, ikon adaptif, tema. Kedua APK debug terbangun.
+  - **`supabase/`** — 4 migrasi (skema + partisi, RLS lengkap, trigger versi & audit, cron), `seed.sql`, `config.toml`, 5 Edge Function (pair-create, pair-redeem, policy, events-batch, heartbeat) + shared cors/auth.
+  - **Automasi** — `automasi/env.sh` (deteksi JDK 17 & Android SDK), cakupan ≥ 90% di `check.sh` & CI, job backend Supabase di CI.
+  - **Dokumentasi** — `STRUKTUR.md` (peta proyek), `.env.example`, `local.properties.example`.
+
+### Fixed
+- Parser TOML version catalog (komentar `//` → `#`).
+- `supabase/config.toml` (hapus `inbucket`/`storage` yang usang, `auth.email.enabled`).
+- Lint SQL menjadi *skip* (bukan gagal) bila Supabase lokal tidak berjalan.
 
 ### Notes
-- Belum ada kode implementasi. Proyek pada Fase 0 (perencanaan).
+- **Fase 0 selesai.** Verifikasi lokal: `./gradlew test` (21 lulus), `lint` bersih, kedua APK terbangun, migrasi + RLS diuji di Postgres (isolasi antar-keluarga & antar-perangkat terbukti), `automasi/check.sh` **LULUS**.
+- Belum ada fitur produk (pencatatan aktivitas, VPN, dll.) — itu Fase 1+ (lihat `ROADMAP.md`).
 
 ### Tooling
 - Memasang 5 agent skill (lihat `TOOLING.md`), dengan commit dipin di `skills-lock.json`:

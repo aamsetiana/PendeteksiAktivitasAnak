@@ -9,13 +9,13 @@ GoogleService-Info.plist
 
 # --- Android / Gradle ---
 .gradle/
+.kotlin/
 build/
 captures/
 .externalNativeBuild/
 .cxx/
 *.apk
 *.aab
-!app-*/release/*.apk
 .idea/
 *.iml
 .DS_Store
@@ -36,6 +36,10 @@ node_modules/
 
 # --- Graphify (output graf lokal, di-generate ulang) ---
 graphify-out/
+
+# --- Supabase CLI (state sementara lokal) ---
+supabase/.temp/
+supabase/.branches/
 
 # --- Audit & laporan lokal ---
 security-audit-out/
