@@ -1,0 +1,47 @@
+# --- Secrets & konfigurasi lokal (jangan pernah commit) ---
+local.properties
+.env
+.env.local
+*.jks
+*.keystore
+google-services.json
+GoogleService-Info.plist
+
+# --- Android / Gradle ---
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+!app-*/release/*.apk
+.idea/
+*.iml
+.DS_Store
+
+# --- Node (skill tooling) ---
+node_modules/
+.npm/
+
+# --- Impeccable (state/screenshot; artefak proyek yang dibagikan tetap di-commit) ---
+.impeccable/screenshots/
+.impeccable/cache/
+.impeccable/runtime/
+.impeccable/questions/
+.impeccable/mocks/worlds/
+# Yang dibagikan & di-commit (jangan diabaikan):
+# .impeccable/config.json, .impeccable/live/config.json, .impeccable/design.json,
+# .impeccable/surfaces/*.md, .impeccable/critique/ignore.md, PRODUCT.md, DESIGN.md
+
+# --- Graphify (output graf lokal, di-generate ulang) ---
+graphify-out/
+
+# --- Audit & laporan lokal ---
+security-audit-out/
+audits/
+*.sarif
+
+# --- OS/editor ---
+.vscode/
+*.swp

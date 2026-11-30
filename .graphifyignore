@@ -1,0 +1,9 @@
+# graphify: abaikan tooling/skill pihak ketiga — graf fokus ke proyek Penjaga Anak
+.agents/
+.claude/
+.opencode/
+node_modules/
+graphify-out/
+.git/
+build/
+.gradle/

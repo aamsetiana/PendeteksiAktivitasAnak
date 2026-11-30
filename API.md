@@ -1,0 +1,207 @@
+# API.md — Kontrak API (Edge Functions & PostgREST)
+
+> Rujukan desain: `RANCANGAN.md` §5.3. Semua endpoint memakai HTTPS + JWT.
+> **Dua jenis aktor:** orang tua (token user Supabase) dan perangkat anak (token perangkat terbatas, klaim `device_id`).
+
+---
+
+## 0. Konvensi Umum
+
+| Aspek | Aturan |
+|---|---|
+| Base URL | `https://<project>.supabase.co/functions/v1` |
+| Auth | `Authorization: Bearer <jwt>` |
+| Content-Type | `application/json` |
+| Waktu | ISO-8601 UTC (`2026-12-01T10:30:00Z`) |
+| Error format | `{"error": {"code": "...", "message": "..."}}` |
+| Rate limit | Per aktor; balas `429` dengan `Retry-After` |
+| Idempotensi | Endpoint tulis menerima `Idempotency-Key` opsional |
+
+**Kode error standar:**
+
+| HTTP | code | Arti |
+|---|---|---|
+| 400 | `bad_request` | Payload tidak valid |
+| 401 | `unauthenticated` | Token hilang/kedaluwarsa |
+| 403 | `forbidden` | Token valid tapi tidak berhak |
+| 404 | `not_found` | Resource tidak ada |
+| 409 | `conflict` | Duplikat / state bentrok |
+| 422 | `unprocessable` | Validasi bisnis gagal |
+| 429 | `rate_limited` | Terlalu banyak permintaan |
+| 500 | `internal` | Kesalahan server |
+
+---
+
+## 1. Pairing
+
+### POST `/pair/create` (orang tua)
+Membuat kode pairing untuk satu anak.
+
+**Request**
+```json
+{ "child_id": "uuid" }
+```
+**Response 200**
+```json
+{ "code": "483920", "qr_payload": "penjagaanak://pair?c=483920", "expires_at": "2026-12-01T10:10:00Z" }
+```
+**catatan:** kode 6 digit, berlaku ±10 menit, sekali pakai.
+
+### POST `/pair/redeem` (perangkat anak)
+Menukar kode menjadi token perangkat.
+
+**Request**
+```json
+{ "code": "483920", "device": { "model": "Redmi Note 12", "agent_version": "1.0.0", "android": 34 } }
+```
+**Response 200**
+```json
+{ "device_id": "uuid", "device_token": "<jwt terbatas>", "child_id": "uuid", "policy_version": 1 }
+```
+**catatan:** token device hanya bisa baca aturan anaknya, kirim event miliknya, buat permintaan izin.
+
+---
+
+## 2. Policy (perangkat anak)
+
+### GET `/policy?since=<version>`
+Mengambil snapshot aturan lengkap bila versi lebih baru.
+
+**Response 200** (bila ada versi baru)
+```json
+{
+  "policy_version": 42,
+  "age_profile": "sd_akhir",
+  "generated_at": "2026-12-01T09:00:00Z",
+  "app_rules": [
+    { "package_name": "com.game.x", "category": "games", "status": "limited", "daily_limit_min": 60 }
+  ],
+  "category_rules": [ { "category": "social", "status": "blocked", "daily_limit_min": null } ],
+  "web_rules": [ { "domain": "youtube.com", "status": "allow" } ],
+  "web_category_policy": [ { "category": "adult", "action": "block" } ],
+  "schedules": [
+    { "id": "uuid", "name": "Jam Belajar", "days": [1,2,3,4,5], "start_time": "18:00", "end_time": "20:00",
+      "mode": "allow_only", "allowed_packages": ["com.duolingo"] }
+  ],
+  "emergency_allowlist": ["com.android.dialer", "com.android.mms", "<parent_app_package>"],
+  "time_grants": [ { "target": "com.game.x", "expires_at": "2026-12-01T10:30:00Z" } ]
+}
+```
+**Response 304 Not Modified** bila `since == current version` (atau `200` dengan `policy_version` saja — pilih satu dan konsisten).
+
+### POST `/policy/ack` (perangkat anak)
+```json
+{ "device_id": "uuid", "policy_version_applied": 42 }
+```
+**Response 200** `{ "ok": true }`
+
+---
+
+## 3. Event & Heartbeat (perangkat anak)
+
+### POST `/events/batch`
+```json
+{
+  "device_id": "uuid",
+  "policy_version": 42,
+  "events": [
+    { "event_id": "uuid", "ts": "2026-12-01T09:00:00Z", "type": "app", "package": "com.game.x", "duration_ms": 120000 },
+    { "event_id": "uuid", "ts": "2026-12-01T09:05:00Z", "type": "web", "domain": "contoh.com", "action": "block" }
+  ]
+}
+```
+**Response 200**
+```json
+{ "accepted": 2, "duplicates": 0, "policy_version": 42 }
+```
+**aturan:** dedup via `event_id` (`on conflict do nothing`). Jika `policy_version` respons > milik agent → tarik `/policy`.
+
+### POST `/heartbeat`
+```json
+{ "device_id": "uuid", "battery_pct": 82, "protection_ok": true, "agent_version": "1.0.0", "applied_policy_version": 42 }
+```
+**Response 200** `{ "policy_version": 42 }`
+
+---
+
+## 4. Access Requests
+
+### POST `/access-requests` (perangkat anak)
+```json
+{ "child_id": "uuid", "target_type": "app", "target": "com.game.x", "reason": "mau main 15 menit" }
+```
+**Response 201** `{ "request_id": "uuid", "status": "pending", "expires_at": "..." }`
+
+### GET `/access-requests?status=pending` (orang tua)
+**Response 200**
+```json
+{ "items": [ { "id": "uuid", "child_id": "uuid", "target_type": "app", "target": "com.game.x", "reason": "...", "created_at": "..." } ] }
+```
+
+### POST `/access-requests/{id}/decision` (orang tua)
+```json
+{ "decision": "approve", "grant_minutes": 30 }
+```
+- `decision`: `approve` | `reject`
+- `grant_minutes`: 15 | 30 | 60 | `null` (sampai hari ini)
+**Response 200** `{ "status": "approved", "grant_expires_at": "..." }`
+
+---
+
+## 5. Laporan
+
+### GET `/reports/daily?child_id=<uuid>&from=2026-11-01&to=2026-11-30`
+**Response 200**
+```json
+{
+  "days": [
+    { "day": "2026-11-30", "total_ms": 7200000,
+      "by_package": [ { "package_name": "com.game.x", "total_ms": 3600000 } ] }
+  ]
+}
+```
+
+---
+
+## 6. Pesan Push (FCM)
+
+### Ke HP anak (data message, high priority)
+```json
+{"type":"policy_changed","version":42}
+{"type":"grant","target":"com.game.x","expires_at":"2026-12-01T10:30:00Z"}
+{"type":"lock_now"}
+{"type":"otp","purpose":"disable_protection","code":"123456"}
+```
+
+### Ke HP orang tua
+```json
+{"type":"access_request","request_id":"...","child_id":"...","target":"com.game.x"}
+{"type":"alert","alert_type":"vpn_revoked","child_id":"..."}
+{"type":"device_offline","child_id":"...","last_seen":"..."}
+```
+
+**Aturan push:** selalu `data` (bukan `notification`) untuk aksi; agent menangani di `FirebaseMessagingService`. Validasi `type` dan tolak yang tidak dikenal.
+
+---
+
+## 7. Otorisasi per Endpoint
+
+| Endpoint | Orang tua | Perangkat anak | Service role |
+|---|---|---|---|
+| `/pair/create` | ✔ | — | ✔ |
+| `/pair/redeem` | — | ✔ (kode) | ✔ |
+| `/policy` | ✔ (baca anak sendiri) | ✔ (anak sendiri) | ✔ |
+| `/policy/ack` | — | ✔ | ✔ |
+| `/events/batch` | — | ✔ (device_id sendiri) | ✔ |
+| `/heartbeat` | — | ✔ | ✔ |
+| `/access-requests` (POST) | — | ✔ | ✔ |
+| `/access-requests` (GET) | ✔ | — | ✔ |
+| `/access-requests/{id}/decision` | ✔ | — | ✔ |
+| `/reports/daily` | ✔ | — | ✔ |
+
+---
+
+## 8. Versi & Kompatibilitas
+- Header opsional `X-Api-Version: 1`. Default `1`.
+- Perubahan **breaking** → naikkan versi, jaga versi lama 1 rilis.
+- Klien lama: endpoint mengembalikan `426 Upgrade Required` bila terlalu usang? → **Tidak.** Selama mungkin, tetap kompatibel (kid devices jarang update). Catat di `CHANGELOG.md`.

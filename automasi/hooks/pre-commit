@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Pre-commit: cegah commit yang jelas bermasalah. Cepat (< 10 detik).
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+cd "$ROOT"
+export PATH="$HOME/.local/bin:$PATH"
+RED="\033[0;31m"; YELLOW="\033[1;33m"; NC="\033[0m"
+
+# 1. Larang commit rahasia/artefak terlarang
+FORBIDDEN=$(git diff --cached --name-only | grep -E '(^|/)(local\.properties|\.env|\.env\.local|google-services\.json|.*\.jks|.*\.keystore)$' || true)
+if [ -n "$FORBIDDEN" ]; then
+  echo -e "${RED}✗ Commit ditolak: file rahasia/terlarang ter-stage:${NC}"
+  echo "$FORBIDDEN" | sed 's/^/   /'
+  echo "  Hapus dari staging: git restore --staged <file>"
+  exit 1
+fi
+
+# 2. Larang file sangat besar (> 5MB) tak sengaja masuk
+BIG=$(git diff --cached --name-only --diff-filter=ACM | while read -r f; do
+  [ -f "$f" ] && [ "$(wc -c <"$f" | tr -d ' ')" -gt 5242880 ] && echo "$f"
+done || true)
+if [ -n "$BIG" ]; then
+  echo -e "${RED}✗ Commit ditolak: file > 5MB ter-stage:${NC}"
+  echo "$BIG" | sed 's/^/   /'
+  exit 1
+fi
+
+# 3. Jika ada Kotlin, jalankan ktlint cepat bila tersedia
+if git diff --cached --name-only | grep -q '\.kt$'; then
+  if [ -x ./gradlew ] && ./gradlew :tasks --all 2>/dev/null | grep -q ktlintCheck; then
+    if ! ./gradlew --quiet ktlintCheck >/dev/null 2>&1; then
+      echo -e "${YELLOW}! ktlint menemukan isu. Jalankan ./gradlew ktlintFormat lalu commit ulang.${NC}"
+      echo "  (commit dibatalkan)"
+      exit 1
+    fi
+    echo "✓ ktlint bersih"
+  else
+    echo -e "${YELLOW}! Ada perubahan Kotlin tetapi Gradle/ktlint belum siap — lewati.${NC}"
+  fi
+fi
+
+echo "✓ pre-commit lulus"
+exit 0

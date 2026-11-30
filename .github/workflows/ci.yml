@@ -1,0 +1,127 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write   # untuk SARIF (design detector), opsional
+
+jobs:
+  docs-and-ci:
+    name: Docs guard + struktur
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dokumen inti wajib ada
+        run: |
+          missing=0
+          for f in RANCANGAN.md PRD.md AGENTS.md API.md DATABASE.md TESTING.md SECURITY-PRIVACY.md PRODUCT.md TOOLING.md; do
+            [ -f "$f" ] || { echo "❌ hilang: $f"; missing=1; }
+          done
+          [ "$missing" -eq 0 ] && echo "✓ semua dokumen inti ada"
+      - name: Larang secret ter-commit
+        run: |
+          if git ls-files | grep -E '(^|/)(local\.properties|\.env|\.env\.local|google-services\.json)$|\.(jks|keystore)$'; then
+            echo "❌ file rahasia ter-commit"; exit 1
+          fi
+          echo "✓ tidak ada secret"
+
+  android:
+    name: Android build + lint + test
+    runs-on: ubuntu-latest
+    needs: docs-and-ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deteksi apakah Android sudah ada
+        id: detect
+        run: |
+          if [ -f settings.gradle ] || [ -f settings.gradle.kts ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Belum ada modul Gradle — lewati build Android (docs-only)."
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.detect.outputs.ready == 'true'
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.detect.outputs.ready == 'true'
+      - name: ktlint
+        if: steps.detect.outputs.ready == 'true'
+        run: ./gradlew --no-daemon ktlintCheck
+      - name: lint
+        if: steps.detect.outputs.ready == 'true'
+        run: ./gradlew --no-daemon lint
+      - name: unit test
+        if: steps.detect.outputs.ready == 'true'
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Cakupan core-policy ≥ 90%
+        if: steps.detect.outputs.ready == 'true'
+        run: |
+          if ./gradlew :core-policy:tasks --all | grep -qi jacocoTestReport; then
+            ./gradlew --no-daemon :core-policy:jacocoTestReport
+            # (opsional) gagalkan bila cakupan < 90% — tambahkan pengecekan XML
+          else
+            echo "! jacoco core-policy belum dikonfigurasi"
+          fi
+
+  design-detector:
+    name: Design detector (web UI saja)
+    runs-on: ubuntu-latest
+    needs: docs-and-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Deteksi UI web
+        id: web
+        run: |
+          if find . -type f \( -name '*.html' -o -name '*.tsx' -o -name '*.jsx' \) \
+             -not -path './node_modules/*' -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' | grep -q .; then
+            echo "has=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: impeccable detect → SARIF
+        if: steps.web.outputs.has == 'true'
+        run: |
+          npx -y impeccable detect --sarif . > impeccable.sarif || test $? -eq 2
+      - name: Upload SARIF
+        if: steps.web.outputs.has == 'true' && hashFiles('impeccable.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with: { sarif_file: impeccable.sarif, category: impeccable }
+
+  graph:
+    name: Graphify (peta kode)
+    runs-on: ubuntu-latest
+    needs: docs-and-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Deteksi kode
+        id: code
+        run: |
+          if find . -type f \( -name '*.kt' -o -name '*.sql' \) \
+             -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' | grep -q .; then
+            echo "has=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has=false" >> "$GITHUB_OUTPUT"
+            echo "Belum ada kode — graf dilewati."
+          fi
+      - name: Build graf
+        if: steps.code.outputs.has == 'true'
+        run: |
+          uv tool install graphifyy
+          graphify extract . --code-only
+          graphify cluster-only . || true
+      - name: Unggah laporan graf (artefak)
+        if: steps.code.outputs.has == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: graph-report
+          path: graphify-out/GRAPH_REPORT.md
+          if-no-files-found: ignore

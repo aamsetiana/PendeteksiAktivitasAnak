@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Pre-push: verifikasi penuh sebelum dorong ke remote. Bisa dilewati: git push --no-verify
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+cd "$ROOT"
+
+# Aktifkan hanya bila remote ada (hindari gagal pada repo lokal)
+if ! git remote | grep -q .; then
+  echo "! Tidak ada remote — lewati pre-push verifikasi."
+  exit 0
+fi
+
+echo "Menjalankan pemeriksaan otomatis (automasi/check.sh) sebelum push…"
+if [ -x ./automasi/check.sh ]; then
+  if ./automasi/check.sh; then
+    echo "✓ Semua pemeriksaan lulus. Lanjut push."
+    exit 0
+  else
+    echo "✗ Pemeriksaan gagal. Perbaiki dulu, atau: git push --no-verify (hati-hati)."
+    exit 1
+  fi
+else
+  echo "! automasi/check.sh tidak ditemukan — lewati."
+  exit 0
+fi

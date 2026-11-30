@@ -1,0 +1,249 @@
+# DATABASE.md — Skema, RLS, dan Job Terjadwal
+
+> Rujukan desain: `RANCANGAN.md` §5. Migrasi disimpan di `supabase/migrations/`.
+> **Aturan:** semua tabel punya RLS aktif. Tidak ada tabel yang bisa dibaca lintas keluarga.
+
+---
+
+## 1. Prinsip Data
+
+1. **Data minimal:** hanya nama aplikasi, domain, durasi. Tidak ada isi pesan/layar.
+2. **Kepemilikan:** semua baris anak dapat ditelusuri ke `families.owner_id`.
+3. **Perangkat terbatas:** token perangkat hanya bisa akses data anaknya sendiri.
+4. **Retensi:** event mentah 7–30 hari; agregat `usage_daily` lebih lama.
+5. **Audit:** perubahan aturan tercatat di `audit_log`.
+
+---
+
+## 2. ERD Ringkas
+
+```
+auth.users ──< families ──< children ──< devices
+                                │
+                                ├──< app_rules
+                                ├──< category_rules
+                                ├──< web_rules
+                                ├──< web_category_policy
+                                ├──< schedules
+                                ├──< policy_meta
+                                ├──< access_requests ──< time_grants
+                                ├──< usage_daily
+                                └──< alerts
+
+devices ──< app_events / web_events   (milik device, turunan child)
+```
+
+---
+
+## 3. Skema Dasar (ringkas)
+
+Lihat `RANCANGAN.md` §5.1 untuk DDL awal. Perubahan/penguatan di bawah ini **wajib** diterapkan.
+
+### 3.1 Tambahan kolom
+
+```sql
+-- devices
+alter table devices add column heartbeat_at timestamptz;
+alter table devices add column battery_pct int;
+alter table devices add column apps_reported_at timestamptz;
+
+-- pairing_codes
+alter table pairing_codes add column attempts int default 0;
+
+-- app_events / web_events (dedup)
+alter table app_events add column event_id uuid;
+alter table web_events add column event_id uuid;
+create unique index app_events_event_id_ts on app_events (event_id, ts);
+create unique index web_events_event_id_ts on web_events (event_id, ts);
+```
+
+### 3.2 Tabel baru
+
+```sql
+create table device_tokens (
+  device_id uuid references devices(id),
+  token_hash text,
+  created_at timestamptz default now(),
+  revoked_at timestamptz,
+  primary key (device_id, token_hash)
+);
+
+create table audit_log (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid references auth.users,
+  family_id uuid references families,
+  action text,
+  target text,
+  detail jsonb,
+  at timestamptz default now()
+);
+```
+
+---
+
+## 4. Row Level Security (RLS)
+
+### 4.1 Fungsi bantu
+```sql
+create or replace function is_family_owner(family_id uuid)
+returns boolean language sql stable as $$
+  select exists (
+    select 1 from families f
+    where f.id = family_id and f.owner_id = auth.uid()
+  );
+$$;
+
+create or replace function child_family(child uuid)
+returns uuid language sql stable as $$
+  select family_id from children where id = child;
+$$;
+```
+
+### 4.2 Contoh policy (pola umum)
+
+**Contoh: `children`**
+```sql
+alter table children enable row level security;
+
+create policy child_owner_select on children
+  for select using (is_family_owner(family_id));
+
+create policy child_owner_write on children
+  for all using (is_family_owner(family_id))
+  with check (is_family_owner(family_id));
+```
+
+**Contoh: `app_rules`** (berlaku untuk semua tabel aturan)
+```sql
+alter table app_rules enable row level security;
+
+create policy app_rules_owner on app_rules
+  for all using (is_family_owner(child_family(child_id)))
+  with check (is_family_owner(child_family(child_id)));
+```
+
+**Contoh: `device` membaca aturan anaknya** (via klaim `device_id`)
+```sql
+-- diterapkan pada app_rules, category_rules, web_rules, schedules, dll.
+create policy app_rules_device_read on app_rules
+  for select using (
+    exists (
+      select 1 from devices d
+      where d.id = current_setting('request.jwt.claims', true)::json->>'device_id'
+        and d.child_id = app_rules.child_id
+    )
+  );
+```
+
+**Contoh: `app_events` insert hanya device sendiri**
+```sql
+alter table app_events enable row level security;
+
+create policy app_events_device_insert on app_events
+  for insert with check (
+    device_id = (current_setting('request.jwt.claims', true)::json->>'device_id')::uuid
+  );
+
+create policy app_events_owner_read on app_events
+  for select using (
+    exists (
+      select 1 from devices d
+      join children c on c.id = d.child_id
+      where d.id = app_events.device_id and is_family_owner(c.family_id)
+    )
+  );
+```
+
+### 4.3 Matriks RLS
+
+| Tabel | Orang tua | Device (klaim) | Service role |
+|---|---|---|---|
+| families | select/update sendiri | — | all |
+| children | all (keluarga) | select anaknya | all |
+| devices | all (keluarga) | update barisnya | all |
+| app_rules / category_rules / web_rules / web_category_policy / schedules / policy_meta | all (keluarga) | select anaknya | all |
+| access_requests | select/update (keluarga) | insert (anaknya), select miliknya | all |
+| time_grants | all (keluarga) | select (anaknya) | all |
+| app_events / web_events | select (keluarga) | insert barisnya, select miliknya | all |
+| usage_daily | select (keluarga) | — | write (cron) |
+| alerts | select/update (keluarga) | — | write (job) |
+| device_tokens | — | — | all (Edge) |
+| audit_log | select (keluarga) | — | write |
+
+---
+
+## 5. Trigger
+
+### 5.1 Naikkan versi aturan
+```sql
+create or replace function bump_policy_version()
+returns trigger language plpgsql as $$
+declare cid uuid;
+begin
+  cid := coalesce(new.child_id, old.child_id);
+  insert into policy_meta (child_id, version, updated_at)
+    values (cid, 1, now())
+  on conflict (child_id) do update
+    set version = policy_meta.version + 1,
+        updated_at = now();
+  return coalesce(new, old);
+end;
+$$;
+
+create trigger trg_app_rules_ver after insert or update or delete on app_rules
+  for each row execute function bump_policy_version();
+-- ulangi untuk category_rules, web_rules, web_category_policy, schedules
+```
+
+### 5.2 Audit perubahan aturan
+```sql
+create or replace function log_policy_change()
+returns trigger language plpgsql as $$
+begin
+  insert into audit_log (actor_id, family_id, action, target, detail)
+  values (auth.uid(), child_family(coalesce(new.child_id, old.child_id)),
+          tg_op, tg_table_name, to_jsonb(coalesce(new, old)));
+  return coalesce(new, old);
+end;
+$$;
+-- pasang trigger setelah trg_*_ver
+```
+
+---
+
+## 6. Job Terjadwal (pg_cron)
+
+| Job | Jadwal | Aksi |
+|---|---|---|
+| `aggregate_usage_daily` | Harian 01:00 lokal | Ringkas `app_events`/`web_events` → `usage_daily` |
+| `prune_events` | Harian 03:00 | Hapus event > 30 hari (default; konfigurabel 7–30) |
+| `flag_offline_devices` | Tiap 15 menit | Set `protection_ok=false` + buat `alerts` bila `last_seen` > 45 menit |
+| `expire_access_requests` | Tiap 30 menit | Tutup pending > TTL |
+| `purge_expired_grants` | Tiap jam | Hapus `time_grants` kedaluwarsa |
+| `purge_old_alerts` | Harian | Hapus `alerts` > 90 hari |
+
+---
+
+## 7. Indeks Penting
+```sql
+create index on app_events (device_id, ts desc);
+create index on web_events (device_id, ts desc);
+create index on usage_daily (child_id, day);
+create index on access_requests (child_id, status, created_at desc);
+create index on alerts (child_id, seen, created_at desc);
+create index on devices (child_id);
+```
+
+---
+
+## 8. Partitioning Event
+- `app_events` & `web_events` dipartisi per bulan (`range (ts)`).
+- Buat partisi baru otomatis (job bulanan) atau via `pg_partman` bila tersedia.
+- Retensi diterapkan dengan `drop partition` (cepat, hemat).
+
+---
+
+## 9. Backup & Pemulihan
+- Ekspor mingguan via GitHub Actions (`pg_dump` subset) ke artefak privat.
+- Uji pemulihan minimal sebulan sekali di proyek staging.
+- Dokumen prosedur: `supabase/backup/README.md`.
