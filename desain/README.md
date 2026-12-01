@@ -7,6 +7,8 @@ Folder ini berisi sumber desain dan pratinjau PNG. **Panduan resminya ada di `..
 | `penjaga-anak-ui.figcraft` | Berkas desain lengkap (7 halaman) — buka dengan [FigCraft](https://github.com/storytold/figcraft) |
 | `galeri-layar.png` | Semua 11 layar dalam satu gambar (untuk peninjauan cepat) |
 | `ui/*.png` | 11 pratinjau layar, skala 2× |
+| `ui-svg/*.svg` | Vektor dengan **teks hidup** — untuk Figma/Penpot/web |
+| `figma/` | Ekspor `.fig` (Figma) & `.penpot` (Penpot) + panduan — lihat `figma/README.md` |
 
 ## Halaman di berkas FigCraft
 
@@ -32,12 +34,20 @@ open -a FigCraft desain/penjaga-anak-ui.figcraft
 Ruang kerja MCP dibatasi ke `~/.local/figcraft-workspace/`, jadi ekspor dulu ke sana,
 lalu salin ke folder ini.
 
-**Mengekspor ulang PNG**
+**Mengekspor ulang PNG dan SVG**
+
 ```bash
 # di sesi agent, minta:
 #   "ekspor ulang semua layar ke ~/.local/figcraft-workspace/ekspor"
 cp ~/.local/figcraft-workspace/ekspor/*.png desain/ui/
+# SVG wajib memakai svgOutlineText: false agar teks tetap <text>, bukan kurva:
+for f in ~/.local/figcraft-workspace/ekspor/svg/*-teks.svg; do
+  cp "$f" "desain/ui-svg/$(basename "$f" -teks.svg).svg"
+done
 ```
+
+> ⚠️ **Ekspor SVG harus `svgOutlineText: false`.** Bawaannya `true` — teks diubah jadi
+> `<path>` sehingga tidak bisa diedit di Figma/Penpot (berkas jadi 1,2 MB vs 156 KB).
 
 **Ekspor ke aset Android** — FigCraft mendukung `format: "xml"` (Android Vector Drawable),
 siap dipakai sebagai `core-ui/src/main/res/drawable/*.xml`.

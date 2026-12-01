@@ -1,8 +1,16 @@
 # DESIGN.md — Sistem Desain "Penjaga Anak"
 
 Sumber kebenaran visual proyek ini. Semua layar Compose **wajib** mengikuti token di sini.
-Berkas desain: **`desain/penjaga-anak-ui.figcraft`** (dibuka dengan FigCraft) ·
-Pratinjau PNG: **`desain/ui/*.png`** · Token kode: `core-ui/.../theme/Color.kt`.
+
+| Format | Berkas | Teks dapat diedit? |
+|---|---|---|
+| Berkas desain asli | `desain/penjaga-anak-ui.figcraft` (FigCraft) | ✅ |
+| Penpot 2.x | `desain/figma/penjaga-anak-ui-penpot.zip` | ✅ |
+| Figma `.fig` | `desain/figma/penjaga-anak-ui.fig` | ✅ |
+| SVG | `desain/ui-svg/*.svg` | ✅ (`<text>`, bukan kurva) |
+| Pratinjau PNG | `desain/ui/*.png` | — (gambar) |
+
+Token kode: `core-ui/.../theme/Color.kt`. Cara membuka di Figma/Penpot: `desain/figma/README.md`.
 
 > Prinsip: **tenang, ramah anak, tidak menghakimi**. Bahasa positif (“minta izin”,
 > bukan “dilarang”), target sentuh besar, kontras tinggi, tanpa animasi berlebihan.
@@ -122,6 +130,17 @@ Skala Material 3, ukuran dalam `sp`. Font sistem (Roboto) — tidak menambah ase
 | 11 | Onboarding · Wizard izin | FR-03 | `onboarding-izin.png` |
 
 Halaman ringkasan alur & pemetaan FR ada di FigCraft: **“05 · Alur & Prototipe”**.
+Galeri semua layar: **`desain/galeri-layar.png`**.
+
+### Catatan tata letak (pelajaran dari peninjauan visual)
+
+1. **Nav bar bawah wajib menempel di dasar layar.** Pola yang dipakai: bungkus semua konten
+   di atas nav bar dalam satu frame `isi` dengan `sizingV: fill`, lalu letakkan `navBar`
+   sesudahnya. Tanpa ini nav bar "menggantung" di tengah dan menyisakan ruang kosong besar.
+2. **Layar tanpa nav bar** (auth, onboarding, blokir, menunggu izin) boleh mengalir dari atas —
+   ruang kosong di bawah adalah wajar, bukan bug.
+3. **Launcher anak** harus mengisi layar: sisa waktu + tombol “Minta tambahan waktu” (FR-07),
+   bukan hanya grid aplikasi.
 
 ---
 
