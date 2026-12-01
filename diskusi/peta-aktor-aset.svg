@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 720" font-family="Helvetica, Arial, sans-serif">
+  <rect width="1000" height="720" fill="#faf9f6"/>
+  <text x="40" y="52" font-size="28" font-weight="700" fill="#1f3a4d">Peta Aktor &amp; Aset — "Kesepakatan Layar"</text>
+  <text x="40" y="82" font-size="15" fill="#5a6b75">Masalah: penggunaan gawai berlebih &amp; keamanan digital anak SD</text>
+
+  <!-- FORUM -->
+  <rect x="350" y="120" width="300" height="70" rx="14" fill="#1f3a4d"/>
+  <text x="500" y="150" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">FORUM WARGA</text>
+  <text x="500" y="172" text-anchor="middle" font-size="12" fill="#c8d6de">pengambil keputusan tertinggi</text>
+
+  <!-- connectors to coordinator -->
+  <line x1="500" y1="190" x2="500" y2="230" stroke="#1f3a4d" stroke-width="2"/>
+  <rect x="400" y="230" width="200" height="56" rx="12" fill="#3d7a8c"/>
+  <text x="500" y="264" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">KOORDINATOR</text>
+
+  <!-- 4 teams -->
+  <line x1="500" y1="286" x2="500" y2="320" stroke="#1f3a4d" stroke-width="2"/>
+  <line x1="150" y1="320" x2="850" y2="320" stroke="#1f3a4d" stroke-width="2"/>
+  <line x1="150" y1="320" x2="150" y2="350" stroke="#1f3a4d" stroke-width="2"/>
+  <line x1="383" y1="320" x2="383" y2="350" stroke="#1f3a4d" stroke-width="2"/>
+  <line x1="617" y1="320" x2="617" y2="350" stroke="#1f3a4d" stroke-width="2"/>
+  <line x1="850" y1="320" x2="850" y2="350" stroke="#1f3a4d" stroke-width="2"/>
+
+  <g font-size="13" fill="#fff" text-anchor="middle" font-weight="600">
+    <rect x="60" y="350" width="180" height="64" rx="10" fill="#4a9c92"/>
+    <text x="150" y="378">TIM EDUKASI</text>
+    <text x="150" y="397" font-size="11" font-weight="400">guru + kader PKK</text>
+
+    <rect x="293" y="350" width="180" height="64" rx="10" fill="#4a9c92"/>
+    <text x="383" y="378">TIM TEKNIS</text>
+    <text x="383" y="397" font-size="11" font-weight="400">relawan IT + anak</text>
+
+    <rect x="527" y="350" width="180" height="64" rx="10" fill="#4a9c92"/>
+    <text x="617" y="378">TIM PENGAWASAN</text>
+    <text x="617" y="397" font-size="11" font-weight="400">RT + orang tua</text>
+
+    <rect x="760" y="350" width="180" height="64" rx="10" fill="#4a9c92"/>
+    <text x="850" y="378">TIM KEGIATAN</text>
+    <text x="850" y="397" font-size="11" font-weight="400">karang taruna + masjid</text>
+  </g>
+
+  <!-- actors row -->
+  <text x="40" y="470" font-size="16" font-weight="700" fill="#1f3a4d">Pihak berkepentingan</text>
+
+  <!-- heard -->
+  <text x="40" y="500" font-size="13" font-weight="700" fill="#2e7d5b">🔊 Sering terdengar</text>
+  <g font-size="12" fill="#1f3a4d">
+    <rect x="40" y="512" width="150" height="38" rx="8" fill="#e3efe9" stroke="#2e7d5b"/>
+    <text x="115" y="536" text-anchor="middle">Orang tua</text>
+    <rect x="200" y="512" width="150" height="38" rx="8" fill="#e3efe9" stroke="#2e7d5b"/>
+    <text x="275" y="536" text-anchor="middle">Guru / wali kelas</text>
+    <rect x="360" y="512" width="130" height="38" rx="8" fill="#e3efe9" stroke="#2e7d5b"/>
+    <text x="425" y="536" text-anchor="middle">RT / RW</text>
+    <rect x="500" y="512" width="160" height="38" rx="8" fill="#e3efe9" stroke="#2e7d5b"/>
+    <text x="580" y="536" text-anchor="middle">Kepala sekolah</text>
+  </g>
+
+  <!-- unheard -->
+  <text x="40" y="585" font-size="13" font-weight="700" fill="#b5532f">🔇 Sering tak terdengar — WAJIB dilibatkan</text>
+  <g font-size="12" fill="#1f3a4d">
+    <rect x="40" y="597" width="150" height="38" rx="8" fill="#f6e4da" stroke="#b5532f"/>
+    <text x="115" y="621" text-anchor="middle" font-weight="700">Anak SD</text>
+    <rect x="200" y="597" width="190" height="38" rx="8" fill="#f6e4da" stroke="#b5532f"/>
+    <text x="295" y="621" text-anchor="middle">Pemilik warung / game</text>
+    <rect x="400" y="597" width="190" height="38" rx="8" fill="#f6e4da" stroke="#b5532f"/>
+    <text x="495" y="621" text-anchor="middle">Kader posyandu / PKK</text>
+  </g>
+
+  <!-- assets strip -->
+  <rect x="40" y="644" width="920" height="60" rx="10" fill="#eef3f6" stroke="#c7d5dd"/>
+  <text x="55" y="666" font-size="12" font-weight="700" fill="#1f3a4d">ASET:</text>
+  <text x="108" y="666" font-size="11.5" fill="#3d4f5a">Keterampilan (guru, PKK, orang tua melek HP) · Organisasi (komite, RT/RW, karang taruna) · Tempat (aula, balai RW, masjid, posyandu)</text>
+  <text x="108" y="686" font-size="11.5" fill="#3d4f5a">Jejaring (grup WA, sekolah–puskesmas) · Sumber daya (kas RT, proyektor, fitur bawaan HP gratis)</text>
+</svg>
