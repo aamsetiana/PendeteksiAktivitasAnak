@@ -4,7 +4,8 @@ Folder ini berisi sumber desain dan pratinjau PNG. **Panduan resminya ada di `..
 
 | Berkas | Isi |
 |---|---|
-| `penjaga-anak-ui.figcraft` | Berkas desain lengkap (6 halaman) — buka dengan [FigCraft](https://github.com/storytold/figcraft) |
+| `penjaga-anak-ui.figcraft` | Berkas desain lengkap (7 halaman) — buka dengan [FigCraft](https://github.com/storytold/figcraft) |
+| `galeri-layar.png` | Semua 11 layar dalam satu gambar (untuk peninjauan cepat) |
 | `ui/*.png` | 11 pratinjau layar, skala 2× |
 
 ## Halaman di berkas FigCraft
@@ -15,6 +16,7 @@ Folder ini berisi sumber desain dan pratinjau PNG. **Panduan resminya ada di `..
 4. **04 · Layar Anak** — Blokir, Menunggu izin, Launcher
 5. **05 · Alur & Prototipe** — peta alur dengan rujukan FR (PRD.md)
 6. **06 · Onboarding & Auth** — Masuk, Pairing, Wizard izin
+7. **07 · Galeri** — semua 11 layar dalam satu papan
 
 Variabel desain: koleksi **“M3 · Penjaga Anak”** dengan mode **Cerah** dan **Gelap**
 (65 variabel: warna, radius, jarak, ukuran font).
