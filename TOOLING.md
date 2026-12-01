@@ -1,6 +1,6 @@
 # TOOLING.md — Agent Skills Terpasang di Proyek Ini
 
-Dokumen ini mencatat **lima agent skill** yang sudah dipasang di repo, di mana ia berada, cara memakainya untuk proyek "Penjaga Anak", dan batasan keamanannya.
+Dokumen ini mencatat **lima agent skill** dan **satu alat desain (FigCraft MCP)** yang sudah dipasang, di mana ia berada, cara memakainya untuk proyek "Penjaga Anak", dan batasan keamanannya.
 
 > Semua skill hanya **alat bantu**. Sumber kebenaran tetap `RANCANGAN.md` / `PRD.md`. Aturan kerja tetap `AGENTS.md` (terutama Larangan Keras §5).
 
@@ -15,6 +15,7 @@ Dokumen ini mencatat **lima agent skill** yang sudah dipasang di repo, di mana i
 | 3 | **graphify** | Graphify-Labs/graphify | Apache-2.0 + MIT | `.agents/skills/graphify/` | `npx skills add` |
 | 4 | **impeccable** | pbakaus/impeccable | Apache-2.0 | `.claude/skills/impeccable/`, `.opencode/skills/impeccable/` | `npx impeccable install` |
 | 5 | **ECC** | affaan-m/ECC | MIT | `~/.config/opencode/skills/` (+ `opencode.json`) | `npx ecc-universal install` |
+| 6 | **FigCraft** *(alat desain, bukan skill)* | storytold/figcraft | MIT + Apache-2.0 | `~/.local/figcraft/` + `/Applications/FigCraft.app` | unduh rilis resmi (lihat §6A) |
 
 Versi dikunci di **`skills-lock.json`** (commit hash tiap skill) — jangan diedit manual; untuk update, jalankan ulang perintah di §6.
 
@@ -140,6 +141,61 @@ npx ecc-universal@2.2.3 install --profile minimal --target opencode
 
 ---
 
+## 6A. FigCraft (storytold/figcraft) — alat desain via MCP
+
+**Apa:** Aplikasi desain antarmuka open-source (alternatif Figma, ditulis Rust). Bukan *agent skill* — ia **alat desain** yang dihubungkan ke agent lewat **MCP**, sehingga agent bisa membuat, mengaudit, dan mengekspor desain secara otomatis.
+
+**Status:** v0.19.0, masih **alpha** (~49% paritas Figma). Jangan dijadikan patokan kebenaran desain; pakai sebagai alat bantu.
+
+**Yang terpasang:**
+| Bagian | Lokasi |
+|---|---|
+| Aplikasi GUI | `/Applications/FigCraft.app` (0.19.0) |
+| CLI + MCP server | `~/.local/figcraft/figcraft-cli`, symlink di `~/.local/bin/figcraft-cli` |
+| Ruang kerja terbatas | `~/.local/figcraft-workspace/` (satu-satunya folder yang boleh dibaca/ditulis MCP) |
+| Registrasi MCP | `~/.config/opencode/opencode.json` → blok `mcp.figcraft` |
+
+**Verifikasi keamanan yang sudah dilakukan:**
+- Checksum SHA-256 cocok dengan `SHA256SUMS.txt` resmi rilis.
+- DMG **ter-notarize Apple** (`Developer ID Application: Learning Machines LLC`).
+- `SHA256SUMS.txt` bersignature PGP valid (kunci `568D C1F6 … B0EF 334E`); kunci belum tersertifikasi pihak ketiga, jadi ini bersandar pada HTTPS GitHub.
+- **Tidak ada koneksi jaringan** saat MCP berjalan (dicek dengan `lsof -i` saat sesi aktif) → aman terhadap **ADR-008** (tanpa SDK iklan/pelacak).
+- Akses file dikunci ke satu folder kerja; tanpa izin itu `mcp --headless` menolak jalan.
+
+**Kenapa berguna untuk proyek ini:**
+1. **Ekspor Android Vector Drawable (`format: "xml"`)** — hasil desain bisa langsung dipakai sebagai ikon/aset vektor di `core-ui` (Compose `ImageVector`/`painterResource`).
+2. **Ekspor PNG/SVG/WebP/PDF** — mockup layar blokir anak & dashboard orang tua untuk dokumen, `diskusi/`, atau lampiran PR.
+3. **`design.audit` / `design.fix`** — memeriksa jarak, radius, tipe, warna, **kontras**, dan penamaan; selaras dengan peran *impeccable* (§3) tapi berbasis geometri nyata.
+4. **`compare_design`** — membandingkan tangkapan layar aplikasi hasil build dengan frame desain, untuk memastikan implementasi Compose sesuai rancangan.
+5. **`screenshot`** — merender frame jadi PNG tanpa membuka GUI (dipakai di alur otomatis).
+
+**Cara pakai (dari sesi agent):**
+```
+Minta: "Buat mockup layar blokir Penjaga Anak 360x800, lalu ekspor ke PNG dan XML."
+```
+Agent memanggil tool `figcraft` (`create_node`, `run_command`, `export`, `screenshot`, dst.).
+Saat pertama, cek daftar perintah: `run_command { command: "list_commands", ... }` atau tool `list_commands`.
+
+**Catatan teknis yang menjebak:**
+- Properti node **tidak** dikirim datar (`fills`, `cornerRadius`) — bungkus dalam `props`: `{"props": {"fill": "#1B5E20", "cornerRadius": 24}}`.
+- Parameter ekspor adalah **`path`**, bukan `out`.
+- `create_node` memakai `x`/`y` **relatif ke induk** (koordinat halaman bila tanpa induk).
+- `--headless` **wajib** disertai `--automation-read-root` dan `--automation-write-root`.
+
+**Membuka aplikasi GUI:** buka `/Applications/FigCraft.app`. Untuk membiarkan agent mengendalikan jendela aplikasi yang sedang terbuka (bukan sesi headless), jalankan dengan `--control PORT` lalu `mcp --attach PORT`. Untuk proyek ini **headless sudah cukup** — lebih aman karena tidak menyentuh jendela pengguna.
+
+**Update:** unduh rilis terbaru, verifikasi checksum, lalu salin ulang:
+```bash
+cd ~/Downloads && curl -sLO https://github.com/storytold/figcraft/releases/download/<TAG>/figcraft-cli-<TAG>-macos-universal.zip
+shasum -a 256 figcraft-cli-*.zip     # bandingkan dengan SHA256SUMS.txt
+unzip -oq figcraft-cli-*.zip -d fc && cp -R fc/figcraft-cli-*/\* ~/.local/figcraft/
+```
+Bila rilis menghapus dukungan CLI terpisah, pakai binari di dalam bundle aplikasi.
+
+**Batasan:** lisensi MIT/Apache-2.0 (boleh dipakai komersial). Jangan pakai fitur kolaborasi/plugin-server untuk dokumen berisi data nyata keluarga — biarkan mode headless terkurung di folder kerja.
+
+---
+
 ## 7. Matriks "Tugas → Skill"
 
 | Tugas | Skill utama | Pendukung |
@@ -147,6 +203,8 @@ npx ecc-universal@2.2.3 install --profile minimal --target opencode
 | Audit keamanan RLS/token/VPN | security-audit | ECC security grep |
 | Implementasi `core-policy` | ECC `tdd-workflow` | — |
 | Review UX layar Compose | impeccable | — |
+| Mockup / aset vektor layar anak | **FigCraft** (ekspor PNG & Android XML) | impeccable `audit` |
+| Cek kontras & jarak desain | **FigCraft** `design.audit` | impeccable |
 | Landing page / halaman privasi | hallmark | impeccable `audit` |
 | Pahami keterkaitan modul | graphify | ECC `codebase-onboarding` |
 | Verifikasi sebelum PR | ECC `verification-loop` | TESTING.md |

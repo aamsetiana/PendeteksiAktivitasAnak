@@ -50,15 +50,16 @@ Agen AI **tidak boleh** (harus menunggu persetujuan manusia):
 
 ### 2.3 Alat bantu agen (skills terpasang)
 
-Proyek ini sudah memasang lima *agent skill* (lihat **`TOOLING.md`** untuk pemakaian detail). Manfaatkan sesuai tugas:
+Proyek ini sudah memasang lima *agent skill* dan satu alat desain **FigCraft** (lihat **`TOOLING.md`** untuk pemakaian detail). Manfaatkan sesuai tugas:
 
-| Skill | Kapan dipakai |
+| Skill / alat | Kapan dipakai |
 |---|---|
 | **security-audit** | Audit keamanan menyeluruh (RLS, token perangkat, VPN, deep-link, IPC lokal). Wajib sebelum rilis besar. |
 | **impeccable** | Desain/`critique`/`audit` UI Compose (native mode), aksesibilitas, `DESIGN.md`. |
 | **hallmark** | Merancang halaman/situs baru (mis. landing page privasi) yang tidak terlihat AI-generated. |
 | **ECC** | Alur `plan → test → review → verify`; skill `tdd-workflow`, `verification-loop`, `architecture-decision-records`. |
 | **graphify** | Memetakan keterkaitan modul/kontrak sebelum perubahan besar; `query`/`path`/`explain`. |
+| **FigCraft** (MCP) | Mockup layar, cek kontras/jarak (`design.audit`), dan **ekspor aset Android Vector Drawable (XML)** atau PNG untuk `core-ui`. Headless & tanpa jaringan. |
 
 > Ingat Larangan Keras (§5). Skill hanya membantu; keputusan tetap mengikuti dokumen ini.
 >
