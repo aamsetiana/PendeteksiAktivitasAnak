@@ -27,4 +27,6 @@ dependencies {
     api(libs.compose.material3)
     api(libs.compose.material.icons.extended)
     debugImplementation(libs.compose.ui.tooling)
+
+    testImplementation(libs.junit)
 }
