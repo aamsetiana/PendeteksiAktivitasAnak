@@ -59,7 +59,7 @@ Proyek ini sudah memasang lima *agent skill* dan satu alat desain **FigCraft** (
 | **hallmark** | Merancang halaman/situs baru (mis. landing page privasi) yang tidak terlihat AI-generated. |
 | **ECC** | Alur `plan → test → review → verify`; skill `tdd-workflow`, `verification-loop`, `architecture-decision-records`. |
 | **graphify** | Memetakan keterkaitan modul/kontrak sebelum perubahan besar; `query`/`path`/`explain`. |
-| **FigCraft** (MCP) | Mockup layar, cek kontras/jarak (`design.audit`), dan **ekspor aset Android Vector Drawable (XML)** atau PNG untuk `core-ui`. Headless & tanpa jaringan. |
+| **FigCraft** (MCP) | Sumber desain: `desain/penjaga-anak-ui.figcraft`. Tambah/ubah layar, audit kontras (`design.audit`), ekspor PNG & **Android Vector Drawable**. Token warna disalin ke `core-ui/.../theme/Color.kt`. Headless & tanpa jaringan. |
 
 > Ingat Larangan Keras (§5). Skill hanya membantu; keputusan tetap mengikuti dokumen ini.
 >
