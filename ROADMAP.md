@@ -55,6 +55,12 @@
 > Yang sudah tercentang adalah **kerangka nyata dengan data asli**, bukan fitur penuh:
 > allowlist awal masih `STARTER_ALLOWLIST` (onboarding belum ada), batas harian masih
 > nilai bawaan, dan pemakaian baru dihitung dari laporan manual — belum dari UsageStats.
+>
+> **Status ringkas (per commit `06a6b07`):** Fase 0 ~90%, Fase 1 selesai, Fase 2
+> hampir selesai (sisa: QR pairing, persetujuan privasi di server, deploy Supabase
+> nyata). Fase 3 sebagian: permintaan izin + reset harian sudah jalan; grant
+> kedaluwarsa, jadwal, dan batas harian yang dapat diatur belum. Fase 4–8 belum.
+> 268 unit test hijau, `automasi/check.sh` LULUS, CI GitHub Actions hijau.
 
 ### Fase 2 — Kontrol Aplikasi
 - [x] PolicyEngine + unit test ≥ 90% *(22 test, cakupan 93,2%)*
