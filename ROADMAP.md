@@ -72,8 +72,19 @@
 - [x] Kartu status Beranda memakai bukti nyata (`device_count`), bukan sekadar
       "profil anak ada" — profil tanpa HP terhubung tampil "HP anak belum terhubung"
 - [x] Tombol **Keluar** dengan dialog konfirmasi (kembali ke layar masuk)
-- [ ] Aturan aplikasi berlaku < 10 detik (online) — saat ini berlaku pada resume
-- [ ] Layar blokir ramah anak
+- [x] **Aturan aplikasi berlaku < 10 detik (online)** — launcher menarik `/policy`
+      tiap 5 detik selama layar tampil (`LauncherViewModel.startPolling()`), dan
+      berhenti saat layar tidak terlihat. Polling dipilih karena push FCM butuh
+      proyek Firebase + kunci server yang belum ada; pola ini juga yang dipakai
+      RANCANGAN §3.3 (pull-based, FCM hanya pemberitahu) *(diverifikasi di
+      emulator: `PUT /policy/app-rules` → ikon YouTube hilang dalam **6,2 detik**
+      tanpa menyentuh HP anak)*
+- [x] **Layar blokir ramah anak** — sebab disebut apa adanya (batas waktu, jadwal,
+      atau diblokir orang tua), tombol "Minta izin" memberi kabar, dan Back kembali
+      ke Home (FR-06 AC3). Aplikasi `LIMITED` yang waktunya habis tetap tampil
+      supaya anak bisa meminta tambahan waktu *(diverifikasi di emulator: menekan
+      ikon YouTube yang batasnya habis → layar blokir; "Minta izin" →
+      `POST /access-requests` 201 → "Permintaan terkirim")*
 - [x] **Token perangkat diperbarui otomatis** — `pair-redeem` memberi access token
       Supabase ±1 jam; tanpa penyegaran, aturan orang tua berhenti sampai ke HP anak
       tanpa galat. Sesi perangkat kini menyimpan `refresh_token` + kedaluwarsa,
@@ -85,13 +96,17 @@
 > **Celah yang masih terbuka:**
 > 1. Endpoint backend lengkap tetapi **belum di-deploy/diuji** ke Supabase nyata;
 >    verifikasi memakai server tiruan + pemeriksaan sintaks Edge Function.
-> 2. Perubahan aturan baru berlaku saat launcher kembali aktif, belum ada push
->    (< 10 detik). Butuh FCM atau polling periodik.
-> 3. **QR pairing belum dibuat** — `qr_payload` sudah disimpan server, tetapi belum
+> 2. Perubahan aturan kini berlaku < 10 detik lewat **polling** selagi launcher
+>    tampil. Saat layar tidak aktif (anak sedang di dalam aplikasi lain) belum ada
+>    yang menarik aturan; itu menunggu `AccessibilityService` + FCM (Fase 4).
+> 3. **Layar blokir baru muncul saat anak menekan ikon di launcher.** Aplikasi yang
+>    dibuka dari luar launcher (mis. dari notifikasi atau Recents) belum dicegat —
+>    itu tugas `AccessibilityService` (Fase 4).
+> 4. **QR pairing belum dibuat** — `qr_payload` sudah disimpan server, tetapi belum
 >    ada pustaka pembuat QR di aplikasi. Kode 6 angka sudah cukup untuk pairing.
-> 4. Persetujuan privasi baru **dicatat di perangkat** sebagai syarat memakai
+> 5. Persetujuan privasi baru **dicatat di perangkat** sebagai syarat memakai
 >    aplikasi, belum tersimpan di server.
-> 5. `device_count` sudah benar, tetapi **`last_seen_at` hanya terisi saat pairing**
+> 6. `device_count` sudah benar, tetapi **`last_seen_at` hanya terisi saat pairing**
 >    dan belum pernah diperbarui sampai heartbeat dibangun (Fase 5). Karena itu
 >    Beranda tidak menampilkan "terakhir terlihat"; ia hanya membedakan terhubung /
 >    belum.

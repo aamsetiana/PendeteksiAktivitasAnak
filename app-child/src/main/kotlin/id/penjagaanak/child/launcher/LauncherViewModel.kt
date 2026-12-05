@@ -4,24 +4,29 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import id.penjagaanak.core.data.home.ChildRequestRepository
-import id.penjagaanak.core.data.home.RequestAccessResult
 import id.penjagaanak.core.data.home.LoadResult
+import id.penjagaanak.core.data.home.RequestAccessResult
 import id.penjagaanak.core.data.local.ProfileStore
-import id.penjagaanak.core.data.policy.ChildPolicyRepository
 import id.penjagaanak.core.data.pairing.ChildPairingRepository
+import id.penjagaanak.core.data.policy.ChildPolicyRepository
 import id.penjagaanak.core.data.policy.strictestRules
-import id.penjagaanak.core.policy.PolicyRules
-import id.penjagaanak.core.policy.TimeGrant
 import id.penjagaanak.core.data.usage.UsageTracker
+import id.penjagaanak.core.policy.PolicyRules
+import id.penjagaanak.core.policy.ReasonCode
+import id.penjagaanak.core.policy.TimeGrant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 
 /** Status tombol "Minta tambahan waktu". */
@@ -48,10 +53,21 @@ enum class PolicySource {
     PairingExpired,
 }
 
+/** Aplikasi yang sedang diblokir, beserta sebabnya (FR-06). */
+data class BlockedApp(
+    val packageName: String,
+    val label: String,
+    val title: String,
+    val reason: String,
+)
+
 data class LauncherUiState(
     val childName: String? = null,
     val dateLabel: String = "",
+    /** Ikon yang tampil. Aplikasi `LIMITED` yang waktunya habis tetap tampil. */
     val apps: List<LauncherApp> = emptyList(),
+    /** Paket yang sedang terkunci dan sebabnya; `null` = tidak ada layar blokir. */
+    val blocked: BlockedApp? = null,
     val usageTodayMs: Long = 0,
     val dailyLimitMs: Long = DEFAULT_DAILY_LIMIT_MS,
     val requestState: RequestState = RequestState.IDLE,
@@ -106,6 +122,34 @@ class LauncherViewModel @Inject constructor(
     private var rules: PolicyRules = strictestRules()
     private var grants: List<TimeGrant> = emptyList()
 
+    /**
+     * Pemakaian per aplikasi hari ini.
+     *
+     * Disimpan terpisah dari state karena dipakai saat mengevaluasi ikon yang
+     * ditekan — bukan hanya saat menggambar daftar.
+     */
+    private var usageByPackage: Map<String, Long> = emptyMap()
+
+    /**
+     * Daftar aplikasi terpasang, dibaca sekali.
+     *
+     * `PackageManager` dipanggil ulang setiap kali pemakaian berubah bila tidak
+     * disimpan — dan itu terjadi terus-menerus selama anak memakai HP.
+     */
+    private var installedApps: List<LauncherApp>? = null
+
+    /** Tugas polling aturan; `null` = tidak sedang berjalan. */
+    private var pollJob: Job? = null
+
+    /**
+     * Pengunci satu putaran muat aturan.
+     *
+     * Resume layar dan polling bisa memicu muat aturan bersamaan. Tanpa kunci,
+     * dua permintaan berjalan paralel dan jawaban yang datang terakhir — bisa
+     * yang paling lama — menimpa aturan yang lebih baru.
+     */
+    private val loadMutex = Mutex()
+
     init {
         observeUsage()
         observeProfile()
@@ -120,50 +164,67 @@ class LauncherViewModel @Inject constructor(
      * menghilangkannya sekejap kemudian.
      */
     private fun loadPolicyThenApps() {
-        viewModelScope.launch {
-            when (val result = policyRepository.activePolicy(refresh = true)) {
-                is LoadResult.Success -> {
-                    rules = result.data.rules
-                    grants = result.data.grants
-                    _state.update {
-                        it.copy(
-                            policySource = if (result.data.isFromServer) {
-                                PolicySource.Server
-                            } else {
-                                PolicySource.OfflineCache
-                            },
-                            policyVersion = result.data.version,
-                        )
-                    }
-                }
-                is LoadResult.Failure -> {
-                    grants = emptyList()
-                    if (pairingRepository.isPaired()) {
-                        // Belum pernah menerima aturan, tetapi perangkat masih
-                        // terhubung: pakai daftar awal, dan katakan terus terang
-                        // bahwa sumbernya bukan dari orang tua.
-                        rules = LauncherFilter.defaultRules()
-                        _state.update { it.copy(policySource = PolicySource.LocalDefault) }
-                    } else {
-                        // Token perangkat ditolak server. Memakai daftar awal bawaan
-                        // di sini akan membuka aplikasi yang mungkin sudah diblokir
-                        // orang tua — jadi tidak ada yang dibuka sampai HP ini
-                        // dihubungkan ulang.
-                        rules = strictestRules()
-                        _state.update { it.copy(policySource = PolicySource.PairingExpired) }
-                    }
+        viewModelScope.launch { loadPolicyOnce() }
+    }
+
+    /**
+     * Satu putaran: ambil aturan, lalu saring aplikasi.
+     *
+     * **Mengapa `suspend`, bukan langsung meluncurkan coroutine:** polling memanggil
+     * ini berulang tiap beberapa detik. Bila tiap panggilan meluncurkan coroutine
+     * sendiri, permintaan bisa menumpuk saat jaringan lambat — dan jawaban lama
+     * yang datang belakangan bisa menimpa aturan yang lebih baru.
+     */
+    private suspend fun loadPolicyOnce() = loadMutex.withLock {
+        when (val result = policyRepository.activePolicy(refresh = true)) {
+            is LoadResult.Success -> {
+                rules = result.data.rules
+                grants = result.data.grants
+                _state.update {
+                    it.copy(
+                        policySource = if (result.data.isFromServer) {
+                            PolicySource.Server
+                        } else {
+                            PolicySource.OfflineCache
+                        },
+                        policyVersion = result.data.version,
+                    )
                 }
             }
-            loadApps()
+            is LoadResult.Failure -> {
+                grants = emptyList()
+                if (pairingRepository.isPaired()) {
+                    // Belum pernah menerima aturan, tetapi perangkat masih
+                    // terhubung: pakai daftar awal, dan katakan terus terang
+                    // bahwa sumbernya bukan dari orang tua.
+                    rules = LauncherFilter.defaultRules()
+                    _state.update { it.copy(policySource = PolicySource.LocalDefault) }
+                } else {
+                    // Token perangkat ditolak server. Memakai daftar awal bawaan
+                    // di sini akan membuka aplikasi yang mungkin sudah diblokir
+                    // orang tua — jadi tidak ada yang dibuka sampai HP ini
+                    // dihubungkan ulang.
+                    rules = strictestRules()
+                    _state.update { it.copy(policySource = PolicySource.PairingExpired) }
+                }
+            }
         }
+        loadApps()
     }
 
     private fun loadApps() {
-        val installed = appsReader.launchable()
-        val allowed = LauncherFilter.allowed(installed, rules = rules, grants = grants)
+        val installed = installedApps ?: appsReader.launchable().also { installedApps = it }
+        val entries = LauncherFilter.entries(
+            installed = installed,
+            rules = rules,
+            grants = grants,
+            usageByPackage = usageByPackage,
+        )
         _state.update {
             it.copy(
-                apps = allowed,
+                // Aplikasi LIMITED yang waktunya habis tetap tampil supaya anak
+                // bisa melihat sebabnya dan meminta tambahan waktu (FR-06/FR-07).
+                apps = entries.map { entry -> entry.app },
                 // Daftar kosong padahal perangkat punya aplikasi = kemungkinan izin
                 // belum aktif. Tampilkan pesan yang bisa ditindaklanjuti.
                 appsLoadFailed = installed.isEmpty(),
@@ -171,10 +232,71 @@ class LauncherViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Anak menekan satu ikon.
+     *
+     * Keputusan diambil **saat ditekan**, bukan dari daftar yang sudah digambar:
+     * aturan bisa berubah (atau waktu bisa habis) setelah layar digambar, dan
+     * membuka aplikasi dari daftar lama berarti aturan orang tua tidak ditegakkan.
+     *
+     * Bila terkunci, layar blokir ditampilkan dengan sebab yang sebenarnya; bila
+     * boleh, [onOpen] dipanggil dan pemakaian mulai dicatat.
+     */
+    fun openApp(packageName: String, label: String, onOpen: (String) -> Unit) {
+        val result = LauncherFilter.evaluate(
+            packageName = packageName,
+            rules = rules,
+            grants = grants,
+            usageTodayMs = usageByPackage[packageName] ?: 0L,
+        )
+
+        if (result.decision == id.penjagaanak.core.policy.Decision.BLOCK) {
+            val text = blockReasonText(result.reason)
+            _state.update {
+                it.copy(
+                    blocked = BlockedApp(
+                        packageName = packageName,
+                        label = label,
+                        title = text.title,
+                        reason = text.reason,
+                    ),
+                    // Kabar permintaan milik aplikasi sebelumnya tidak boleh ikut
+                    // tampil: anak akan membaca "sudah terkirim" untuk aplikasi
+                    // yang belum pernah ia mintakan izin.
+                    requestState = RequestState.IDLE,
+                )
+            }
+            return
+        }
+
+        // Catat pemakaian sebelum aplikasi dibuka. Tanpa ini, "waktu bermain
+        // terpakai" selalu 0 menit: batas waktu tidak pernah tercapai dan orang
+        // tua melihat angka yang tidak nyata (Larangan L8).
+        viewModelScope.launch {
+            runCatching { usageTracker.reportForeground(packageName, System.currentTimeMillis()) }
+        }
+        onOpen(packageName)
+    }
+
+    /** Tutup layar blokir dan kembali ke launcher (FR-06 AC3). */
+    fun dismissBlock() {
+        _state.update { it.copy(blocked = null, requestState = RequestState.IDLE) }
+        // Aturan atau waktu bisa berubah selama layar blokir tampil.
+        loadApps()
+    }
+
     private fun observeUsage() {
         viewModelScope.launch {
             usageTracker.todayTotal().collect { total ->
                 _state.update { it.copy(usageTodayMs = total) }
+            }
+        }
+        viewModelScope.launch {
+            usageTracker.todayByApp().collect { perApp ->
+                usageByPackage = perApp.associate { it.packageName to it.totalMs }
+                // Batas per aplikasi bisa baru tercapai sekarang; perbarui daftar
+                // agar ikon yang waktunya habis tidak tampak masih bisa dibuka.
+                loadApps()
             }
         }
     }
@@ -206,6 +328,29 @@ class LauncherViewModel @Inject constructor(
         }
     }
 
+    /** Minta izin untuk aplikasi yang sedang diblokir (FR-06 AC2). */
+    fun requestAccessForBlocked() {
+        val blocked = _state.value.blocked ?: return
+        if (_state.value.requestState == RequestState.SENDING) return
+        _state.update { it.copy(requestState = RequestState.SENDING) }
+        viewModelScope.launch {
+            val result = requestRepository.requestExtraTime(
+                reason = "Minta izin membuka ${blocked.label}",
+                targetPackage = blocked.packageName,
+            )
+            _state.update {
+                it.copy(
+                    requestState = when (result) {
+                        is RequestAccessResult.Sent -> RequestState.SENT
+                        RequestAccessResult.NotPaired -> RequestState.NOT_PAIRED
+                        RequestAccessResult.Offline -> RequestState.OFFLINE
+                        is RequestAccessResult.Failed -> RequestState.FAILED
+                    },
+                )
+            }
+        }
+    }
+
     /**
      * Muat ulang aturan lalu aplikasi (dipanggil saat resume).
      *
@@ -217,6 +362,57 @@ class LauncherViewModel @Inject constructor(
         loadPolicyThenApps()
     }
 
+    /**
+     * Mulai menarik aturan secara berkala selagi launcher terlihat.
+     *
+     * FR-05 AC2 meminta perubahan dari HP orang tua berlaku **< 10 detik** saat
+     * online. Sebelumnya aturan hanya dimuat saat layar kembali aktif, sehingga
+     * orang tua bisa memblokir aplikasi tetapi anak masih bisa membukanya sampai
+     * ia keluar-masuk launcher.
+     *
+     * **Mengapa polling, bukan FCM:** push butuh proyek Firebase dan kunci server
+     * yang belum ada. Polling hanya memakai endpoint `/policy` yang sudah jalan,
+     * dan tetap benar saat FCM gagal (RANCANGAN §3.3: pull-based dengan notifikasi).
+     * Bila FCM ditambahkan nanti, ini tetap berguna sebagai jaring pengaman.
+     *
+     * [POLL_INTERVAL_MS] sengaja di bawah 10 detik agar batas itu terpenuhi dengan
+     * margin, tanpa membebani server: satu permintaan ringan per 5 detik hanya
+     * selama launcher tampil.
+     */
+    fun startPolling() {
+        if (pollJob?.isActive == true) return
+        pollJob = viewModelScope.launch {
+            while (isActive) {
+                delay(POLL_INTERVAL_MS)
+                // Hubungan sudah dicabut: tidak ada gunanya terus bertanya, dan
+                // setiap percobaan hanya menghasilkan galat.
+                if (_state.value.policySource == PolicySource.PairingExpired) break
+                loadPolicyOnce()
+            }
+        }
+    }
+
+    /** Hentikan polling saat launcher tidak terlihat. */
+    fun stopPolling() {
+        pollJob?.cancel()
+        pollJob = null
+    }
+
+    override fun onCleared() {
+        stopPolling()
+        super.onCleared()
+    }
+
     private fun todayLabel(): String =
         LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("id", "ID")))
+
+    companion object {
+        /**
+         * Jeda antar-penarikan aturan.
+         *
+         * Harus **di bawah 10 detik**: itu batas FR-05 AC2 untuk perubahan aturan
+         * berlaku di HP anak saat online. Diuji di `LauncherPollingTest`.
+         */
+        const val POLL_INTERVAL_MS: Long = 5_000L
+    }
 }

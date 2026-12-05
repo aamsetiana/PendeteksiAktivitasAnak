@@ -47,6 +47,24 @@ fun BlockScreen(
      * pemanggil wajib menyebut sebab yang sebenarnya.
      */
     title: String,
+    /**
+     * Kabar tentang permintaan izin, mis. "Permintaan terkirim. Tunggu jawaban
+     * orang tua, ya."
+     *
+     * Tanpa ini tombol "Minta izin" terasa mati: anak menekan, tidak terjadi
+     * apa pun di layar, lalu ia menekan berulang kali atau mengira aplikasinya
+     * rusak. `null` = belum ada kabar (belum ditekan).
+     */
+    requestStatus: String? = null,
+    /** `true` selagi permintaan dikirim; tombol dinonaktifkan agar tidak dobel. */
+    requestInFlight: Boolean = false,
+    /**
+     * `true` bila permintaan sudah terkirim.
+     *
+     * Tombol dinonaktifkan supaya anak tidak mengirim permintaan yang sama
+     * berkali-kali — orang tua akan melihat antrean penuh permintaan kembar.
+     */
+    requestSent: Boolean = false,
 ) {
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(
@@ -84,13 +102,32 @@ fun BlockScreen(
             Button(
                 onClick = onRequestPermission,
                 modifier = Modifier.fillMaxWidth(),
+                enabled = !requestInFlight && !requestSent,
                 shape = RoundedCornerShape(percent = 50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
-                Text("Minta izin ke orang tua", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = when {
+                        requestInFlight -> "Mengirim permintaan…"
+                        requestSent -> "Permintaan sudah terkirim"
+                        else -> "Minta izin ke orang tua"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+
+            if (requestStatus != null) {
+                // Kabar wajib terlihat: tanpa ini tombol terasa tidak berfungsi.
+                Text(
+                    text = requestStatus,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             Button(

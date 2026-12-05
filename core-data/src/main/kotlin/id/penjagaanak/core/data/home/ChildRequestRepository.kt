@@ -1,12 +1,11 @@
 package id.penjagaanak.core.data.home
 
-import id.penjagaanak.core.data.local.ProfileStore
+import id.penjagaanak.core.data.local.DeviceSessionStore
 import id.penjagaanak.core.data.remote.AccessRequestCreate
 import id.penjagaanak.core.data.remote.ChildApi
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.first
 
 /** Hasil mengirim permintaan izin dari perangkat anak. */
 sealed interface RequestAccessResult {
@@ -36,14 +35,18 @@ interface ChildRequestRepository {
 @Singleton
 class DefaultChildRequestRepository @Inject constructor(
     private val api: ChildApi,
-    private val profileStore: ProfileStore,
+    private val deviceSessionStore: DeviceSessionStore,
 ) : ChildRequestRepository {
 
     override suspend fun requestExtraTime(
         reason: String?,
         targetPackage: String?,
     ): RequestAccessResult {
-        val childId = profileStore.profile.first().childId
+        // `child_id` dibaca dari sesi perangkat hasil pairing — **bukan** dari
+        // ProfileStore. ProfileStore hanya diisi di HP orang tua; memakainya di
+        // sini membuat setiap permintaan dari HP anak dijawab "belum terhubung"
+        // padahal perangkatnya sudah pairing.
+        val childId = deviceSessionStore.session()?.childId
         if (childId.isNullOrBlank()) return RequestAccessResult.NotPaired
 
         return try {

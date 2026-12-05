@@ -4,7 +4,38 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 
 ## [Unreleased]
 
+### Added
+- **Layar blokir ramah anak (FR-06)** — tersambung ke launcher dan menyebut sebab
+  yang sebenarnya.
+  - `LauncherFilter.entries()` mengembalikan `LauncherEntry` berisi `PolicyResult`,
+    sehingga launcher tahu **mengapa** sebuah aplikasi terkunci. Aplikasi berstatus
+    `LIMITED` yang waktunya habis kini tetap tampil (sebelumnya ikonnya **hilang
+    sama sekali**, jadi anak tidak punya jalan meminta tambahan waktu).
+  - `blockReasonText()` menerjemahkan setiap `ReasonCode` menjadi judul + kalimat
+    sendiri. Dulu judulnya selalu "Waktu bermain habis", termasuk saat aplikasi
+    diblokir orang tua atau jadwal — anak lalu menunggu sampai besok untuk hal yang
+    tidak akan berubah.
+  - `BlockScreen` menerima `requestStatus`/`requestInFlight`/`requestSent`: tombol
+    "Minta izin" memberi kabar dan tidak bisa ditekan berulang.
+  - Tombol Back fisik di layar blokir kembali ke Home, bukan keluar aplikasi
+    (FR-06 AC3).
+  - Pemakaian aplikasi kini dicatat saat ikon ditekan (`UsageTracker.reportForeground`),
+    sehingga "waktu bermain terpakai" tidak lagi selalu 0 menit.
+
+- **Aturan orang tua berlaku < 10 detik (FR-05 AC2)** — launcher menarik `/policy`
+  tiap 5 detik selama layar tampil dan berhenti saat layar tidak terlihat
+  (`startPolling`/`stopPolling`). Sebelumnya aturan hanya dimuat saat resume,
+  sehingga orang tua bisa memblokir aplikasi tetapi anak masih bisa membukanya
+  sampai keluar-masuk launcher. Muat aturan kini diserialkan (`Mutex`) agar
+  permintaan tidak tumpang-tindih dan jawaban lama tidak menimpa aturan baru.
+  *(diverifikasi di emulator: `PUT /policy/app-rules` → ikon hilang dalam 6,2 detik)*
+
 ### Fixed
+- **Permintaan izin dari HP anak selalu dijawab "belum terhubung"** —
+  `DefaultChildRequestRepository` membaca `child_id` dari `ProfileStore`, padahal
+  profil itu hanya diisi di HP orang tua. Akibatnya anak tidak pernah bisa meminta
+  izin dan orang tua tidak pernah menerima permintaan. Sekarang `child_id` dibaca
+  dari sesi perangkat hasil pairing (`DeviceSessionStore`).
 - **Token perangkat kini diperbarui otomatis** — `pair-redeem` memberi *access
   token* Supabase yang berumur ±1 jam tanpa refresh token. Setelah satu jam,
   `GET /policy` dijawab `401` dan **aturan orang tua berhenti sampai ke HP anak

@@ -1,5 +1,6 @@
 package id.penjagaanak.child.launcher
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.penjagaanak.core.ui.component.AppIconGrid
+import id.penjagaanak.core.ui.component.BlockScreen
 import id.penjagaanak.core.ui.component.AppIconImage
 import id.penjagaanak.core.ui.component.EmptyState
 import id.penjagaanak.core.ui.component.PenjagaProgressBar
@@ -47,12 +49,13 @@ fun LauncherScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // Muat ulang aturan setiap layar kembali aktif. Tanpa ini, perubahan dari HP
-    // orang tua baru terlihat setelah aplikasi dibuka dari awal — dan anak bisa
-    // memakai aplikasi yang sudah diblokir sampai itu terjadi.
+    // Muat ulang aturan setiap layar kembali aktif, lalu teruskan dengan polling
+    // selama layar tampil. Tanpa polling, perubahan dari HP orang tua baru berlaku
+    // setelah launcher ditinggalkan dan dibuka lagi (FR-05 AC2 meminta < 10 detik).
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
-        onPauseOrDispose { }
+        viewModel.startPolling()
+        onPauseOrDispose { viewModel.stopPolling() }
     }
 
     // Ikon asli dimuat sekali per paket, lalu di-cache selama layar hidup.
@@ -62,9 +65,38 @@ fun LauncherScreen(
         }
     }
 
+    // Layar blokir (FR-06) menutupi launcher saat aplikasi terkunci. Tombol
+    // "Kembali ke layar utama" wajib ada (FR-06 AC3).
+    val blocked = state.blocked
+    if (blocked != null) {
+        // FR-06 AC3: menutup layar blokir harus kembali ke Home. Tombol Back
+        // fisik juga harus begitu — tanpa ini, Back keluar dari aplikasi ke
+        // peluncur sistem dan anak bisa membuka aplikasi lain yang diblokir.
+        BackHandler { viewModel.dismissBlock() }
+        BlockScreen(
+            title = blocked.title,
+            appName = blocked.label,
+            reasonText = blocked.reason,
+            onRequestPermission = viewModel::requestAccessForBlocked,
+            onGoHome = viewModel::dismissBlock,
+            // Tanpa kabar ini, anak menekan "Minta izin" dan layar tidak berubah —
+            // ia mengira tombolnya rusak lalu menekan berkali-kali.
+            requestStatus = requestStatusText(state.requestState),
+            requestInFlight = state.requestState == RequestState.SENDING,
+            requestSent = state.requestState == RequestState.SENT,
+            modifier = modifier,
+        )
+        return
+    }
+
     LauncherContent(
         state = state,
-        onOpenApp = onOpenApp,
+        onOpenApp = { packageName ->
+            // Label dibutuhkan layar blokir untuk menyebut aplikasi yang dikunci.
+            val label = state.apps.firstOrNull { it.packageName == packageName }?.label
+                ?: packageName
+            viewModel.openApp(packageName, label, onOpenApp)
+        },
         onRequestMore = viewModel::requestMoreTime,
         icons = icons,
         modifier = modifier,
