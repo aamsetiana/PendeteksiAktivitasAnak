@@ -5,6 +5,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **`automasi/jalankan.sh`** — build + pasang + buka aplikasi tanpa Android Studio
+  (`build` / `emulator` / `anak` / `orangtua` / `keduanya`). Memakai `adb` yang sama
+  bila perangkat fisik tersambung, dan menyalakan emulator dengan `-no-snapshot`
+  (tanpa ini emulator sering gagal boot). `README.md` & `AUTOMASI.md` diperbarui:
+  Android Studio **tidak wajib** — JDK 17 + Android SDK cukup.
 - **Komponen bersama Material 3 di `core-ui`** (Fase 1, langkah pertama):
   - `PenjagaColors`/`statusColors` (`PenjagaColors.kt`) — warna status success/warning/locked di luar peran inti M3.
   - `Type.kt` (`PenjagaTypography`) dan `Shape.kt` (`PenjagaShapes`, `PillShape`, `CardShape`, `Space`) sesuai `DESIGN.md` §2–3.

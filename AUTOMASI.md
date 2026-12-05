@@ -58,6 +58,20 @@ automasi/check.sh --full   # + design detector, security-audit, build graf
 
 Skrip **tidak gagal** bila modul belum ada (status docs-only) — ini penting agar otomatisasi tidak menghalangi saat proyek baru mulai.
 
+### `automasi/jalankan.sh` — build & jalankan tanpa Android Studio
+
+```bash
+automasi/jalankan.sh build        # hanya membangun APK debug
+automasi/jalankan.sh emulator     # nyalakan emulator (-no-snapshot) & tunggu boot
+automasi/jalankan.sh anak         # build + adb install + buka app-child
+automasi/jalankan.sh orangtua     # build + adb install + buka app-parent
+automasi/jalankan.sh keduanya     # kedua APK
+```
+
+Bukan pemeriksaan mutu (itu tugas `check.sh`), melainkan pembantu pengembangan:
+menghapus kebutuhan menghafal urutan `gradlew` → `adb install` → `am start`.
+Bila perangkat fisik tersambung, skrip memakai `adb` yang sama.
+
 ---
 
 ## 4. CI Otomatis (GitHub Actions)

@@ -22,7 +22,12 @@ Dua aplikasi + satu backend, dibangun dengan Kotlin + Jetpack Compose dan Supaba
 
 ## Prasyarat
 
-- Android Studio (versi terbaru) + JDK 17
+**Android Studio tidak wajib.** Cukup terminal + JDK 17 + Android SDK
+(command-line tools, `platform-tools`, `emulator`). Android Studio hanya
+memudahkan urusan GUI; seluruh build, test, dan pemasangan bisa lewat `adb`.
+
+- JDK 17 (`brew install --cask temurin@17` di macOS)
+- Android SDK: `platform-tools` (adb) + `emulator` + satu system image
 - Akun Supabase (tier gratis) & Firebase (FCM)
 - Perangkat/emulator Android 8.0+ (minSdk 26)
 - Untuk Device Owner: HP baru/reset + kabel (uji via `adb`)
@@ -52,6 +57,32 @@ cp local.properties.example local.properties   # sdk.dir=... (jangan commit)
 automasi/check.sh          # cepat: dokumen, lint, unit test, cakupan
 automasi/check.sh --full   # + design detector, security-audit prompt, graf
 ```
+
+### Menjalankan aplikasi tanpa Android Studio
+
+```bash
+bash automasi/jalankan.sh emulator        # nyalakan emulator & tunggu boot
+bash automasi/jalankan.sh anak            # build + pasang + buka aplikasi anak
+bash automasi/jalankan.sh orangtua        # build + pasang + buka aplikasi orang tua
+bash automasi/jalankan.sh keduanya        # keduanya sekaligus
+bash automasi/jalankan.sh build           # hanya membangun APK
+```
+
+APK ada di `app-child/build/outputs/apk/debug/` dan
+`app-parent/build/outputs/apk/debug/`. Bisa juga dipasang manual:
+
+```bash
+adb install -r app-child/build/outputs/apk/debug/app-child-debug.apk
+```
+
+**Tanpa emulator, ke HP sungguhan:** nyalakan *Opsi pengembang → USB debugging*,
+sambungkan kabel, lalu `adb devices` (izinkan di HP) dan jalankan perintah
+`anak`/`orangtua` di atas — skrip memakai `adb` yang sama.
+
+> Catatan emulator: pakai `-no-snapshot` (sudah dipakai skrip). Tanpanya emulator
+> sering gagal boot. Emulator yang baru menyala kadang memunculkan dialog
+> *"System UI isn't responding"* — itu masalah emulator, bukan aplikasi; tekan
+> **Wait**.
 
 ### Backend (Supabase)
 
