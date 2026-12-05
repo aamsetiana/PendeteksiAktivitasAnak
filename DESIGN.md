@@ -142,6 +142,16 @@ Galeri semua layar: **`desain/galeri-layar.png`**.
 3. **Launcher anak** harus mengisi layar: sisa waktu + tombol “Minta tambahan waktu” (FR-07),
    bukan hanya grid aplikasi.
 
+### 5.1 Pemetaan ke Compose
+
+| Aturan desain | Implementasi Compose |
+|---|---|
+| Nav bar menempel di dasar | `Scaffold(bottomBar = { PenjagaNavBar(...) })`, **jangan** ditaruh di dalam kolom isi |
+| Jangan menggulir dua kali | Isi tab sudah menggulir sendiri → jangan bungkus lagi dengan `Column(verticalScroll)` (menyebabkan `IllegalStateException`) |
+| Label tidak tertutup garis navigasi sistem | `PenjagaNavBar` sudah memakai `windowInsetsPadding(WindowInsets.navigationBars)` |
+| Status bukan warna saja | `StatusBanner`/`PenjagaChip` selalu berisi ikon dan/atau teks |
+| Keadaan kosong tampil apa adanya | Pakai `EmptyState`, **bukan** angka contoh (Larangan L8) |
+
 ---
 
 ## 6. Aturan Keras Desain

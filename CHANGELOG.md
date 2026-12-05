@@ -5,6 +5,22 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Komponen bersama Material 3 di `core-ui`** (Fase 1, langkah pertama):
+  - `PenjagaColors`/`statusColors` (`PenjagaColors.kt`) — warna status success/warning/locked di luar peran inti M3.
+  - `Type.kt` (`PenjagaTypography`) dan `Shape.kt` (`PenjagaShapes`, `PillShape`, `CardShape`, `Space`) sesuai `DESIGN.md` §2–3.
+  - `Surfaces.kt` — `PenjagaCard`, `StatusBanner` (INFO/SUCCESS/WARNING/LOCKED), `EmptyState` (keadaan kosong yang jujur, Larangan L8), `statusColor`.
+  - `NavBar.kt` — `PenjagaNavBar` + `NavDestination`: item aktif ditandai pill + label tebal (bukan warna saja), tinggi ≥ 48 dp, menghormati `navigationBars` inset.
+  - `Buttons.kt` — `PenjagaPrimaryButton`, `PenjagaSecondaryButton`, `PenjagaOutlinedButton`, `PenjagaTextButton`, `PenjagaChip`, `SettingSwitchRow`.
+  - `Progress.kt` — `PenjagaProgressBar` (dengan `progressBarRangeInfo`/`stateDescription`), `MetricItem`.
+  - `gallery/ComponentGallery.kt` — galeri `@Preview` untuk memeriksa semua komponen di tema cerah & gelap (alat pengembangan, data contoh tidak pernah tampil di aplikasi nyata).
+- **`app-parent`** kini memakai `Scaffold(bottomBar = PenjagaNavBar)` + `ComponentGallery` sebagai kerangka Fase 1.
+- `ColorContrastTest` bertambah 1 test (4 total) yang menjaga pasangan warna **komponen** (chip, banner, nav bar, kartu) lolos WCAG AA di kedua tema.
+
+### Fixed
+- **Bug crash**: `MainActivity` orang tua membungkus galeri (sudah `verticalScroll`) dengan `Column(verticalScroll)` → `IllegalStateException` batasan tinggi tak terhingga. Scroll luar dihapus.
+- **Label nav bar terpotong** garis navigasi sistem → `windowInsetsPadding(WindowInsets.navigationBars)` di `PenjagaNavBar`.
+- **Chip "1 baru" sulit dibaca di tema gelap** (latar `errorContainer` #93000A pada teks 12 sp) → memakai `error`/`onError`, konsisten dengan tema cerah.
+- `automasi/check.sh`: detector impeccable tidak lagi memindai `graphify-out/`, `*/build/`, `node_modules/` (sebelumnya memberi peringatan kontras palsu dari artefak alat).
 - Dokumen perencanaan lengkap:
   - `RANCANGAN.md` (v2.0, sumber kebenaran desain)
   - `PRD.md`, `AGENTS.md`, `API.md`, `DATABASE.md`
@@ -27,6 +43,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 
 ### Notes
 - **Fase 0 selesai.** Verifikasi lokal: `./gradlew test` (21 lulus), `lint` bersih, kedua APK terbangun, migrasi + RLS diuji di Postgres (isolasi antar-keluarga & antar-perangkat terbukti), `automasi/check.sh` **LULUS**.
+- **Fase 1 dimulai:** komponen bersama selesai dan **diverifikasi visual di emulator** (API 37, tema cerah & gelap). Layar sungguhan menyusul bertahap — sebelum Fase 2, kartu yang menyajikan angka (waktu layar, jumlah aplikasi) memakai `EmptyState`, bukan angka contoh.
 - Belum ada fitur produk (pencatatan aktivitas, VPN, dll.) — itu Fase 1+ (lihat `ROADMAP.md`).
 
 ### Tooling

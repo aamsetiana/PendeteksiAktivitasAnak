@@ -32,5 +32,10 @@ fun PenjagaTheme(
         darkTheme -> PenjagaDarkScheme
         else -> PenjagaLightScheme
     }
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = PenjagaTypography,
+        shapes = PenjagaShapes,
+        content = content,
+    )
 }

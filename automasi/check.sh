@@ -113,7 +113,7 @@ fi
 # 4. Design detector (impeccable) — hanya bila ada UI web/HTML; Compose = manual
 # ---------------------------------------------------------------------------
 if command -v node >/dev/null 2>&1 && ls .opencode/skills/impeccable/scripts/impeccable >/dev/null 2>&1; then
-  if find . -type f \( -name '*.html' -o -name '*.tsx' -o -name '*.jsx' \) -not -path './.git/*' -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' | grep -q .; then
+  if find . -type f \( -name '*.html' -o -name '*.tsx' -o -name '*.jsx' \) -not -path './.git/*' -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' -not -path './graphify-out/*' -not -path '*/build/*' -not -path '*/node_modules/*' | grep -q .; then
     step "Design detector (impeccable)"
     .opencode/skills/impeccable/scripts/impeccable detect --json . >/tmp/impeccable-detect.json 2>/dev/null \
       && ok "detector bersih" || { warn "detector menemukan isu (lihat /tmp/impeccable-detect.json)"; }

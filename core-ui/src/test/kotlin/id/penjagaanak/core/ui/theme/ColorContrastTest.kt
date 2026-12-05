@@ -80,4 +80,31 @@ class ColorContrastTest {
         assertAA("warning/surface (gelap)", WarningDark, SurfaceDark)
         assertAA("locked/surface (gelap)", LockedDark, SurfaceDark)
     }
+
+    /**
+     * Pasangan warna yang **benar-benar dipakai komponen** (`PenjagaChip`,
+     * `StatusBanner`, `PenjagaNavBar`), bukan sekadar token mentah.
+     *
+     * Latar belakang: chip "1 baru" di tema gelap pernah memakai `errorContainer`
+     * (#93000A) dengan teks `onErrorContainer` (#FFDAD6) — lolos AA secara angka
+     * tetapi terbaca buruk pada 12 sp. Chip sekarang memakai `error`/`onError`.
+     */
+    @Test
+    fun `pasangan warna komponen lolos AA di kedua tema`() {
+        listOf("cerah" to PenjagaLightScheme, "gelap" to PenjagaDarkScheme).forEach { (mode, s) ->
+            // PenjagaChip
+            assertAA("chip INFO ($mode)", s.onSecondaryContainer, s.secondaryContainer)
+            assertAA("chip SUCCESS ($mode)", s.onPrimaryContainer, s.primaryContainer)
+            assertAA("chip LOCKED ($mode)", s.onError, s.error)
+            // StatusBanner
+            assertAA("banner LOCKED ($mode)", s.onErrorContainer, s.errorContainer)
+            assertAA("banner INFO ($mode)", s.onSecondaryContainer, s.secondaryContainer)
+            // PenjagaNavBar: label & ikon di atas surfaceContainerHigh
+            assertAA("nav aktif ($mode)", s.onSurface, s.surfaceContainerHigh)
+            assertAA("nav non-aktif ($mode)", s.onSurfaceVariant, s.surfaceContainerHigh)
+            // PenjagaCard: isi di atas surfaceContainerLowest
+            assertAA("card isi ($mode)", s.onSurface, s.surfaceContainerLowest)
+            assertAA("card keterangan ($mode)", s.onSurfaceVariant, s.surfaceContainerLowest)
+        }
+    }
 }
