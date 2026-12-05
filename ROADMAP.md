@@ -126,10 +126,13 @@
 >    menampilkan peringatan tamper.
 
 ### Fase 3 — Izin & Jadwal
-- [ ] Permintaan izin end-to-end
-- [ ] Grant kedaluwarsa otomatis
+- [x] Permintaan izin end-to-end *(dipindah ke Fase 2 — sudah jalan)*
+- [ ] Grant kedaluwarsa otomatis *(grant dihapus saat aturan dimuat ulang, tetapi
+      belum ada yang mengunci aplikasi tepat saat grant habis di tengah sesi)*
 - [ ] Jadwal lintas tengah malam benar
-- [ ] Batas harian & reset
+- [x] Reset hitungan harian pada tengah malam (zona waktu perangkat) — FR-09 AC2
+- [ ] Batas harian yang **dapat diatur orang tua** (`daily_limit_min` masih
+      ditolak server; launcher memakai batas bawaan 1 jam)
 
 ### Fase 4 — Filter Web
 - [ ] VPN DNS lokal + blocklist

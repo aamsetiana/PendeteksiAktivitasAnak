@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import id.penjagaanak.core.data.local.PenjagaDatabase
 import id.penjagaanak.core.data.usage.RoomUsageTracker
+import id.penjagaanak.core.data.usage.SystemUsageClock
 import androidx.room.Room
 import java.time.Instant
 import java.time.LocalDate
@@ -33,7 +34,7 @@ class UsageTrackerInstrumentedTest {
         db = Room.databaseBuilder(context, PenjagaDatabase::class.java, "penjaga.db")
             .fallbackToDestructiveMigration()
             .build()
-        tracker = RoomUsageTracker(db.dailyUsageDao())
+        tracker = RoomUsageTracker(db.dailyUsageDao(), SystemUsageClock())
         runBlocking { db.dailyUsageDao().deleteBefore("9999-12-31") }
     }
 

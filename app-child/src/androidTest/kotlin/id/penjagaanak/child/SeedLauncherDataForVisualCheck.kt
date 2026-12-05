@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import id.penjagaanak.core.data.local.PenjagaDatabase
 import id.penjagaanak.core.data.usage.RoomUsageTracker
+import id.penjagaanak.core.data.usage.SystemUsageClock
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
@@ -32,7 +33,7 @@ class SeedLauncherDataForVisualCheck {
     private fun isi(menitTerpakai: Int) = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = bukaDatabase(context)
-        val tracker = RoomUsageTracker(db.dailyUsageDao())
+        val tracker = RoomUsageTracker(db.dailyUsageDao(), SystemUsageClock())
 
         // Bersihkan dulu: dua test di kelas yang sama berbagi satu database,
         // sehingga sisa data test sebelumnya akan menggandakan angka.

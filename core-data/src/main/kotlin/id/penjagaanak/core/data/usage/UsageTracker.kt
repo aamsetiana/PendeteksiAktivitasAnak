@@ -7,7 +7,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 /** Pemakaian satu aplikasi hari ini. */
@@ -15,6 +19,24 @@ data class AppUsageToday(
     val packageName: String,
     val totalMs: Long,
 )
+
+/**
+ * Sumber waktu untuk hitungan harian.
+ *
+ * Dipisah dari [RoomUsageTracker] supaya pergantian hari bisa diuji tanpa
+ * menunggu tengah malam sungguhan — dan pergantian hari itu justru bagian yang
+ * paling mudah salah.
+ */
+interface UsageClock {
+    fun nowMs(): Long
+    fun zone(): ZoneId
+}
+
+@Singleton
+class SystemUsageClock @Inject constructor() : UsageClock {
+    override fun nowMs(): Long = System.currentTimeMillis()
+    override fun zone(): ZoneId = ZoneId.systemDefault()
+}
 
 /**
  * Pencatat pemakaian layar harian di perangkat anak.
@@ -44,19 +66,39 @@ interface UsageTracker {
 @Singleton
 class RoomUsageTracker @Inject constructor(
     private val dao: DailyUsageDao,
+    private val clock: UsageClock,
 ) : UsageTracker {
 
+    /**
+     * Aliran tanggal hari ini.
+     *
+     * **Mengapa bukan `todayKey()` sekali di awal:** launcher anak adalah layar
+     * Home yang hidup berhari-hari. Dulu tanggal dikunci saat flow dibuat, jadi
+     * setelah tengah malam launcher terus membaca baris **kemarin** — "waktu
+     * bermain terpakai" tidak pernah kembali ke nol dan anak tetap terkunci
+     * padahal harinya sudah berganti (FR-09 AC2). Di sini tanggal dievaluasi
+     * ulang setiap kali tengah malam lewat.
+     */
+    private fun dayFlow(): Flow<String> = flow {
+        while (true) {
+            val nowMs = clock.nowMs()
+            emit(DayBoundary.dayKey(nowMs, clock.zone()))
+            delay(DayBoundary.msUntilNextDay(nowMs, clock.zone()))
+        }
+    }.distinctUntilChanged()
+
     override fun todayTotal(): Flow<Long> =
-        dao.observeDay(todayKey()).map { rows -> rows.sumOf { it.totalMs } }
+        dayFlow()
+            .flatMapLatest { day -> dao.observeDay(day) }
+            .map { rows -> rows.sumOf { it.totalMs } }
 
     override fun todayByApp(): Flow<List<AppUsageToday>> =
-        dao.observeDay(todayKey()).map { rows ->
-            rows.map { AppUsageToday(it.packageName, it.totalMs) }
-        }
+        dayFlow()
+            .flatMapLatest { day -> dao.observeDay(day) }
+            .map { rows -> rows.map { AppUsageToday(it.packageName, it.totalMs) } }
 
     override suspend fun reportForeground(packageName: String, nowMs: Long) {
-        val zone = ZoneId.systemDefault()
-        val day = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate().toString()
+        val day = DayBoundary.dayKey(nowMs, clock.zone())
         val existing = dao.get(day, packageName)
 
         val delta = UsageMath.sessionDeltaMs(
@@ -71,9 +113,52 @@ class RoomUsageTracker @Inject constructor(
                 lastForegroundMs = nowMs,
             ),
         )
+
+        // Buang riwayat lama. Tanpa ini tabel tumbuh selamanya: satu baris per
+        // aplikasi per hari, tanpa batas. Dijalankan di sini karena laporan
+        // pemakaian adalah satu-satunya titik tulis.
+        dao.deleteBefore(
+            DayBoundary.dayKey(
+                nowMs - RETENTION_DAYS * 24L * 60 * 60 * 1_000,
+                clock.zone(),
+            ),
+        )
     }
 
-    private fun todayKey(): String = LocalDate.now(ZoneId.systemDefault()).toString()
+    private companion object {
+        /**
+         * Riwayat pemakaian yang disimpan.
+         *
+         * Hanya laporan 7 hari terakhir yang ditampilkan (`GET /reports/daily`),
+         * jadi menyimpan lebih dari itu tidak berguna dan hanya memperbesar
+         * penyimpanan di HP anak.
+         */
+        const val RETENTION_DAYS = 30L
+    }
+}
+
+/** Batas hari menurut zona waktu perangkat. */
+object DayBoundary {
+
+    /** Kunci hari (`2026-12-05`) untuk waktu [nowMs] di zona [zone]. */
+    fun dayKey(nowMs: Long, zone: ZoneId): String =
+        Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate().toString()
+
+    /**
+     * Lama menunggu sampai tanggal berganti, dalam milidetik.
+     *
+     * Minimal satu detik supaya loop pemanggil tidak berputar tanpa jeda bila
+     * jam perangkat tepat di tengah malam (atau jamnya mundur).
+     */
+    fun msUntilNextDay(nowMs: Long, zone: ZoneId): Long {
+        val now = Instant.ofEpochMilli(nowMs)
+        val besok = now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant()
+        return (besok.toEpochMilli() - nowMs).coerceAtLeast(1_000L)
+    }
+
+    /** Tanggal untuk [nowMs] di zona [zone]. */
+    fun date(nowMs: Long, zone: ZoneId): LocalDate =
+        Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
 }
 
 /**

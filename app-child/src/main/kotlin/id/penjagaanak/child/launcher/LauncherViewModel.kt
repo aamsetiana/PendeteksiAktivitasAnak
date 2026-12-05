@@ -409,7 +409,16 @@ class LauncherViewModel @Inject constructor(
     private fun observeUsage() {
         viewModelScope.launch {
             usageTracker.todayTotal().collect { total ->
-                _state.update { it.copy(usageTodayMs = total) }
+                _state.update {
+                    it.copy(
+                        usageTodayMs = total,
+                        // Tanggal di header ikut diperbarui. Tanpa ini launcher yang
+                        // dibiarkan menyala semalaman masih menulis "Sabtu" padahal
+                        // harinya sudah Minggu — dan "waktu bermain terpakai" yang
+                        // kembali ke nol tampak seperti kesalahan.
+                        dateLabel = todayLabel(),
+                    )
+                }
             }
         }
         viewModelScope.launch {

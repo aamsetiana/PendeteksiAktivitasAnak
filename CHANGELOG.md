@@ -63,6 +63,14 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   *(diverifikasi di emulator: `PUT /policy/app-rules` → ikon hilang dalam 6,2 detik)*
 
 ### Fixed
+- **Hitungan pemakaian tidak pernah kembali ke nol setelah tengah malam** —
+  `RoomUsageTracker` mengunci tanggal **sekali saat flow dibuat**. Launcher anak
+  adalah layar Home yang hidup berhari-hari, jadi setelah tengah malam ia terus
+  membaca baris **kemarin**: "waktu bermain terpakai" tetap penuh dan anak tetap
+  terkunci padahal harinya sudah berganti (FR-09 AC2). Tanggal kini dievaluasi
+  ulang setiap tengah malam (`DayBoundary`), dan tanggal di header launcher ikut
+  diperbarui. Riwayat pemakaian lebih dari 30 hari juga dibuang supaya tabel tidak
+  tumbuh selamanya.
 - **Layar blokir menyebut angka yang tidak ada hubungannya dengan blokirnya** —
   YouTube dengan batas 1 menit diblokir, tetapi layar blokir menampilkan
   "1 jam 10 menit / 1 jam": batas harian **perangkat** dibanding total pemakaian

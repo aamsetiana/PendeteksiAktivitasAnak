@@ -27,6 +27,8 @@ import id.penjagaanak.core.data.pairing.ParentPairingRepository
 import id.penjagaanak.core.data.repository.EventRepository
 import id.penjagaanak.core.data.repository.RoomEventRepository
 import id.penjagaanak.core.data.usage.RoomUsageTracker
+import id.penjagaanak.core.data.usage.SystemUsageClock
+import id.penjagaanak.core.data.usage.UsageClock
 import id.penjagaanak.core.data.usage.UsageTracker
 import javax.inject.Singleton
 
@@ -44,6 +46,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindUsageTracker(impl: RoomUsageTracker): UsageTracker
+
+    @Binds
+    @Singleton
+    abstract fun bindUsageClock(impl: SystemUsageClock): UsageClock
 
     @Binds
     @Singleton
