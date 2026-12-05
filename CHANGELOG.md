@@ -5,6 +5,25 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Heartbeat perangkat (lapor diri ke server)** — `last_seen` di server dulu hanya
+  terisi sekali saat pairing lalu membeku, sehingga cron `flag_offline_devices`
+  (ambang 45 menit) menandai HP anak yang **hidup** sebagai offline dan orang tua
+  menerima peringatan palsu.
+  - `HeartbeatWorker` mengirim laporan tiap 15 menit lewat WorkManager, jadi tetap
+    berjalan saat anak berada di dalam aplikasi lain. Launcher juga melapor tiap
+    10 menit selama layar tampil.
+  - Identitas perangkat kini disimpan di sesi (`DeviceSession.deviceId`). Tanpa itu
+    laporan tidak bisa menyebut perangkat mana, dan `deviceId` juga hilang setiap
+    token disegarkan — bug yang membuat heartbeat mati setelah ±1 jam.
+  - `battery_pct` dikirim `null` bila sistem tidak melaporkannya (bukan `0`), dan
+    `protection_ok` hanya `true` bila aturan orang tua benar-benar tersimpan.
+  - `applied_policy_version` dibaca dari `policy_snapshot`, bukan dari argumen
+    pemanggil: angka itu harus mencerminkan aturan yang benar-benar diterapkan.
+  - Beranda orang tua menampilkan **"Terakhir melapor"** (`LastSeenFormat`). Baris
+    itu tidak muncul bila server belum pernah menerima laporan — lebih baik diam
+    daripada menampilkan waktu karangan. Istilah "terakhir terlihat" sengaja tidak
+    dipakai: aplikasi ini tidak memantau layar anak (`ADR-008`).
+
 - **Layar blokir ramah anak (FR-06)** — tersambung ke launcher dan menyebut sebab
   yang sebenarnya.
   - `LauncherFilter.entries()` mengembalikan `LauncherEntry` berisi `PolicyResult`,

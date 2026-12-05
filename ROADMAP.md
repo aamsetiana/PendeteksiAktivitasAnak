@@ -90,6 +90,14 @@
       supaya anak bisa meminta tambahan waktu *(diverifikasi di emulator: menekan
       ikon YouTube yang batasnya habis → layar blokir; "Minta izin" →
       `POST /access-requests` 201 → "Permintaan terkirim")*
+- [x] **Heartbeat perangkat** — HP anak melapor tiap 15 menit lewat
+      `HeartbeatWorker` (dan tiap 10 menit selama launcher terbuka), sehingga
+      `last_seen` di server tidak lagi membeku di waktu pairing dan cron
+      `flag_offline_devices` tidak menandai perangkat hidup sebagai offline.
+      `battery_pct` dikirim `null` bila tidak terbaca, dan `protection_ok` hanya
+      `true` bila aturan orang tua benar-benar sudah diterapkan. Beranda orang tua
+      menampilkannya sebagai **"Terakhir melapor"** (bukan "terakhir terlihat",
+      karena tidak ada pemantauan layar — `ADR-008`)
 - [x] **Token perangkat diperbarui otomatis** — `pair-redeem` memberi access token
       Supabase ±1 jam; tanpa penyegaran, aturan orang tua berhenti sampai ke HP anak
       tanpa galat. Sesi perangkat kini menyimpan `refresh_token` + kedaluwarsa,
@@ -111,10 +119,11 @@
 >    ada pustaka pembuat QR di aplikasi. Kode 6 angka sudah cukup untuk pairing.
 > 5. Persetujuan privasi baru **dicatat di perangkat** sebagai syarat memakai
 >    aplikasi, belum tersimpan di server.
-> 6. `device_count` sudah benar, tetapi **`last_seen_at` hanya terisi saat pairing**
->    dan belum pernah diperbarui sampai heartbeat dibangun (Fase 5). Karena itu
->    Beranda tidak menampilkan "terakhir terlihat"; ia hanya membedakan terhubung /
->    belum.
+> 6. **Heartbeat berjalan, tetapi belum ada pemeriksaan tamper.** `protection_ok`
+>    masih berarti "perangkat terhubung dan aturan sudah diterapkan", belum
+>    "semua izin masih utuh" — pemeriksaan `Settings.Secure`/`AppOpsManager` dan
+>    sinyal `protection_ok=false` menyusul di Fase 4–5. Karena itu Beranda belum
+>    menampilkan peringatan tamper.
 
 ### Fase 3 — Izin & Jadwal
 - [ ] Permintaan izin end-to-end
@@ -131,7 +140,8 @@
 ### Fase 5 — Proteksi
 - [ ] Device Admin + layar PIN + lockout
 - [ ] Semua jalur tamper memicu alert
-- [ ] Heartbeat + deteksi offline di server
+- [x] Heartbeat perangkat *(dipindah ke Fase 2 — sudah jalan)*
+- [ ] Pemeriksaan tamper yang mengisi `protection_ok=false`
 
 ### Fase 6 — Launcher & Device Owner
 - [ ] Kid Launcher

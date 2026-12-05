@@ -26,6 +26,14 @@ data class DeviceSession(
     val expiresAtEpochMs: Long = 0L,
     /** ID anak yang terhubung, disimpan bersama token saat pairing. */
     val childId: String? = null,
+    /**
+     * ID perangkat di server, diberikan `pair-redeem`.
+     *
+     * Disimpan supaya heartbeat bisa menyebut perangkat yang mana. Server tetap
+     * menentukan identitas dari token (body tidak dipercaya), tetapi mengirim ID
+     * yang benar membuat log dan penelusuran tidak menyesatkan.
+     */
+    val deviceId: String? = null,
 ) {
     /**
      * Apakah token perlu diperbarui sebelum dipakai?
@@ -133,6 +141,7 @@ class EncryptedDeviceSessionStore @Inject constructor(
             refreshToken = read(KEY_REFRESH),
             expiresAtEpochMs = read(KEY_EXPIRES)?.toLongOrNull() ?: 0L,
             childId = read(KEY_CHILD),
+            deviceId = read(KEY_DEVICE),
         )
     }
 
@@ -154,6 +163,7 @@ class EncryptedDeviceSessionStore @Inject constructor(
                 remove(KEY_REFRESH)
                 remove(KEY_EXPIRES)
                 remove(KEY_CHILD)
+                remove(KEY_DEVICE)
             } else {
                 putString(KEY_TOKEN, session.accessToken)
                 val refresh = session.refreshToken?.takeIf { it.isNotBlank() }
@@ -165,6 +175,12 @@ class EncryptedDeviceSessionStore @Inject constructor(
                 }
                 val id = session.childId?.trim()
                 if (id.isNullOrEmpty()) remove(KEY_CHILD) else putString(KEY_CHILD, id)
+                val perangkat = session.deviceId?.trim()
+                if (perangkat.isNullOrEmpty()) {
+                    remove(KEY_DEVICE)
+                } else {
+                    putString(KEY_DEVICE, perangkat)
+                }
             }
         }?.commit()
         cache.value = session?.accessToken
@@ -188,5 +204,6 @@ class EncryptedDeviceSessionStore @Inject constructor(
         const val KEY_REFRESH = "device_refresh_token"
         const val KEY_EXPIRES = "device_expires_at"
         const val KEY_CHILD = "child_id"
+        const val KEY_DEVICE = "device_id"
     }
 }

@@ -93,10 +93,13 @@ Keduanya **bukan** hiasan: kartu status di Beranda hanya boleh menyebut
 "Anak Anda terlindungi" bila `device_count > 0`. Profil anak yang ada tanpa
 perangkat berarti tidak ada aturan yang ditegakkan di mana pun (Larangan L8).
 
-`last_seen_at` saat ini **terisi sekali saat pairing dan tidak pernah diperbarui**
-(heartbeat baru dibangun di Fase 5). Karena itu aplikasi belum menampilkannya
-sebagai "terakhir terlihat": angka itu akan membeku di waktu pairing dan
-menyesatkan orang tua yang mengira anaknya baru aktif.
+`last_seen_at` diperbarui oleh `POST /heartbeat` dari HP anak (tiap 15 menit lewat
+`HeartbeatWorker`, dan tiap 10 menit saat launcher terbuka). Aplikasi
+menampilkannya sebagai **"Terakhir melapor"**, bukan "terakhir terlihat": tidak ada
+pemantauan layar di aplikasi ini (`ADR-008`), jadi yang diketahui hanyalah kapan
+perangkat terakhir mengirim laporan. Bila belum pernah ada laporan, baris itu
+tidak ditampilkan sama sekali — lebih baik diam daripada menampilkan waktu
+karangan.
 
 ### POST `/children` (orang tua)
 Membuat profil anak. Keluarga dibuat otomatis saat anak pertama ditambahkan.
@@ -255,6 +258,22 @@ Aturan:
 { "device_id": "uuid", "battery_pct": 82, "protection_ok": true, "agent_version": "1.0.0", "applied_policy_version": 42 }
 ```
 **Response 200** `{ "policy_version": 42 }`
+
+**aturan:**
+- Identitas perangkat diambil dari **token**, bukan dari `device_id` di body.
+- `battery_pct` boleh `null` bila sistem tidak melaporkannya. Jangan kirim `0`
+  sebagai pengganti — angka itu akan tampil di HP orang tua sebagai data nyata.
+- `applied_policy_version` = versi aturan yang **benar-benar tersimpan** di
+  perangkat (`policy_snapshot`), bukan yang diminta. `0` = belum pernah menerima
+  aturan dari server.
+- `protection_ok` hanya `true` bila perangkat terhubung **dan** aturan orang tua
+  sudah diterapkan. Pemeriksaan izin/tamper menyusul di Fase 4–5.
+- Perangkat mengirim laporan tiap 15 menit lewat `HeartbeatWorker`, ditambah tiap
+  10 menit selama launcher terbuka. Cron server menandai perangkat offline bila
+  `last_seen` lebih dari 45 menit (`DATABASE.md`), jadi jeda ini memberi margin
+  tiga kali lipat.
+- Bila `policy_version` balasan lebih baru dari yang dipakai, perangkat langsung
+  menarik `/policy`.
 
 ---
 

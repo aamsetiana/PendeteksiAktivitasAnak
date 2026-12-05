@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import dagger.hilt.android.AndroidEntryPoint
+import id.penjagaanak.child.heartbeat.HeartbeatWorker
 import id.penjagaanak.child.launcher.LauncherScreen
 import id.penjagaanak.child.pairing.ChildPairingScreen
 import id.penjagaanak.core.data.pairing.ChildPairingRepository
@@ -45,6 +47,18 @@ class MainActivity : ComponentActivity() {
                 val paired by pairingRepository.paired.collectAsStateWithLifecycle(
                     initialValue = sudahPairing,
                 )
+
+                // Laporan berkala ke server hanya berguna selama HP ini terhubung.
+                // Dijadwalkan di sini (bukan di launcher) supaya tetap berjalan
+                // ketika anak sedang di dalam aplikasi lain — justru saat itu
+                // server paling perlu tahu perangkatnya masih hidup.
+                LaunchedEffect(paired) {
+                    if (paired) {
+                        HeartbeatWorker.schedule(this@MainActivity)
+                    } else {
+                        HeartbeatWorker.cancel(this@MainActivity)
+                    }
+                }
 
                 if (!paired) {
                     Scaffold(

@@ -15,6 +15,10 @@ import id.penjagaanak.core.data.apps.DefaultAppRulesRepository
 import id.penjagaanak.core.data.home.DefaultHomeRepository
 import id.penjagaanak.core.data.home.HomeRepository
 import id.penjagaanak.core.data.home.ChildRequestRepository
+import id.penjagaanak.core.data.heartbeat.AndroidDeviceStatusSource
+import id.penjagaanak.core.data.heartbeat.DefaultDeviceHeartbeat
+import id.penjagaanak.core.data.heartbeat.DeviceStatusSource
+import id.penjagaanak.core.data.heartbeat.DeviceHeartbeat
 import id.penjagaanak.core.data.home.DefaultChildRequestRepository
 import id.penjagaanak.core.data.pairing.ChildPairingRepository
 import id.penjagaanak.core.data.pairing.DefaultChildPairingRepository
@@ -68,6 +72,14 @@ abstract class RepositoryModule {
     abstract fun bindParentPairingRepository(
         impl: DefaultParentPairingRepository,
     ): ParentPairingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceHeartbeat(impl: DefaultDeviceHeartbeat): DeviceHeartbeat
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceStatusSource(impl: AndroidDeviceStatusSource): DeviceStatusSource
 
     @Binds
     @Singleton

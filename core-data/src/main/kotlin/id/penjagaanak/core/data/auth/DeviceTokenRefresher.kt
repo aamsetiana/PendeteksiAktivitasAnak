@@ -64,6 +64,11 @@ class DefaultDeviceTokenRefresher @Inject constructor(
                                 // ID anak tidak ikut di respons refresh; dipertahankan
                                 // dari sesi lama karena snapshot aturan memakainya.
                                 childId = session.childId,
+                                // ID perangkat juga tidak ikut di respons refresh.
+                                // Tanpa dipertahankan, heartbeat setelah satu jam
+                                // menjawab "belum pairing" dan `last_seen` di server
+                                // membeku — perangkat yang hidup tampak mati.
+                                deviceId = session.deviceId,
                             ),
                         )
                         true

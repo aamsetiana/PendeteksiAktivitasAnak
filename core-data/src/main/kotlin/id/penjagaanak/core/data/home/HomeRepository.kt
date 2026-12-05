@@ -46,6 +46,25 @@ data class AppUsage(
     val totalMs: Long,
 )
 
+/**
+ * Keadaan HP anak menurut server.
+ *
+ * Kedua nilai boleh `null` — artinya **tidak diketahui**, bukan nol. Server versi
+ * lama belum mengirim field ini, dan menebaknya membuat aplikasi menampilkan klaim
+ * yang belum tentu benar (Larangan L8).
+ */
+data class ChildDeviceStatus(
+    /** Jumlah HP anak yang sudah pairing. */
+    val deviceCount: Int?,
+    /**
+     * Waktu laporan terakhir dari HP anak (ISO-8601), `null` bila belum pernah.
+     *
+     * Diperbarui oleh heartbeat perangkat. **Bukan** "terakhir terlihat": aplikasi
+     * ini tidak memantau layar anak (`ADR-008`).
+     */
+    val lastSeenAt: String?,
+)
+
 /** Ringkasan aktivitas anak hari ini. `null` = belum ada data. */
 data class DailyActivity(
     val totalMs: Long,
@@ -67,13 +86,14 @@ interface HomeRepository {
     suspend fun dailyActivity(childId: String, day: String): LoadResult<DailyActivity?>
 
     /**
-     * Jumlah HP anak yang sudah pairing ke profil ini.
+     * Keadaan HP anak menurut server.
      *
      * Dipakai kartu status di Beranda: "terlindungi" hanya boleh ditampilkan bila
      * ada perangkat yang benar-benar menjalankan aturan. `Success(null)` = server
-     * belum mengirim informasi ini (versi lama) — jangan dianggap nol.
+     * tidak mengenal profil ini; field `null` di dalamnya = server belum mengirim
+     * informasi tersebut (versi lama) — jangan dianggap nol.
      */
-    suspend fun pairedDeviceCount(childId: String): LoadResult<Int?>
+    suspend fun deviceStatus(childId: String): LoadResult<ChildDeviceStatus?>
 
     suspend fun decide(requestId: String, approve: Boolean, grantMinutes: Int?): LoadResult<Unit>
 }
@@ -105,7 +125,7 @@ class DefaultHomeRepository @Inject constructor(
                 onFailure = { LoadResult.Failure(it.toReadableMessage()) },
             )
 
-    override suspend fun pairedDeviceCount(childId: String): LoadResult<Int?> =
+    override suspend fun deviceStatus(childId: String): LoadResult<ChildDeviceStatus?> =
         runCatching { api.children() }
             .fold(
                 onSuccess = { response ->
@@ -113,7 +133,12 @@ class DefaultHomeRepository @Inject constructor(
                     // `device_count`, dan menebaknya nol akan menampilkan "belum
                     // terhubung" untuk perangkat yang sebenarnya sudah terhubung.
                     LoadResult.Success(
-                        response.children.firstOrNull { it.id == childId }?.deviceCount,
+                        response.children.firstOrNull { it.id == childId }?.let {
+                            ChildDeviceStatus(
+                                deviceCount = it.deviceCount,
+                                lastSeenAt = it.lastSeenAt,
+                            )
+                        },
                     )
                 },
                 onFailure = { LoadResult.Failure(it.toReadableMessage()) },

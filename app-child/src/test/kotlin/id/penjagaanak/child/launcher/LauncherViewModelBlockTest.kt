@@ -1,5 +1,7 @@
 package id.penjagaanak.child.launcher
 
+import id.penjagaanak.core.data.heartbeat.DeviceHeartbeat
+import id.penjagaanak.core.data.heartbeat.HeartbeatResult
 import id.penjagaanak.core.data.home.ChildRequestRepository
 import id.penjagaanak.core.data.home.LoadResult
 import id.penjagaanak.core.data.home.RequestAccessResult
@@ -109,6 +111,10 @@ class LauncherViewModelBlockTest {
         Dispatchers.resetMain()
     }
 
+    private class FakeHeartbeat : DeviceHeartbeat {
+        override suspend fun send(): HeartbeatResult = HeartbeatResult.Throttled
+    }
+
     private fun buatViewModel(policy: FakePolicy) = LauncherViewModel(
         appsReader = FakeApps(),
         usageTracker = FakeUsage(),
@@ -116,6 +122,7 @@ class LauncherViewModelBlockTest {
         requestRepository = FakeRequests(),
         policyRepository = policy,
         pairingRepository = FakePairing(),
+        heartbeat = FakeHeartbeat(),
     )
 
     @Test

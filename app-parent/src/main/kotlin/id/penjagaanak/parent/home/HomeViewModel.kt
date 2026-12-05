@@ -46,6 +46,14 @@ data class HomeUiState(
      * dari ketiadaan data.
      */
     val pairedDeviceCount: Int? = null,
+    /**
+     * Waktu laporan terakhir dari HP anak (ISO-8601), `null` bila belum pernah.
+     *
+     * Diisi oleh heartbeat perangkat. Ditampilkan sebagai "terakhir melapor",
+     * **bukan** "terakhir terlihat" — aplikasi ini tidak memantau layar anak
+     * (`ADR-008`).
+     */
+    val lastSeenAt: String? = null,
     val requests: Section<List<PendingRequest>> = Section.Loading,
     val activity: Section<List<AppUsage>> = Section.Loading,
     val decidingRequestId: String? = null,
@@ -139,12 +147,17 @@ class HomeViewModel @Inject constructor(
     private fun loadDeviceStatus() {
         val childId = _state.value.childId
         if (childId.isNullOrBlank()) {
-            _state.update { it.copy(pairedDeviceCount = null) }
+            _state.update { it.copy(pairedDeviceCount = null, lastSeenAt = null) }
             return
         }
         viewModelScope.launch {
-            when (val result = repository.pairedDeviceCount(childId)) {
-                is LoadResult.Success -> _state.update { it.copy(pairedDeviceCount = result.data) }
+            when (val result = repository.deviceStatus(childId)) {
+                is LoadResult.Success -> _state.update {
+                    it.copy(
+                        pairedDeviceCount = result.data?.deviceCount,
+                        lastSeenAt = result.data?.lastSeenAt,
+                    )
+                }
                 // Gagal memuat: biarkan `null` (tidak diketahui). Kartu lalu memakai
                 // kalimat yang tidak mengklaim apa pun.
                 is LoadResult.Failure -> Unit

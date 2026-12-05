@@ -42,6 +42,15 @@ fun ProtectionStatusCard(
     metrics: List<Pair<String, String?>>,
     modifier: Modifier = Modifier,
     protected: Boolean = true,
+    /**
+     * Keterangan kecil di bawah deret metrik, mis. "Terakhir melapor: 5 menit lalu".
+     *
+     * Dipisahkan dari [metrics] karena deret metrik mengikuti desain tiga kolom
+     * sejajar (`desain/ui/orangtua-beranda.png`); menambah kolom keempat memecah
+     * tata letaknya dan mengecilkan angka yang paling penting. `null` = tidak ada
+     * yang perlu dikatakan (mis. server belum pernah menerima laporan).
+     */
+    footnote: String? = null,
 ) {
     // Warna kartu mengikuti keadaan: hijau `primaryContainer` hanya dipakai bila
     // perlindungan benar-benar berjalan. Kartu hijau bertuliskan "HP anak belum
@@ -123,6 +132,13 @@ fun ProtectionStatusCard(
                         labelColor = onContainer,
                     )
                 }
+            }
+            footnote?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = onContainer,
+                )
             }
         }
     }

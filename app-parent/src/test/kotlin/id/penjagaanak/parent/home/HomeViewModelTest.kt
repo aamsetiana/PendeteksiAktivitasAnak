@@ -1,6 +1,7 @@
 package id.penjagaanak.parent.home
 
 import id.penjagaanak.core.data.home.AppUsage
+import id.penjagaanak.core.data.home.ChildDeviceStatus
 import id.penjagaanak.core.data.home.DailyActivity
 import id.penjagaanak.core.data.home.HomeRepository
 import id.penjagaanak.core.data.home.LoadResult
@@ -39,6 +40,9 @@ class HomeViewModelTest {
         profile: ParentProfile = ParentProfile(),
         private val requests: List<PendingRequest> = emptyList(),
         private val deviceCount: Int? = null,
+        private val lastSeenAt: String? = null,
+        /** `true` = server tidak mengenal profil anak ini. */
+        private val childUnknown: Boolean = false,
     ) : HomeRepository {
         val profileFlow = MutableStateFlow(profile)
         override val profile: Flow<ParentProfile> = profileFlow
@@ -57,9 +61,12 @@ class HomeViewModelTest {
             DailyActivity(totalMs = 60_000L, byApp = listOf(AppUsage("com.whatsapp", 60_000L))),
         )
 
-        override suspend fun pairedDeviceCount(childId: String): LoadResult<Int?> {
+        override suspend fun deviceStatus(childId: String): LoadResult<ChildDeviceStatus?> {
             deviceCountCalls++
-            return LoadResult.Success(deviceCount)
+            if (childUnknown) return LoadResult.Success(null)
+            return LoadResult.Success(
+                ChildDeviceStatus(deviceCount = deviceCount, lastSeenAt = lastSeenAt),
+            )
         }
 
         override suspend fun decide(
@@ -123,6 +130,55 @@ class HomeViewModelTest {
 
         assertEquals(2, vm.state.value.pairedDeviceCount)
         assertTrue(vm.state.value.isProtectionActive)
+    }
+
+    @Test
+    fun `waktu laporan terakhir perangkat ikut dimuat`() = runTest {
+        val repo = FakeHomeRepository(
+            profile = ParentProfile(childId = "child-1", childName = "Aisyah"),
+            deviceCount = 1,
+            lastSeenAt = "2026-12-05T14:32:05Z",
+        )
+        val vm = HomeViewModel(repo)
+        advanceUntilIdle()
+        vm.refresh()
+        advanceUntilIdle()
+
+        // Heartbeat perangkat memperbarui kolom ini; tanpa ditampilkan, laporan
+        // itu tidak berguna bagi orang tua.
+        assertEquals("2026-12-05T14:32:05Z", vm.state.value.lastSeenAt)
+    }
+
+    @Test
+    fun `perangkat yang belum pernah melapor tidak diberi waktu karangan`() = runTest {
+        val repo = FakeHomeRepository(
+            profile = ParentProfile(childId = "child-1", childName = "Aisyah"),
+            deviceCount = 1,
+            lastSeenAt = null,
+        )
+        val vm = HomeViewModel(repo)
+        advanceUntilIdle()
+        vm.refresh()
+        advanceUntilIdle()
+
+        // "0 menit lalu" akan tampil sebagai data nyata padahal tidak ada
+        // laporan sama sekali (Larangan L8).
+        assertNull(vm.state.value.lastSeenAt)
+    }
+
+    @Test
+    fun `profil anak yang tidak dikenal server tidak menampilkan status`() = runTest {
+        val repo = FakeHomeRepository(
+            profile = ParentProfile(childId = "child-1", childName = "Aisyah"),
+            childUnknown = true,
+        )
+        val vm = HomeViewModel(repo)
+        advanceUntilIdle()
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertNull(vm.state.value.pairedDeviceCount)
+        assertNull(vm.state.value.lastSeenAt)
     }
 
     @Test

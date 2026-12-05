@@ -62,7 +62,15 @@ data class EventsBatchResponse(
 @Serializable
 data class HeartbeatRequest(
     @SerialName("device_id") val deviceId: String,
-    @SerialName("battery_pct") val batteryPct: Int,
+    /**
+     * Persentase baterai, `null` bila sistem tidak melaporkannya.
+     *
+     * Server menyimpannya sebagai `null` (API.md §3). Mengirim `0` atau `100`
+     * sebagai pengganti akan tampil di HP orang tua sebagai angka nyata padahal
+     * karangan (Larangan L8). Dengan `explicitNulls = false`, field ini hilang
+     * dari JSON dan server memakai `?? null`.
+     */
+    @SerialName("battery_pct") val batteryPct: Int?,
     @SerialName("protection_ok") val protectionOk: Boolean,
     @SerialName("agent_version") val agentVersion: String,
     @SerialName("applied_policy_version") val appliedPolicyVersion: Int,

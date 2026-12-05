@@ -187,6 +187,7 @@ class DefaultChildPairingRepository @Inject constructor(
                             ?.let { System.currentTimeMillis() + it * 1000L }
                             ?: 0L,
                         childId = response.childId,
+                        deviceId = response.deviceId,
                     ),
                 )
                 LoadResult.Success(Unit)

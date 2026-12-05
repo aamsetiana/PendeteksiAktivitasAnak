@@ -3,6 +3,8 @@ package id.penjagaanak.child.launcher
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import id.penjagaanak.core.data.heartbeat.DeviceHeartbeat
+import id.penjagaanak.core.data.heartbeat.HeartbeatResult
 import id.penjagaanak.core.data.home.ChildRequestRepository
 import id.penjagaanak.core.data.home.LoadResult
 import id.penjagaanak.core.data.home.RequestAccessResult
@@ -125,6 +127,7 @@ class LauncherViewModel @Inject constructor(
     private val requestRepository: ChildRequestRepository,
     private val policyRepository: ChildPolicyRepository,
     private val pairingRepository: ChildPairingRepository,
+    private val heartbeat: DeviceHeartbeat,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LauncherUiState(dateLabel = todayLabel()))
@@ -176,7 +179,15 @@ class LauncherViewModel @Inject constructor(
      * menghilangkannya sekejap kemudian.
      */
     private fun loadPolicyThenApps() {
-        viewModelScope.launch { loadPolicyOnce() }
+        viewModelScope.launch {
+            loadPolicyOnce()
+            // Laporan dikirim **setelah** aturan tersimpan, bukan di dalam
+            // `loadPolicyOnce`: `applied_policy_version` dibaca dari snapshot, dan
+            // mengirim lebih dulu membuat laporan berkata "0 aturan, perlindungan
+            // mati" padahal aturan baru saja diterapkan. Karena laporan dibatasi
+            // 10 menit, angka salah itu akan bertahan lama di HP orang tua.
+            reportHeartbeat()
+        }
     }
 
     /**
@@ -223,6 +234,39 @@ class LauncherViewModel @Inject constructor(
         }
         loadApps()
         refreshBlockedApp()
+    }
+
+    /**
+     * Lapor diri ke server bahwa perangkat ini masih hidup.
+     *
+     * **Mengapa di sini:** launcher adalah satu-satunya tempat di HP anak yang
+     * pasti berjalan selama perangkat dipakai, dan ia sudah menarik aturan tiap
+     * 5 detik — jadi tidak perlu WorkManager yang belum ada. Tanpa laporan,
+     * `last_seen` di server membeku di waktu pairing dan cron server menandai
+     * perangkat hidup sebagai offline.
+     *
+     * Frekuensi dibatasi di [DeviceHeartbeat] (10 menit), bukan di sini, agar
+     * pemanggilan tiap 5 detik tidak membebani jaringan.
+     */
+    private suspend fun reportHeartbeat() {
+        when (val result = heartbeat.send()) {
+            is HeartbeatResult.Sent -> {
+                // Server memberi tahu versi aturan terkini. Bila lebih baru dari
+                // yang sedang dipakai, tarik sekarang juga — laporan ini jadi
+                // pemicu, sama seperti `policy_version` di respons `/events/batch`
+                // (API.md §3).
+                if (result.policyVersion > _state.value.policyVersion) {
+                    loadPolicyOnce()
+                }
+            }
+            // Ditolak server: hubungan mungkin sudah dicabut. Aturan tetap ditarik
+            // lewat jalur biasa, yang menangani 401 secara eksplisit.
+            HeartbeatResult.Rejected,
+            HeartbeatResult.NotPaired,
+            HeartbeatResult.Offline,
+            HeartbeatResult.Throttled,
+            -> Unit
+        }
     }
 
     /**

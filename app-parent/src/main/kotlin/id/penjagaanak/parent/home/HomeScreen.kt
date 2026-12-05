@@ -41,6 +41,7 @@ import id.penjagaanak.core.ui.component.UsageRow
 import id.penjagaanak.core.policy.format.AppNameFormat
 import id.penjagaanak.core.policy.format.AppTargetFormat
 import id.penjagaanak.core.ui.format.DurationFormat
+import id.penjagaanak.core.ui.format.LastSeenFormat
 import id.penjagaanak.core.ui.theme.Space
 
 /**
@@ -161,6 +162,11 @@ private fun ProtectionSection(state: HomeUiState, onRetry: () -> Unit) {
             "Aplikasi aktif" to appCountLabel(state.activity),
             "Izin menunggu" to requestCount?.toString(),
         ),
+        // Hanya ditampilkan bila server benar-benar mengirim waktunya. Baris kosong
+        // lebih jujur daripada "0 menit lalu" untuk perangkat yang belum pernah
+        // melapor (Larangan L8). Deret metrik tetap tiga kolom sesuai desain.
+        footnote = LastSeenFormat.relativeLabel(state.lastSeenAt)
+            ?.let { "Terakhir melapor: $it" },
     )
     when (val activity = state.activity) {
         is Section.Failed -> RetryNotice(message = activity.message, onRetry = onRetry)

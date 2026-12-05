@@ -178,12 +178,11 @@ data class ChildDto(
      */
     @kotlinx.serialization.SerialName("device_count") val deviceCount: Int? = null,
     /**
-     * Waktu terakhir perangkat tercatat aktif (ISO-8601), `null` bila belum ada.
+     * Waktu laporan terakhir dari HP anak (ISO-8601), `null` bila belum pernah.
      *
-     * Untuk sekarang nilainya terisi sekali saat pairing dan **tidak pernah
-     * diperbarui** (heartbeat dibangun di Fase 5). Karena itu aplikasi belum
-     * menampilkannya sebagai "terakhir terlihat": angka yang membeku akan
-     * menyesatkan orang tua yang mengira anaknya baru aktif.
+     * Diperbarui oleh `POST /heartbeat` dari perangkat. Aplikasi menyebutnya
+     * "terakhir melapor", bukan "terakhir terlihat": tidak ada pemantauan layar
+     * di aplikasi ini (`ADR-008`).
      */
     @kotlinx.serialization.SerialName("last_seen_at") val lastSeenAt: String? = null,
 )
