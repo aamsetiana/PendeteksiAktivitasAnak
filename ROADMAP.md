@@ -84,9 +84,10 @@
 >    ada pustaka pembuat QR di aplikasi. Kode 6 angka sudah cukup untuk pairing.
 > 4. Persetujuan privasi baru **dicatat di perangkat** sebagai syarat memakai
 >    aplikasi, belum tersimpan di server.
-> 5. `device_count` sudah benar, tetapi **`last_seen_at` masih `null`** untuk semua
->    perangkat sampai heartbeat dibangun (Fase 5). Karena itu Beranda tidak pernah
->    menampilkan "terakhir terlihat"; ia hanya membedakan terhubung / belum.
+> 5. `device_count` sudah benar, tetapi **`last_seen_at` hanya terisi saat pairing**
+>    dan belum pernah diperbarui sampai heartbeat dibangun (Fase 5). Karena itu
+>    Beranda tidak menampilkan "terakhir terlihat"; ia hanya membedakan terhubung /
+>    belum.
 
 ### Fase 3 — Izin & Jadwal
 - [ ] Permintaan izin end-to-end

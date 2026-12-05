@@ -88,12 +88,15 @@ Daftar profil anak milik akun ini. Kosong bila belum ada.
 ```
 
 **catatan status perangkat:** `device_count` = jumlah HP anak yang sudah pairing ke
-profil ini; `last_seen_at` = heartbeat terakhir, `null` bila belum pernah ada.
+profil ini; `last_seen_at` = waktu terakhir perangkat tercatat aktif.
 Keduanya **bukan** hiasan: kartu status di Beranda hanya boleh menyebut
 "Anak Anda terlindungi" bila `device_count > 0`. Profil anak yang ada tanpa
 perangkat berarti tidak ada aturan yang ditegakkan di mana pun (Larangan L8).
-`last_seen_at` masih `null` untuk perangkat yang sudah pairing sampai heartbeat
-dibangun di Fase 5 — nilai itu diteruskan apa adanya, tidak ditebak.
+
+`last_seen_at` saat ini **terisi sekali saat pairing dan tidak pernah diperbarui**
+(heartbeat baru dibangun di Fase 5). Karena itu aplikasi belum menampilkannya
+sebagai "terakhir terlihat": angka itu akan membeku di waktu pairing dan
+menyesatkan orang tua yang mengira anaknya baru aktif.
 
 ### POST `/children` (orang tua)
 Membuat profil anak. Keluarga dibuat otomatis saat anak pertama ditambahkan.

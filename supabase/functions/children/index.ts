@@ -55,8 +55,9 @@ Deno.serve(async (req) => {
     // benar-benar sudah terhubung. Menampilkan "terlindungi" hanya karena profil
     // anak ada adalah klaim yang belum benar (Larangan L8).
     //
-    // `last_seen` belum pernah diperbarui karena heartbeat baru dibangun di
-    // Fase 5; karena itu nilainya diteruskan apa adanya, tidak ditebak.
+    // `last_seen` hanya terisi saat pairing dan belum pernah diperbarui karena
+    // heartbeat baru dibangun di Fase 5; nilainya diteruskan apa adanya, tidak
+    // ditebak, dan aplikasi belum menampilkannya sebagai "terakhir terlihat".
     let devices: Array<{ child_id: string; last_seen: string | null; protection_ok: boolean }> = [];
     if (daftar.length > 0) {
       const { data: deviceRows } = await db
