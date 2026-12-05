@@ -30,6 +30,23 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   instrumentasi** `EncryptedSessionStore`.
 
 ### Fixed
+- **Token sesi tersimpan tetapi tidak pernah dikirim** — `OkHttpClient` tidak punya
+  interceptor otorisasi, jadi semua endpoint yang butuh sesi orang tua akan menjawab
+  `401` meski pengguna sudah masuk. Ditambahkan `AuthInterceptor` yang mengirim
+  `Authorization: Bearer <token>` dan membaca token **saat permintaan dikirim**
+  (bukan saat klien dibuat), dengan 5 unit test memakai `MockWebServer` untuk
+  memastikan header benar-benar sampai ke kabel.
+- **Permintaan izin domain tampil sebagai "Com"** — nama target diproses dengan
+  `AppNameFormat` (untuk nama paket), sehingga `contoh.com` menjadi "Com" dan
+  `belajar.kemdikbud.go.id` menjadi "Id". Orang tua lalu menyetujui situs yang tidak
+  bisa ia kenali. Ditambahkan `AppTargetFormat` yang membedakan aplikasi dan domain
+  (domain ditampilkan apa adanya, tanpa skema/`www`), dipakai Beranda **dan** tab
+  Aplikasi. 5 unit test menjaga perilakunya.
+- **Klaim berlebihan di tab Aplikasi** — teks penutup berbunyi "perubahan berlaku di
+  HP anak", padahal launcher anak belum menarik `/policy` (pairing perangkat belum
+  dibangun) dan masih memakai `STARTER_ALLOWLIST` lokal. Teks diganti agar
+  menyatakan batas kemampuan yang sebenarnya; `LauncherFilter` diberi catatan yang
+  sama. Larangan L8 berlaku untuk klaim, bukan hanya data.
 - **"Anda belum masuk" padahal token baru disimpan** — `EncryptedSharedPreferences`
   ditulis dengan `apply()` (asinkron), sehingga token kadang belum tertulis saat
   dibaca dan pengguna diminta masuk ulang. Diganti `commit()`. Ditemukan lewat

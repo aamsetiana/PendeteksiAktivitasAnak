@@ -37,6 +37,7 @@ import id.penjagaanak.core.ui.component.PermissionRequestRow
 import id.penjagaanak.core.ui.component.ProtectionStatusCard
 import id.penjagaanak.core.ui.component.UsageRow
 import id.penjagaanak.core.policy.format.AppNameFormat
+import id.penjagaanak.core.policy.format.AppTargetFormat
 import id.penjagaanak.core.ui.format.DurationFormat
 import id.penjagaanak.core.ui.theme.Space
 
@@ -283,5 +284,10 @@ private fun RetryNotice(message: String, onRetry: () -> Unit) {
     }
 }
 
-/** Nama aplikasi untuk ditampilkan — memakai label yang dikenal bila ada. */
-internal fun PendingRequest.displayName(): String = AppNameFormat.display(target)
+/**
+ * Nama target untuk ditampilkan.
+ *
+ * Memakai [AppTargetFormat], bukan [AppNameFormat]: permintaan bisa menyangkut
+ * domain, dan domain yang diproses sebagai nama paket berubah menjadi "Com".
+ */
+internal fun PendingRequest.displayName(): String = AppTargetFormat.display(targetType, target)

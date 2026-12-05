@@ -24,8 +24,11 @@ data class LauncherApp(
  *
  * Prinsip ADR-002: **semua terkunci**, kecuali yang dibuka orang tua. Karena
  * onboarding (yang mengisi allowlist) belum dibangun, [defaultRules] memakai
- * daftar awal kecil yang eksplisit — bukan "semua boleh". Orang tua tetap bisa
- * menambah/mengurangi lewat layar Aplikasi di fase berikutnya.
+ * daftar awal kecil yang eksplisit — bukan "semua boleh".
+ *
+ * **Keterbatasan yang disadari:** layar Aplikasi di app orang tua sudah bisa
+ * menyimpan aturan ke server, tetapi perangkat anak belum menariknya (pairing
+ * perangkat belum ada). Sampai itu dibangun, launcher tetap memakai daftar ini.
  */
 object LauncherFilter {
 

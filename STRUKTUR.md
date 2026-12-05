@@ -34,7 +34,8 @@ PendeteksiAktivitasAnak/
 ├── core-policy/                # ★ INTI: PolicyEngine (Kotlin murni, JVM)
 │   ├── src/main/kotlin/id/penjagaanak/core/policy/
 │   │   ├── Decision.kt           # TargetType, Decision, ReasonCode
-│   │   ├── format/AppNameFormat.kt # nama paket → label (Kotlin murni)
+│   │   ├── format/AppNameFormat.kt   # nama paket → label
+│   │   ├── format/AppTargetFormat.kt # aplikasi vs domain (jangan tertukar)
 │   │   ├── Models.kt             # Schedule, PolicyRules, PolicyInput/Result
 │   │   └── PolicyEngine.kt       # urutan evaluasi 1–9
 │   └── src/test/kotlin/…/PolicyEngineTest.kt   # 21 test, cakupan 92%

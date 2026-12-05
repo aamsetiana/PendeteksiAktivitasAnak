@@ -28,6 +28,7 @@ import id.penjagaanak.core.data.apps.AppRule
 import id.penjagaanak.core.data.apps.AppRuleStatus
 import id.penjagaanak.core.data.apps.displayName
 import id.penjagaanak.core.data.home.PendingRequest
+import id.penjagaanak.core.policy.format.AppTargetFormat
 import id.penjagaanak.core.ui.component.AppRuleRow
 import id.penjagaanak.core.ui.component.BannerTone
 import id.penjagaanak.core.ui.component.EmptyState
@@ -109,9 +110,12 @@ internal fun AppsContent(
             onRetry = onRetry,
         )
 
+        // Jujur soal batas kemampuan: aturan sudah tersimpan di server, tetapi
+        // launcher anak belum menariknya karena pairing perangkat belum dibangun.
+        // Menuliskan "berlaku di HP anak" akan menjanjikan sesuatu yang belum ada.
         Text(
-            text = "Perubahan berlaku di HP anak saat perangkat terhubung ke internet. " +
-                "Saat offline, aturan terakhir yang tersimpan tetap dipakai.",
+            text = "Aturan disimpan di server. Saat ini launcher anak masih memakai daftar " +
+                "bawaan di perangkatnya, jadi perubahan di sini belum sampai ke HP anak.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),
@@ -160,7 +164,7 @@ private fun PendingAppsSection(
             is AppsSection.Failed -> RetryNotice(section.message, onRetry)
             is AppsSection.Ready -> (section.data.orEmpty()).forEach { request ->
                 PermissionRequestRow(
-                    appName = id.penjagaanak.core.policy.format.AppNameFormat.display(request.target),
+                    appName = AppTargetFormat.display(request.targetType, request.target),
                     reason = request.reason,
                     onApprove = { onApprove(request) },
                     onReject = { onReject(request) },
@@ -201,8 +205,8 @@ private fun RulesSection(
                 if (items.isEmpty()) {
                     EmptyState(
                         title = "Belum ada aturan aplikasi",
-                        message = "Semua aplikasi di HP anak terkunci. Saat anak meminta izin, " +
-                            "aplikasinya muncul di sini untuk Anda izinkan.",
+                        message = "Belum ada aplikasi yang aturannya tersimpan untuk anak ini. " +
+                            "Saat anak meminta izin, aplikasinya muncul di sini untuk Anda izinkan.",
                         icon = Icons.Outlined.Apps,
                     )
                 } else {
@@ -221,7 +225,7 @@ private fun RulesSection(
                         )
                     }
                     SectionNote(
-                        text = "Aplikasi di luar daftar ini tidak terlihat oleh anak.",
+                        text = "Aplikasi di luar daftar ini belum punya aturan tersimpan.",
                     )
                 }
             }
