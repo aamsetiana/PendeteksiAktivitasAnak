@@ -63,6 +63,18 @@
 - [ ] Offline tetap menegakkan snapshot terakhir
 - [ ] Layar blokir ramah anak
 
+> **Celah yang harus ditutup agar Fase 2 benar-benar berfungsi:**
+> 1. **Perangkat anak belum menarik `/policy`** — launcher masih memakai
+>    `STARTER_ALLOWLIST` lokal, jadi aturan yang disimpan orang tua belum sampai.
+>    Ini yang membuat teks tab Aplikasi harus menyatakan batasnya.
+> 2. **Belum ada layar masuk orang tua** — `SessionStore` sudah terenkripsi dan
+>    `AuthInterceptor` sudah mengirim token, tetapi belum ada UI yang mengisi token
+>    dari Supabase Auth. Saat ini token hanya terisi lewat alat verifikasi.
+> 3. **Pairing perangkat** (Fase 1) adalah prasyarat nomor 1 dan 2.
+> 4. Endpoint backend sudah lengkap (`policy`, `policy-app-rules`,
+>    `access-requests`, `reports-daily`) tetapi **belum di-deploy/diuji** ke Supabase
+>    nyata; verifikasi sejauh ini memakai server tiruan + pemeriksaan sintaks.
+
 ### Fase 3 — Izin & Jadwal
 - [ ] Permintaan izin end-to-end
 - [ ] Grant kedaluwarsa otomatis
