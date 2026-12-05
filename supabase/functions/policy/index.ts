@@ -1,5 +1,15 @@
-// policy — Perangkat anak menarik snapshot aturan bila versi lebih baru.
-// Kontrak: API.md §2. Hanya sesi perangkat (klaim device_id/child_id).
+// policy — Snapshot aturan untuk satu anak.
+// Kontrak: API.md §2.
+//
+// Dua jenis pemanggil, dan keduanya harus dilayani:
+//  1. PERANGKAT ANAK — menarik aturan miliknya sendiri. `child_id` diambil dari
+//     klaim token perangkat; TIDAK boleh memilih anak lain.
+//  2. ORANG TUA — membaca aturan anaknya untuk ditampilkan di tab Aplikasi.
+//     Wajib mengirim `child_id`, dan kepemilikan anak diperiksa ke database.
+//
+// Sebelumnya hanya (1) yang didukung. Aplikasi orang tua memanggil endpoint ini
+// dengan `child_id`, sehingga di Supabase nyata selalu dijawab 401 — tab Aplikasi
+// hanya tampak berfungsi karena diuji dengan server tiruan.
 import { corsHeaders, error, json } from "../_shared/cors.ts";
 import { getClaims, serviceClient } from "../_shared/auth.ts";
 
@@ -8,20 +18,42 @@ Deno.serve(async (req) => {
   if (req.method !== "GET") return error(405, "method_not_allowed");
 
   const claims = await getClaims(req);
-  if (!claims?.child_id) return error(401, "unauthorized", "Butuh sesi perangkat");
+  if (!claims) return error(401, "unauthorized");
 
-  const childId = claims.child_id;
   const url = new URL(req.url);
   const since = Number(url.searchParams.get("since") ?? "0");
-
+  const diminta = url.searchParams.get("child_id");
   const db = serviceClient();
 
+  // Tentukan anak yang boleh dibaca, berdasarkan jenis sesi.
+  let childId: string;
+  if (claims.child_id) {
+    // Sesi perangkat: hanya anaknya sendiri. Abaikan child_id dari query agar
+    // satu perangkat tidak bisa membaca aturan anak lain.
+    childId = claims.child_id;
+  } else if (claims.sub) {
+    // Sesi orang tua: child_id wajib, dan harus miliknya.
+    if (!diminta) return error(400, "bad_request", "child_id wajib untuk sesi orang tua");
+    const { data: child } = await db
+      .from("children")
+      .select("id, families!inner(owner_id)")
+      .eq("id", diminta)
+      .single();
+    if (!child || (child as any).families?.owner_id !== claims.sub) {
+      return error(403, "forbidden", "Anak bukan milik akun ini");
+    }
+    childId = diminta;
+  } else {
+    return error(401, "unauthorized");
+  }
+
   const { data: meta } = await db
-    .from("policy_meta").select("version").eq("child_id", childId).single();
+    .from("policy_meta").select("version").eq("child_id", childId).maybeSingle();
   const current = meta?.version ?? 1;
 
-  if (since >= current) {
+  if (since >= current && since > 0) {
     // Tidak ada perubahan → 304 (tanpa body).
+    // `since = 0` selalu meminta isi lengkap (dipakai aplikasi orang tua).
     return new Response(null, { status: 304, headers: corsHeaders });
   }
 

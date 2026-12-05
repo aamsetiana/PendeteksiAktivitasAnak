@@ -10,6 +10,7 @@ import id.penjagaanak.core.data.apps.displayName
 import id.penjagaanak.core.data.home.HomeRepository
 import id.penjagaanak.core.data.home.LoadResult
 import id.penjagaanak.core.data.home.PendingRequest
+import id.penjagaanak.core.data.home.appRequests
 import id.penjagaanak.core.data.local.ParentProfile
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -109,8 +110,9 @@ class AppsViewModel @Inject constructor(
                 it.copy(
                     requests = when (result) {
                         is LoadResult.Success ->
-                            // Hanya permintaan yang menyangkut aplikasi.
-                            AppsSection.Ready(result.data.filter { req -> req.targetType == "app" })
+                            // Hanya permintaan yang menyangkut aplikasi; domain dan
+                            // tambahan waktu diputuskan dari Beranda.
+                            AppsSection.Ready(result.data.appRequests())
                         is LoadResult.Failure -> AppsSection.Failed(result.message)
                     },
                 )

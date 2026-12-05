@@ -23,6 +23,13 @@ sealed interface RequestAccessResult {
 
 /** Kontrak sisi anak untuk meminta tambahan waktu (FR-07). */
 interface ChildRequestRepository {
+    /**
+     * Minta tambahan waktu.
+     *
+     * @param targetPackage aplikasi tertentu, atau `null` untuk waktu bermain
+     *   secara umum. Yang kedua memakai `target_type = "time"` — **bukan** `app` —
+     *   agar tidak diperlakukan sebagai nama paket oleh server.
+     */
     suspend fun requestExtraTime(reason: String?, targetPackage: String? = null): RequestAccessResult
 }
 
@@ -43,6 +50,8 @@ class DefaultChildRequestRepository @Inject constructor(
             val created = api.requestAccess(
                 AccessRequestCreate(
                     childId = childId,
+                    // Waktu bermain bukan aplikasi: jenis target harus jujur.
+                    targetType = if (targetPackage == null) TARGET_TYPE_TIME else TARGET_TYPE_APP,
                     target = targetPackage ?: GENERAL_TARGET,
                     reason = reason,
                 ),
@@ -58,5 +67,7 @@ class DefaultChildRequestRepository @Inject constructor(
     private companion object {
         /** Target untuk "tambahan waktu bermain" (bukan aplikasi tertentu). */
         const val GENERAL_TARGET = "waktu-bermain"
+        const val TARGET_TYPE_TIME = "time"
+        const val TARGET_TYPE_APP = "app"
     }
 }

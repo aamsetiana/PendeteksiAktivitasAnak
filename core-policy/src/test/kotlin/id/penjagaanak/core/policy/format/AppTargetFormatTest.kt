@@ -51,6 +51,17 @@ class AppTargetFormatTest {
     }
 
     @Test
+    fun `tambahan waktu tidak tampil sebagai nama aplikasi`() {
+        // Bug nyata: "waktu-bermain" pernah tampil sebagai "Waktu-bermain"
+        // seolah aplikasi, lalu bisa masuk daftar aturan aplikasi.
+        assertEquals(
+            "Tambahan waktu bermain",
+            AppTargetFormat.display("time", "waktu-bermain"),
+        )
+        assertEquals("Tambahan waktu bermain", AppTargetFormat.display("TIME", ""))
+    }
+
+    @Test
     fun `target kosong tidak menghasilkan teks kosong`() {
         assertEquals("Situs", AppTargetFormat.display("domain", "   "))
         assertEquals("Aplikasi", AppTargetFormat.display("app", ""))

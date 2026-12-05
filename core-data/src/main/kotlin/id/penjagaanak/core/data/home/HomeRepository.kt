@@ -27,6 +27,19 @@ data class PendingRequest(
     val reason: String?,
 )
 
+/**
+ * Permintaan yang menyangkut **satu aplikasi**.
+ *
+ * Tab Aplikasi hanya menampilkan ini: permintaan domain (`target_type = domain`)
+ * dan tambahan waktu (`time`) bukan aturan aplikasi, dan menampilkannya di sana
+ * akan membuat orang tua mengira sedang mengatur aplikasi.
+ *
+ * Perbandingan dibuat tidak peka huruf besar/kecil dan spasi karena nilai ini
+ * datang dari server, bukan dari kode yang kita kendalikan.
+ */
+fun List<PendingRequest>.appRequests(): List<PendingRequest> =
+    filter { it.targetType.trim().equals("app", ignoreCase = true) }
+
 /** Pemakaian satu aplikasi dalam sehari. */
 data class AppUsage(
     val packageName: String,

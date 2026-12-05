@@ -28,6 +28,13 @@ interface ChildApi {
 @kotlinx.serialization.Serializable
 data class AccessRequestCreate(
     @kotlinx.serialization.SerialName("child_id") val childId: String,
+    /**
+     * `app` | `domain` | `time`.
+     *
+     * `time` untuk "minta tambahan waktu bermain" — bukan aplikasi tertentu.
+     * Memakai `app` untuk permintaan itu akan membuat server menulis baris
+     * `app_rules` berisi "waktu-bermain" yang tidak cocok dengan paket apa pun.
+     */
     @kotlinx.serialization.SerialName("target_type") val targetType: String = "app",
     val target: String,
     val reason: String? = null,

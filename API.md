@@ -79,10 +79,20 @@ Menukar kode menjadi token perangkat.
 
 ---
 
-## 2. Policy (perangkat anak)
+## 2. Policy
 
-### GET `/policy?since=<version>`
-Mengambil snapshot aturan lengkap bila versi lebih baru.
+### GET `/policy?since=<version>[&child_id=<uuid>]`
+Mengambil snapshot aturan. **Dua jenis pemanggil** dilayani endpoint yang sama:
+
+| Pemanggil | Query | Yang dibaca |
+|---|---|---|
+| Perangkat anak | `?since=<versi>` | anak dari klaim token; `child_id` diabaikan |
+| Orang tua | `?child_id=<uuid>&since=0` | anak yang diminta, setelah dicek kepemilikannya |
+
+- `since = 0` **selalu** mengembalikan isi lengkap (dipakai tab Aplikasi orang tua).
+- `since >= versi` → `304` tanpa body (perangkat tidak perlu data ulang).
+- Sesi orang tua tanpa `child_id` → `400`; anak milik akun lain → `403`.
+- Sesi perangkat **tidak** boleh memilih anak lain lewat `child_id`.
 
 **Response 200** (bila ada versi baru)
 ```json
@@ -165,7 +175,19 @@ Aturan:
 ```json
 { "child_id": "uuid", "target_type": "app", "target": "com.game.x", "reason": "mau main 15 menit" }
 ```
-**Response 201** `{ "request_id": "uuid", "status": "pending", "expires_at": "..." }`
+
+`target_type` ∈ `app` | `domain` | `time`:
+- `app` — aplikasi tertentu (`target` = nama paket)
+- `domain` — situs tertentu (`target` = domain)
+- `time` — tambahan waktu bermain (`target` = `waktu-bermain`). **Jangan** kirim
+  sebagai `app`: server akan menganggapnya nama paket dan menulis baris
+  `app_rules` palsu saat disetujui.
+**Response 200** `{ "request_id": "uuid", "status": "pending" }`
+
+- `child_id` di body **diabaikan**; server memakai klaim perangkat. Satu perangkat
+  tidak boleh mengajukan permintaan untuk anak lain.
+- Target yang masih `pending` tidak dibuatkan baris baru (mencegah antrean ganda
+  saat anak menekan tombol berkali-kali); id yang sudah ada dikembalikan.
 
 ### GET `/access-requests?status=pending` (orang tua)
 **Response 200**
@@ -178,8 +200,13 @@ Aturan:
 { "decision": "approve", "grant_minutes": 30 }
 ```
 - `decision`: `approve` | `reject`
-- `grant_minutes`: 15 | 30 | 60 | `null` (sampai hari ini)
-**Response 200** `{ "status": "approved", "grant_expires_at": "..." }`
+- `grant_minutes`: 1–240, atau `null`. Nilai di luar rentang → `400`.
+- Hanya permintaan `pending` yang bisa diputuskan; yang sudah diputuskan → `409`
+  (mencegah dua orang tua saling menimpa keputusan).
+- Menyetujui permintaan **aplikasi** membuka aplikasinya di `app_rules` dan membuat
+  `time_grants`. Menyetujui permintaan **domain** hanya membuat `time_grants` —
+  domain tidak ditulis ke `app_rules` (tabel itu berisi nama paket).
+**Response 200** `{ "status": "approved", "grant_expires_at": "...", "policy_version": 43 }`
 
 ---
 

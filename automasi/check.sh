@@ -110,6 +110,33 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# 3b. Edge Function: periksa sintaks TypeScript (tanpa Deno/Supabase CLI)
+#     Deno tidak selalu terpasang; esbuild cukup untuk menangkap salah tulis.
+#     Ini bukan pengganti uji runtime, tetapi mencegah function yang tidak bisa
+#     di-deploy masuk tanpa ketahuan.
+# ---------------------------------------------------------------------------
+if compgen -G "supabase/functions/*/index.ts" >/dev/null 2>&1; then
+  if command -v npx >/dev/null 2>&1; then
+    step "Edge Function (esbuild)"
+    TSBAD=""
+    for f in supabase/functions/*/index.ts; do
+      if ! npx --yes esbuild@0.20.2 "$f" --loader:.ts=ts --format=esm --outfile=/dev/null >/tmp/esbuild.log 2>&1; then
+        TSBAD="$TSBAD $f"
+      fi
+    done
+    if [ -z "$TSBAD" ]; then
+      ok "sintaks Edge Function valid"
+    else
+      bad "sintaks Edge Function GAGAL:$TSBAD (lihat /tmp/esbuild.log)"; FAILED=1
+    fi
+  else
+    warn "npx tidak ada — lewati pemeriksaan Edge Function"
+  fi
+else
+  warn "belum ada Edge Function — lewati"
+fi
+
+# ---------------------------------------------------------------------------
 # 4. Design detector (impeccable) — hanya bila ada UI web/HTML; Compose = manual
 # ---------------------------------------------------------------------------
 if command -v node >/dev/null 2>&1 && ls .opencode/skills/impeccable/scripts/impeccable >/dev/null 2>&1; then

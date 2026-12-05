@@ -219,6 +219,19 @@ $$;
 | `prune_events` | Harian 03:00 | Hapus event > 30 hari (default; konfigurabel 7–30) |
 | `flag_offline_devices` | Tiap 15 menit | Set `protection_ok=false` + buat `alerts` bila `last_seen` > 45 menit |
 | `expire_access_requests` | Tiap 30 menit | Tutup pending > TTL |
+
+### `access_requests.target_type`
+
+| Nilai | Arti | `target` berisi |
+|---|---|---|
+| `app` | Aplikasi tertentu | nama paket (`com.game.x`) |
+| `domain` | Situs tertentu | domain (`contoh.com`) |
+| `time` | Tambahan waktu bermain | `waktu-bermain` |
+
+`time` ditambahkan di migrasi `0005_target_type_time.sql`. Sebelumnya permintaan
+tambahan waktu dikirim sebagai `app`, sehingga saat disetujui server menulis baris
+`app_rules` berisi `waktu-bermain` — entri yang tidak pernah cocok dengan paket
+mana pun. Hanya `app` yang boleh menjadi `app_rules`.
 | `purge_expired_grants` | Tiap jam | Hapus `time_grants` kedaluwarsa |
 | `purge_old_alerts` | Harian | Hapus `alerts` > 90 hari |
 

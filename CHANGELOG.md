@@ -30,6 +30,22 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   instrumentasi** `EncryptedSessionStore`.
 
 ### Fixed
+- **Empat endpoint layar orang tua tidak punya Edge Function** — `GET /policy` hanya
+  menerima sesi perangkat, padahal tab Aplikasi memanggilnya dengan sesi orang tua +
+  `child_id`; di Supabase nyata itu selalu `401`. `GET /access-requests`,
+  `POST /access-requests/{id}/decision`, dan `GET /reports/daily` bahkan belum ada
+  implementasinya. Keempatnya ditambahkan, termasuk pemeriksaan kepemilikan anak
+  (service role melewati RLS) dan kunci optimistis `status = 'pending'` agar dua
+  orang tua tidak saling menimpa keputusan. Tab Aplikasi sebelumnya hanya tampak
+  berfungsi karena diuji dengan server tiruan.
+- **"Minta tambahan waktu" dikirim sebagai aplikasi** — launcher anak mengirim
+  `target_type = "app"` dengan target `"waktu-bermain"`. Bila disetujui, server
+  menulis baris `app_rules` berisi `waktu-bermain`: entri yang tidak pernah cocok
+  dengan paket mana pun. Ditambahkan `target_type = "time"`
+  (`0005_target_type_time.sql`), dan server hanya menulis `app_rules` untuk target
+  `app`. Tab Aplikasi kini menyaring permintaan dengan `appRequests()` (tidak peka
+  huruf besar/kecil) sehingga permintaan domain/waktu tidak tampil sebagai aturan
+  aplikasi.
 - **Token sesi tersimpan tetapi tidak pernah dikirim** — `OkHttpClient` tidak punya
   interceptor otorisasi, jadi semua endpoint yang butuh sesi orang tua akan menjawab
   `401` meski pengguna sudah masuk. Ditambahkan `AuthInterceptor` yang mengirim

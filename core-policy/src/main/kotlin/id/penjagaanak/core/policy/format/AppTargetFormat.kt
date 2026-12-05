@@ -20,11 +20,15 @@ object AppTargetFormat {
     fun display(targetType: String?, target: String): String {
         val bersih = target.trim()
         return when {
+            isTime(targetType) -> "Tambahan waktu bermain"
             bersih.isEmpty() -> if (isDomain(targetType)) "Situs" else "Aplikasi"
             isDomain(targetType) -> domain(bersih)
             else -> AppNameFormat.display(bersih)
         }
     }
+
+    private fun isTime(targetType: String?): Boolean =
+        targetType?.trim()?.lowercase() == "time"
 
     private fun isDomain(targetType: String?): Boolean =
         targetType?.trim()?.lowercase() == "domain"
