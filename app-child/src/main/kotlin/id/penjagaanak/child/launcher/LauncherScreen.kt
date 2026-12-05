@@ -254,15 +254,19 @@ private fun loadIcon(context: android.content.Context, packageName: String): Ima
  */
 internal fun blockFacts(state: LauncherUiState): List<Pair<String, String>> {
     val blocked = state.blocked ?: return emptyList()
-    if (state.dailyLimitMs <= 0) return emptyList()
 
-    return buildList {
-        add("Batas hari ini" to "${DurationFormat.spoken(state.usageTodayMs)} / " +
-            DurationFormat.spoken(state.dailyLimitMs))
-        if (state.dailyLimitIsDefault) {
-            add("Sumber batas" to "Bawaan aplikasi")
-        }
-    }
+    // Hanya batas **aplikasi ini** yang boleh ditampilkan. Batas harian perangkat
+    // dan total pemakaian semua aplikasi tidak menjelaskan mengapa ikon ini
+    // terkunci: aplikasi dengan batas 1 menit akan tampil "1 jam 10 menit / 1 jam",
+    // angka yang tidak ada hubungannya dengan blokirnya (Larangan L8).
+    val limit = blocked.limitMs?.takeIf { it > 0 } ?: return emptyList()
+
+    return listOf(
+        // Presisi detik: batas 1 menit yang terpakai 75 detik harus terlihat
+        // melewati batas, bukan tampil "1 menit / 1 menit".
+        "Batas ${blocked.label}" to DurationFormat.precise(limit),
+        "Terpakai hari ini" to DurationFormat.precise(blocked.usageMs),
+    )
 }
 
 /** Pesan status tombol — selalu menjelaskan apa yang terjadi, bukan hanya gagal diam-diam. */

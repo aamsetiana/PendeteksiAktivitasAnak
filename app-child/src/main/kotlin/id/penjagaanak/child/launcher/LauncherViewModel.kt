@@ -61,6 +61,17 @@ data class BlockedApp(
     val label: String,
     val title: String,
     val reason: String,
+    /**
+     * Batas waktu yang membuat aplikasi ini terkunci, `null` bila sebabnya bukan
+     * batas waktu (mis. diblokir orang tua atau jadwal).
+     *
+     * Disimpan di sini, bukan dibaca dari state launcher, karena state itu memuat
+     * batas harian **perangkat** dan total pemakaian **semua aplikasi** — bukan
+     * angka yang menentukan aplikasi ini terkunci.
+     */
+    val limitMs: Long? = null,
+    /** Pemakaian aplikasi ini hari ini; hanya bermakna bila [limitMs] ada. */
+    val usageMs: Long = 0L,
 )
 
 data class LauncherUiState(
@@ -366,6 +377,9 @@ class LauncherViewModel @Inject constructor(
                         label = label,
                         title = text.title,
                         reason = text.reason,
+                        // Angka yang benar-benar membuat ikon ini terkunci.
+                        limitMs = LauncherFilter.appLimitMs(packageName, rules),
+                        usageMs = usageByPackage[packageName] ?: 0L,
                     ),
                     // Kabar permintaan milik aplikasi sebelumnya tidak boleh ikut
                     // tampil: anak akan membaca "sudah terkirim" untuk aplikasi

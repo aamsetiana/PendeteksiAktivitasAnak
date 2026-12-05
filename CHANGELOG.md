@@ -63,6 +63,22 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   *(diverifikasi di emulator: `PUT /policy/app-rules` → ikon hilang dalam 6,2 detik)*
 
 ### Fixed
+- **Layar blokir menyebut angka yang tidak ada hubungannya dengan blokirnya** —
+  YouTube dengan batas 1 menit diblokir, tetapi layar blokir menampilkan
+  "1 jam 10 menit / 1 jam": batas harian **perangkat** dibanding total pemakaian
+  **semua aplikasi**. Anak dan orang tua membaca angka itu sebagai sebab blokir,
+  padahal bukan (Larangan L8). Kini layar blokir menyebut batas aplikasi itu
+  sendiri ("Batas YouTube: 1 menit") dan pemakaiannya, dengan presisi detik
+  (`DurationFormat.precise`) supaya 75 detik terlihat melewati batas 60 detik.
+  Bila sebabnya bukan waktu (diblokir orang tua, jadwal), tidak ada angka yang
+  ditampilkan sama sekali.
+- **Laporan heartbeat pertama dari `HeartbeatWorker` berbunyi "perlindungan mati"** —
+  worker dijadwalkan tepat saat pairing selesai dan langsung melapor sebelum
+  launcher menyimpan aturan pertama, sehingga mengirim `protection_ok=false` dan
+  `applied_policy_version=0`. Karena laporan dibatasi 10 menit, angka salah itu
+  bertahan di HP orang tua. Worker kini menunggu satu interval sebelum laporan
+  pertama; launcher tetap melapor dalam hitungan detik setelah aturan dimuat.
+  *(ditemukan di emulator: `ok=False v=0` tepat setelah pairing)*
 - **Permintaan izin dari HP anak selalu dijawab "belum terhubung"** —
   `DefaultChildRequestRepository` membaca `child_id` dari `ProfileStore`, padahal
   profil itu hanya diisi di HP orang tua. Akibatnya anak tidak pernah bisa meminta

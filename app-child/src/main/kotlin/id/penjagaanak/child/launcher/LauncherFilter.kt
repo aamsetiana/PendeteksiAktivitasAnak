@@ -169,6 +169,18 @@ object LauncherFilter {
         zone = zone,
     ).filter { it.isOpenable }.map { it.app }
 
+    /**
+     * Batas waktu yang berlaku untuk satu aplikasi, bila orang tua menetapkannya.
+     *
+     * Dipakai layar blokir untuk menyebut **angka yang benar-benar membuat aplikasi
+     * ini terkunci**. Tanpa ini, layar blokir memakai batas harian umum perangkat
+     * dan total pemakaian semua aplikasi — angka yang tidak ada hubungannya dengan
+     * sebab blokir, sehingga anak membaca "1 jam 10 menit / 1 jam" untuk aplikasi
+     * yang batasnya 1 menit (Larangan L8).
+     */
+    fun appLimitMs(packageName: String, rules: PolicyRules): Long? =
+        rules.appLimitsMs[packageName]
+
     /** Status aturan yang membuat aplikasi tampil di launcher. */
     private val VISIBLE_STATUSES = setOf(RuleStatus.ALLOWED, RuleStatus.LIMITED)
 

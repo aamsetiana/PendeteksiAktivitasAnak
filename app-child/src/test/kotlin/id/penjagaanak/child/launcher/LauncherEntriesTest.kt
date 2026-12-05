@@ -111,7 +111,11 @@ class LauncherEntriesTest {
     }
 
     @Test
-    fun `fakta layar blokir memakai angka nyata dan menyebut batas bawaan`() {
+    fun `fakta layar blokir memakai batas aplikasi yang membuatnya terkunci`() {
+        // Bug nyata: YouTube berbatas 1 menit diblokir, tetapi layar blokir
+        // menampilkan "1 jam 10 menit / 1 jam" — total semua aplikasi dibanding
+        // batas harian perangkat. Angka itu tidak ada hubungannya dengan sebab
+        // blokir dan membuat anak (juga orang tua) salah paham (Larangan L8).
         val state = LauncherUiState(
             usageTodayMs = 70 * 60_000L,
             dailyLimitMs = 60 * 60_000L,
@@ -121,17 +125,35 @@ class LauncherEntriesTest {
                 label = "YouTube",
                 title = "Waktu bermain habis",
                 reason = "Waktu bermainmu untuk hari ini sudah habis.",
+                limitMs = 60_000L,
+                usageMs = 75_000L,
             ),
         )
 
         val fakta = blockFacts(state).toMap()
 
-        // Angka yang dilihat anak harus angka yang sama dengan yang dipakai
-        // memutuskan blokir — bukan contoh.
-        assertEquals("1 jam 10 menit / 1 jam", fakta["Batas hari ini"])
-        // Batas ini belum diatur orang tua; menyembunyikannya membuat anak
-        // mengira orang tua yang menetapkan angka itu (Larangan L8).
-        assertEquals("Bawaan aplikasi", fakta["Sumber batas"])
+        assertEquals("1 menit", fakta["Batas YouTube"])
+        // 75 detik harus terbaca melewati batas 60 detik. Dengan pembulatan ke
+        // bawah keduanya tampil "1 menit" dan blokirnya tampak tidak masuk akal.
+        assertEquals("1 menit 15 detik", fakta["Terpakai hari ini"])
+        // Batas harian perangkat tidak boleh ikut tampil: itu bukan sebab blokir.
+        assertNull(fakta["Batas hari ini"])
+    }
+
+    @Test
+    fun `blokir karena aturan orang tua tidak menampilkan angka waktu`() {
+        // Diblokir orang tua: tidak ada batas waktu yang berlaku, jadi menampilkan
+        // "0 menit / 1 jam" akan mengarang sebab yang tidak ada.
+        val state = LauncherUiState(
+            blocked = BlockedApp(
+                packageName = "com.instagram.android",
+                label = "Instagram",
+                title = "Aplikasi ini dikunci",
+                reason = "Orang tua belum mengizinkan aplikasi ini.",
+            ),
+        )
+
+        assertTrue(blockFacts(state).isEmpty())
     }
 
     @Test

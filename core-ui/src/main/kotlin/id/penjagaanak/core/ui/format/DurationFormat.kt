@@ -23,6 +23,27 @@ object DurationFormat {
         }
     }
 
+    /**
+     * Kalimat durasi dengan detik: `45 detik`, `1 menit 15 detik`, `1 jam 2 menit`.
+     *
+     * Dipakai saat selisih kecil **menentukan** sesuatu — mis. batas 1 menit yang
+     * sudah terpakai 75 detik. [spoken] membulatkan ke bawah sehingga keduanya
+     * tampil "1 menit", dan anak membaca angka yang tampak tidak melewati batas.
+     */
+    fun precise(millis: Long): String {
+        val totalSeconds = millis.coerceAtLeast(0) / 1_000
+        val hours = totalSeconds / 3600
+        val minutes = (totalSeconds % 3600) / 60
+        val seconds = totalSeconds % 60
+        return when {
+            hours > 0 && minutes > 0 -> "$hours jam $minutes menit"
+            hours > 0 -> "$hours jam"
+            minutes > 0 && seconds > 0 -> "$minutes menit $seconds detik"
+            minutes > 0 -> "$minutes menit"
+            else -> "$seconds detik"
+        }
+    }
+
     /** Kalimat durasi lengkap: `52 menit`, `1 jam 5 menit`, `2 jam`. */
     fun spoken(millis: Long): String {
         val totalMinutes = (millis.coerceAtLeast(0) / 60_000)

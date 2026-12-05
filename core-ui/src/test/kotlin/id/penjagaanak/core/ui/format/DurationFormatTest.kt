@@ -37,6 +37,18 @@ class DurationFormatTest {
     }
 
     @Test
+    fun `format presisi menampilkan detik saat selisihnya menentukan`() {
+        // Batas 1 menit yang terpakai 75 detik harus terlihat melewati batas.
+        // Dengan pembulatan ke bawah, keduanya tampil "1 menit" dan blokirnya
+        // tampak tidak masuk akal bagi anak.
+        assertEquals("1 menit 15 detik", DurationFormat.precise(75_000))
+        assertEquals("1 menit", DurationFormat.precise(60_000))
+        assertEquals("45 detik", DurationFormat.precise(45_000))
+        assertEquals("2 jam 5 menit", DurationFormat.precise(125 * 60_000L))
+        assertEquals("0 detik", DurationFormat.precise(-5_000))
+    }
+
+    @Test
     fun `detik dibulatkan ke bawah ke menit`() {
         // 59 detik belum genap semenit — jangan tampil "1m".
         assertEquals("0m", DurationFormat.short(59_999))

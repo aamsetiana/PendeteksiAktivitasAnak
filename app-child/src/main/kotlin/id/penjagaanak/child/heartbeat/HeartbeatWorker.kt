@@ -79,12 +79,28 @@ class HeartbeatWorker(
          */
         private const val INTERVAL_MINUTES = 15L
 
+        /**
+         * Jeda sebelum laporan pertama dari worker.
+         *
+         * Worker dijadwalkan tepat saat pairing selesai. Tanpa jeda, ia langsung
+         * melapor **sebelum** launcher sempat menyimpan aturan pertama, sehingga
+         * laporan berbunyi "0 aturan, perlindungan mati" padahal aturan baru saja
+         * diterapkan — dan karena laporan dibatasi 10 menit, angka salah itu
+         * bertahan di HP orang tua. Terlihat di emulator: `ok=False v=0` tepat
+         * setelah pairing berhasil.
+         *
+         * Satu interval penuh tidak membuat perangkat tampak offline: pairing
+         * sendiri sudah mencatat `last_seen`, dan launcher melapor dalam hitungan
+         * detik setelah aturan dimuat.
+         */
+        private const val INITIAL_DELAY_MINUTES = INTERVAL_MINUTES
+
         /** Jadwalkan laporan berkala; aman dipanggil berkali-kali. */
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<HeartbeatWorker>(
                 INTERVAL_MINUTES,
                 TimeUnit.MINUTES,
-            ).build()
+            ).setInitialDelay(INITIAL_DELAY_MINUTES, TimeUnit.MINUTES).build()
 
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
