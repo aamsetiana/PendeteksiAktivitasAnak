@@ -219,6 +219,30 @@ $$;
 | `prune_events` | Harian 03:00 | Hapus event > 30 hari (default; konfigurabel 7–30) |
 | `flag_offline_devices` | Tiap 15 menit | Set `protection_ok=false` + buat `alerts` bila `last_seen` > 45 menit |
 | `expire_access_requests` | Tiap 30 menit | Tutup pending > TTL |
+| `purge_expired_grants` | Tiap jam | Hapus `time_grants` kedaluwarsa |
+| `purge_old_alerts` | Harian | Hapus `alerts` > 90 hari |
+
+### `devices.last_seen` dan heartbeat
+
+`last_seen` **hanya** berarti "kapan perangkat terakhir mengirim laporan", bukan
+"kapan anak terakhir memakai HP". Tidak ada pemantauan layar di aplikasi ini
+(`ADR-008`); karena itu aplikasi orang tua menampilkannya sebagai **"Terakhir
+melapor"**, dan baris itu tidak muncul bila belum pernah ada laporan.
+
+Pengisinya `POST /heartbeat`:
+
+| Kolom | Diisi dari | Catatan |
+|---|---|---|
+| `last_seen`, `heartbeat_at` | waktu server saat laporan diterima | Bukan jam perangkat — jam anak bisa diubah |
+| `battery_pct` | `battery_pct` body | `null` bila perangkat tidak melaporkannya; **jangan** kirim `0` sebagai pengganti |
+| `protection_ok` | `protection_ok` body | `false` bila field tidak dikirim — jangan mengklaim terlindungi tanpa bukti |
+| `policy_version_applied` | `applied_policy_version` body | Versi aturan yang **benar-benar tersimpan** di `policy_snapshot`, bukan yang diminta |
+| `agent_version` | `agent_version` body | |
+
+Frekuensi laporan 15 menit (`HeartbeatWorker`) + 10 menit selama launcher tampil.
+Ambang offline 45 menit memberi margin tiga kali lipat; tanpa heartbeat, cron
+`flag_offline_devices` menandai perangkat yang **hidup** sebagai offline dan orang
+tua menerima peringatan palsu.
 
 ### `access_requests.target_type`
 
@@ -232,8 +256,6 @@ $$;
 tambahan waktu dikirim sebagai `app`, sehingga saat disetujui server menulis baris
 `app_rules` berisi `waktu-bermain` — entri yang tidak pernah cocok dengan paket
 mana pun. Hanya `app` yang boleh menjadi `app_rules`.
-| `purge_expired_grants` | Tiap jam | Hapus `time_grants` kedaluwarsa |
-| `purge_old_alerts` | Harian | Hapus `alerts` > 90 hari |
 
 ---
 

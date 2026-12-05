@@ -27,7 +27,11 @@ Deno.serve(async (req) => {
     last_seen: new Date().toISOString(),
     heartbeat_at: new Date().toISOString(),
     battery_pct: body.battery_pct ?? null,
-    protection_ok: body.protection_ok ?? true,
+    // `?? true` akan mengklaim perlindungan aktif hanya karena field-nya tidak
+    // dikirim. Laporan yang tidak menyebut status proteksi harus dianggap **tidak
+    // terlindungi** — lebih baik orang tua diberi tahu terlalu hati-hati daripada
+    // diberi rasa aman palsu (Larangan L8).
+    protection_ok: body.protection_ok ?? false,
     agent_version: body.agent_version ?? null,
     policy_version_applied: body.applied_policy_version ?? 0,
   }).eq("id", claims.device_id);
