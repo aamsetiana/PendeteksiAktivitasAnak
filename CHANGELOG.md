@@ -25,6 +25,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 - **`GET/POST /children`** (Edge Function `children`) — profil anak, keluarga dibuat
   otomatis saat anak pertama ditambahkan. Tanpa ini alur pairing buntu: kode pairing
   butuh `child_id`, dan tidak ada cara membuatnya dari aplikasi.
+- **`BlockScreen` menerima `title` wajib** — sebelumnya judulnya selalu "Waktu
+  bermain habis" padahal aplikasi bisa diblokir karena aturan orang tua atau jadwal.
+  Layar blokir belum dipasang di app anak (Fase 2), tetapi parameter wajib ini
+  mencegah layar blokir pertama tampil dengan sebab yang salah.
 - **71 unit test baru**: `AuthRepository` 16, `AuthSession` 8, `ChildPairingRepository`
   8, `ParentPairingRepository` 12, format hitung mundur pairing 7, `SignInViewModel`
   10, `ChildPairingViewModel` 6, `HomeUiState` 4. Total **187 test**.

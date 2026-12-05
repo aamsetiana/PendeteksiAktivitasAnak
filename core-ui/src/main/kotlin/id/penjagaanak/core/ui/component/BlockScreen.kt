@@ -38,6 +38,15 @@ fun BlockScreen(
     onRequestPermission: () -> Unit,
     onGoHome: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Judul besar di layar blokir.
+     *
+     * Dulu judulnya selalu "Waktu bermain habis", padahal aplikasi bisa diblokir
+     * karena aturan orang tua atau jadwal — bukan karena waktunya habis. Judul yang
+     * tidak cocok dengan sebabnya membuat anak (dan orang tua) salah paham, jadi
+     * pemanggil wajib menyebut sebab yang sebenarnya.
+     */
+    title: String,
 ) {
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(
@@ -58,7 +67,7 @@ fun BlockScreen(
             }
 
             Text(
-                text = "Waktu bermain habis",
+                text = title,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
