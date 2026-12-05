@@ -22,6 +22,14 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   - Pemakaian aplikasi kini dicatat saat ikon ditekan (`UsageTracker.reportForeground`),
     sehingga "waktu bermain terpakai" tidak lagi selalu 0 menit.
 
+- **Layar blokir hilang sendiri setelah orang tua menyetujui** — orang tua bisa
+  menyetujui permintaan izin **selagi** anak masih menatap layar blokir. Dulu izin
+  sudah masuk tetapi layar tetap berkata "sedang dikunci", sehingga anak mengira
+  permintaannya diabaikan dan harus keluar-masuk launcher untuk tahu. Kini setiap
+  aturan dimuat ulang, aplikasi yang sedang diblokir dievaluasi ulang
+  (`refreshBlockedApp`): bila sudah boleh, layar blokir ditutup dan aplikasinya
+  dibuka lewat `openRequested` (sekali saja, lalu `consumeOpenRequest`). Sebab
+  blokir juga ikut diperbarui bila keadaannya berubah (mis. jam belajar mulai).
 - **Aturan orang tua berlaku < 10 detik (FR-05 AC2)** — launcher menarik `/policy`
   tiap 5 detik selama layar tampil dan berhenti saat layar tidak terlihat
   (`startPolling`/`stopPolling`). Sebelumnya aturan hanya dimuat saat resume,

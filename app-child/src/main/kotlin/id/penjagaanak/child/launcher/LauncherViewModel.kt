@@ -68,6 +68,18 @@ data class LauncherUiState(
     val apps: List<LauncherApp> = emptyList(),
     /** Paket yang sedang terkunci dan sebabnya; `null` = tidak ada layar blokir. */
     val blocked: BlockedApp? = null,
+    /**
+     * Paket yang **baru saja** diizinkan orang tua dan menunggu dibuka.
+     *
+     * Layar blokir bisa sedang tampil saat orang tua menyetujui permintaan. Tanpa
+     * jalan ini, izin sudah masuk tetapi anak tetap melihat "sedang dikunci" dan
+     * mengira permintaannya tidak pernah dibaca — ia harus keluar layar dan menekan
+     * ikon lagi untuk tahu.
+     *
+     * Dibuka lewat `LaunchedEffect` di layar, lalu dikosongkan (`consumeOpenRequest`),
+     * supaya tidak membuka aplikasi berulang setiap kali layar digambar ulang.
+     */
+    val openRequested: String? = null,
     val usageTodayMs: Long = 0,
     val dailyLimitMs: Long = DEFAULT_DAILY_LIMIT_MS,
     val requestState: RequestState = RequestState.IDLE,
@@ -210,6 +222,57 @@ class LauncherViewModel @Inject constructor(
             }
         }
         loadApps()
+        refreshBlockedApp()
+    }
+
+    /**
+     * Evaluasi ulang aplikasi yang sedang tampil di layar blokir.
+     *
+     * Dipanggil setiap aturan dimuat ulang (termasuk polling tiap 5 detik). Bila
+     * orang tua menyetujui permintaan, layar blokir harus hilang sendiri dan
+     * aplikasinya terbuka — bukan menunggu anak menekan ikon lagi.
+     */
+    private fun refreshBlockedApp() {
+        val blocked = _state.value.blocked ?: return
+        val result = LauncherFilter.evaluate(
+            packageName = blocked.packageName,
+            rules = rules,
+            grants = grants,
+            usageTodayMs = usageByPackage[blocked.packageName] ?: 0L,
+        )
+
+        if (result.decision == id.penjagaanak.core.policy.Decision.BLOCK) {
+            // Masih terkunci, tetapi sebabnya bisa berubah (mis. izin sementara
+            // kedaluwarsa lalu menjadi "waktu bermain habis"). Judul yang basi
+            // membuat anak salah paham.
+            val text = blockReasonText(result.reason)
+            if (text.title != blocked.title || text.reason != blocked.reason) {
+                _state.update {
+                    it.copy(blocked = blocked.copy(title = text.title, reason = text.reason))
+                }
+            }
+            return
+        }
+
+        // Sudah boleh: tutup layar blokir, catat pemakaian, lalu minta layar
+        // membuka aplikasinya.
+        viewModelScope.launch {
+            runCatching {
+                usageTracker.reportForeground(blocked.packageName, System.currentTimeMillis())
+            }
+        }
+        _state.update {
+            it.copy(
+                blocked = null,
+                requestState = RequestState.IDLE,
+                openRequested = blocked.packageName,
+            )
+        }
+    }
+
+    /** Layar sudah membuka aplikasi yang diminta; kosongkan agar tidak berulang. */
+    fun consumeOpenRequest() {
+        _state.update { it.copy(openRequested = null) }
     }
 
     private fun loadApps() {

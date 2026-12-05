@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -63,6 +64,15 @@ fun LauncherScreen(
         state.apps.associate { app ->
             app.packageName to loadIcon(context, app.packageName)
         }
+    }
+
+    // Orang tua bisa menyetujui permintaan izin **selagi** layar blokir tampil.
+    // Begitu aturan baru tiba, ViewModel meminta aplikasinya dibuka; tanpa ini
+    // anak tetap melihat "sedang dikunci" dan mengira permintaannya diabaikan.
+    LaunchedEffect(state.openRequested) {
+        val paket = state.openRequested ?: return@LaunchedEffect
+        onOpenApp(paket)
+        viewModel.consumeOpenRequest()
     }
 
     // Layar blokir (FR-06) menutupi launcher saat aplikasi terkunci. Tombol

@@ -72,6 +72,11 @@
 - [x] Kartu status Beranda memakai bukti nyata (`device_count`), bukan sekadar
       "profil anak ada" — profil tanpa HP terhubung tampil "HP anak belum terhubung"
 - [x] Tombol **Keluar** dengan dialog konfirmasi (kembali ke layar masuk)
+- [x] **Izin dari orang tua langsung terlihat di HP anak** — layar blokir
+      dievaluasi ulang tiap aturan dimuat, jadi begitu orang tua menyetujui, layar
+      blokir hilang dan aplikasinya terbuka tanpa anak menekan apa pun
+      *(diverifikasi di emulator: `POST …/decision` → layar blokir hilang → YouTube
+      terbuka)*
 - [x] **Aturan aplikasi berlaku < 10 detik (online)** — launcher menarik `/policy`
       tiap 5 detik selama layar tampil (`LauncherViewModel.startPolling()`), dan
       berhenti saat layar tidak terlihat. Polling dipilih karena push FCM butuh
