@@ -5,6 +5,38 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Tab Aplikasi orang tua** (`app-parent`) — tempat orang tua mengubah allowlist yang
+  dipakai launcher anak (ADR-002):
+  - `AppsViewModel` + `AppsScreen`: permintaan izin dari anak (bisa diputuskan di sini
+    juga, bukan hanya di Beranda) dan sakelar izin/blokir per aplikasi.
+  - Perubahan **optimistis** dengan pengembalian bila server menolak — sakelar tidak
+    pernah menampilkan aturan yang sebenarnya tidak tersimpan.
+  - Status `limited` ditampilkan sebagai **"Dibatasi waktu (belum dapat diatur)"**:
+    keterbatasan dinyatakan, tidak disembunyikan.
+- **`core-data`**:
+  - `AppRulesRepository` + `AppRuleStatus` (pemetaan `allowed`/`blocked`/`limited`/
+    `pending`), `displayName()`, dan kontrak `GET /policy` + `PUT /policy/app-rules`.
+  - **`SessionStore`** — token sesi disimpan **terenkripsi**
+    (`EncryptedSharedPreferences` + Android Keystore), terpisah dari `ProfileStore`
+    yang hanya berisi nama & ID anak (`SECURITY-PRIVACY.md` §T9).
+- **`core-ui`**: `AppRuleRow` (sakelar + keterangan) dan `SectionNote`.
+- **`supabase/functions/policy-app-rules`** — Edge Function `PUT /policy/app-rules`:
+  menerima **sebagian** aturan, validasi menyeluruh sebelum menyimpan, menaikkan
+  `policy_version` agar perangkat anak menarik aturan baru.
+- `API.md` §2 — kontrak `PUT /policy/app-rules` + tabel otorisasi.
+- `AppNameFormat` dipindah dari `core-ui` ke `core-policy` agar `core-data` dapat
+  memakainya tanpa menarik dependensi Compose.
+- **13 unit test baru** (pemetaan status 7, pembaruan daftar 6) + **4 test
+  instrumentasi** `EncryptedSessionStore`.
+
+### Fixed
+- **"Anda belum masuk" padahal token baru disimpan** — `EncryptedSharedPreferences`
+  ditulis dengan `apply()` (asinkron), sehingga token kadang belum tertulis saat
+  dibaca dan pengguna diminta masuk ulang. Diganti `commit()`. Ditemukan lewat
+  verifikasi di emulator; `GET /policy` tidak pernah terkirim sama sekali.
+- **`core-data` bergantung pada modul Compose** untuk `AppNameFormat` — dipindah ke
+  `core-policy` (Kotlin murni).
+- Teks penutup tab Aplikasi terpotong di tepi bawah — diberi jarak.
 - **`automasi/jalankan.sh`** — build + pasang + buka aplikasi tanpa Android Studio
   (`build` / `emulator` / `anak` / `orangtua` / `keduanya`). Memakai `adb` yang sama
   bila perangkat fisik tersambung, dan menyalakan emulator dengan `-no-snapshot`

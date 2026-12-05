@@ -1,4 +1,4 @@
-package id.penjagaanak.core.ui.format
+package id.penjagaanak.core.policy.format
 
 /**
  * Mengubah nama paket menjadi label yang enak dibaca.

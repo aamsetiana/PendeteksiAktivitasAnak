@@ -36,7 +36,7 @@ import id.penjagaanak.core.ui.component.PenjagaTextButton
 import id.penjagaanak.core.ui.component.PermissionRequestRow
 import id.penjagaanak.core.ui.component.ProtectionStatusCard
 import id.penjagaanak.core.ui.component.UsageRow
-import id.penjagaanak.core.ui.format.AppNameFormat
+import id.penjagaanak.core.policy.format.AppNameFormat
 import id.penjagaanak.core.ui.format.DurationFormat
 import id.penjagaanak.core.ui.theme.Space
 

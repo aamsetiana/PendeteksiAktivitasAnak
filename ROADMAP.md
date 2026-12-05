@@ -58,6 +58,7 @@
 
 ### Fase 2 — Kontrol Aplikasi
 - [ ] PolicyEngine + unit test ≥ 90% *(engine + 21 test sudah ada, cakupan 92%)*
+- [x] Tab Aplikasi orang tua: izin/blokir per aplikasi (`PUT /policy/app-rules`)
 - [ ] Aturan aplikasi berlaku < 10 detik (online)
 - [ ] Offline tetap menegakkan snapshot terakhir
 - [ ] Layar blokir ramah anak

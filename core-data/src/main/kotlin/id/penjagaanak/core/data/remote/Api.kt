@@ -3,6 +3,7 @@ package id.penjagaanak.core.data.remote
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Query
 
 /** Kontrak endpoint perangkat anak (lihat API.md). */
@@ -59,7 +60,72 @@ interface ParentApi {
         @Query("from") from: String,
         @Query("to") to: String,
     ): DailyReportResponse
+
+    /**
+     * Snapshot aturan terkini untuk satu anak (API.md §2).
+     *
+     * `since = 0` memaksa server mengembalikan isi lengkap. Orang tua tidak perlu
+     * versi: aplikasi hanya menampilkan, bukan menegakkan aturan.
+     */
+    @GET("policy")
+    suspend fun policy(
+        @Query("child_id") childId: String,
+        @Query("since") since: Int = 0,
+    ): PolicyResponse
+
+    /**
+     * Simpan aturan aplikasi (API.md §2, `PUT /policy/app-rules`).
+     *
+     * Mengirim **satu paket** hanya untuk aplikasi yang diubah — bukan seluruh
+     * daftar — agar perubahan tidak saling menimpa bila dua orang tua membuka
+     * layar bersamaan.
+     */
+    @PUT("policy/app-rules")
+    suspend fun upsertAppRule(
+        @Query("child_id") childId: String,
+        @Body rules: List<AppRuleUpdate>,
+    ): PolicyVersionResponse
 }
+
+@kotlinx.serialization.Serializable
+data class PolicyVersionResponse(
+    @kotlinx.serialization.SerialName("policy_version") val policyVersion: Int,
+)
+
+/**
+ * Snapshot aturan (API.md §2). Hanya field yang dipakai aplikasi orang tua
+ * di Fase 1; sisanya menyusul bersama fitur jadwal & filter web.
+ */
+@kotlinx.serialization.Serializable
+data class AppRuleDto(
+    @kotlinx.serialization.SerialName("package_name") val packageName: String,
+    @kotlinx.serialization.SerialName("app_label") val appLabel: String? = null,
+    val category: String? = null,
+    /** `allowed` | `blocked` | `pending` | `limited`. */
+    val status: String,
+    @kotlinx.serialization.SerialName("daily_limit_min") val dailyLimitMin: Int? = null,
+)
+
+@kotlinx.serialization.Serializable
+data class CategoryRuleDto(
+    val category: String,
+    /** `allowed` | `blocked` | `limited`. */
+    val status: String,
+    @kotlinx.serialization.SerialName("daily_limit_min") val dailyLimitMin: Int? = null,
+)
+
+/**
+ * Satu perubahan aturan aplikasi yang dikirim ke server.
+ *
+ * Server menerapkan lewat `upsert` ke `app_rules`, jadi satu paket hanya butuh
+ * satu baris. `status = "pending"` berarti "belum diatur" (default allowlist).
+ */
+@kotlinx.serialization.Serializable
+data class AppRuleUpdate(
+    @kotlinx.serialization.SerialName("package_name") val packageName: String,
+    val status: String,
+    @kotlinx.serialization.SerialName("daily_limit_min") val dailyLimitMin: Int? = null,
+)
 
 /** Laporan pemakaian harian (API.md §5). */
 @kotlinx.serialization.Serializable
@@ -91,8 +157,9 @@ data class PairCreateResponse(
 @kotlinx.serialization.Serializable
 data class PolicyResponse(
     @kotlinx.serialization.SerialName("policy_version") val policyVersion: Int,
-    // Placeholder: isi sesuai API.md §2 saat fitur sinkron dibangun (Fase 2).
     @kotlinx.serialization.SerialName("age_profile") val ageProfile: String? = null,
+    @kotlinx.serialization.SerialName("app_rules") val appRules: List<AppRuleDto> = emptyList(),
+    @kotlinx.serialization.SerialName("category_rules") val categoryRules: List<CategoryRuleDto> = emptyList(),
 )
 
 @kotlinx.serialization.Serializable

@@ -12,6 +12,8 @@ import id.penjagaanak.core.data.local.EventQueueDao
 import id.penjagaanak.core.data.local.PenjagaDatabase
 import id.penjagaanak.core.data.local.PolicySnapshotDao
 import id.penjagaanak.core.data.local.DataStoreProfileStore
+import id.penjagaanak.core.data.local.EncryptedSessionStore
+import id.penjagaanak.core.data.local.SessionStore
 import id.penjagaanak.core.data.local.ProfileStore
 import javax.inject.Singleton
 
@@ -34,4 +36,9 @@ object DatabaseModule {
     @Provides
     fun provideProfileStore(@ApplicationContext context: Context): ProfileStore =
         DataStoreProfileStore(context)
+
+    @Provides
+    @Singleton
+    fun provideSessionStore(@ApplicationContext context: Context): SessionStore =
+        EncryptedSessionStore(context)
 }

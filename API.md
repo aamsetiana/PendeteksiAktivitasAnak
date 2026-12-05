@@ -106,6 +106,24 @@ Mengambil snapshot aturan lengkap bila versi lebih baru.
 ```
 **Response 304 Not Modified** bila `since == current version` (atau `200` dengan `policy_version` saja — pilih satu dan konsisten).
 
+### PUT `/policy/app-rules` (orang tua)
+Mengubah aturan satu atau beberapa aplikasi. Dipakai tab **Aplikasi** di app orang tua.
+
+```json
+// Request — hanya aplikasi yang berubah (bukan seluruh daftar)
+[
+  { "package_name": "com.instagram.android", "status": "allowed", "daily_limit_min": null }
+]
+```
+**Response 200** `{ "policy_version": 43 }`
+
+Aturan:
+- `status` ∈ `allowed` | `blocked` | `pending` | `limited`. `pending` = "belum diatur".
+- Mengirim sebagian mencegah perubahan saling menimpa bila dua orang tua membuka layar bersamaan.
+- `daily_limit_min` **belum dapat diatur** dari aplikasi (layar batas menit menyusul di Fase 3); nilai `null` berarti tidak berubah.
+- Menaikkan `policy_version` anak sehingga perangkat menarik aturan baru (API.md §2).
+- Hanya pemilik keluarga; `403` bila bukan.
+
 ### POST `/policy/ack` (perangkat anak)
 ```json
 { "device_id": "uuid", "policy_version_applied": 42 }
@@ -208,6 +226,7 @@ Mengambil snapshot aturan lengkap bila versi lebih baru.
 | `/pair/create` | ✔ | — | ✔ |
 | `/pair/redeem` | — | ✔ (kode) | ✔ |
 | `/policy` | ✔ (baca anak sendiri) | ✔ (anak sendiri) | ✔ |
+| `/policy/app-rules` (PUT) | ✔ | — | ✔ |
 | `/policy/ack` | — | ✔ | ✔ |
 | `/events/batch` | — | ✔ (device_id sendiri) | ✔ |
 | `/heartbeat` | — | ✔ | ✔ |

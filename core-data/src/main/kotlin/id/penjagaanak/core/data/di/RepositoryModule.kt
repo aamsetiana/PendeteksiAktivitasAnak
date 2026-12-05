@@ -4,6 +4,8 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import id.penjagaanak.core.data.apps.AppRulesRepository
+import id.penjagaanak.core.data.apps.DefaultAppRulesRepository
 import id.penjagaanak.core.data.home.DefaultHomeRepository
 import id.penjagaanak.core.data.home.HomeRepository
 import id.penjagaanak.core.data.home.ChildRequestRepository
@@ -32,4 +34,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindChildRequestRepository(impl: DefaultChildRequestRepository): ChildRequestRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAppRulesRepository(impl: DefaultAppRulesRepository): AppRulesRepository
 }

@@ -25,29 +25,36 @@ PendeteksiAktivitasAnak/
 ├── app-parent/                 # Aplikasi orang tua (Parent App)
 │   └── src/main/kotlin/id/penjagaanak/parent/
 │       ├── MainActivity.kt      # Scaffold + nav bar
-│       └── home/                # ★ layar Beranda
-│           ├── HomeViewModel.kt # Section (memuat/berhasil/gagal)
-│           └── HomeScreen.kt
+│       ├── home/                # ★ layar Beranda
+│       │   ├── HomeViewModel.kt # Section (memuat/berhasil/gagal)
+│       │   └── HomeScreen.kt
+│       └── apps/                # ★ tab Aplikasi (allowlist)
+│           ├── AppsViewModel.kt # perubahan optimistis + pengembalian
+│           └── AppsScreen.kt
 ├── core-policy/                # ★ INTI: PolicyEngine (Kotlin murni, JVM)
 │   ├── src/main/kotlin/id/penjagaanak/core/policy/
 │   │   ├── Decision.kt           # TargetType, Decision, ReasonCode
+│   │   ├── format/AppNameFormat.kt # nama paket → label (Kotlin murni)
 │   │   ├── Models.kt             # Schedule, PolicyRules, PolicyInput/Result
 │   │   └── PolicyEngine.kt       # urutan evaluasi 1–9
 │   └── src/test/kotlin/…/PolicyEngineTest.kt   # 21 test, cakupan 92%
 ├── core-data/                  # Room + Retrofit + DTO + repository
 │   └── src/main/kotlin/id/penjagaanak/core/data/
-│       ├── local/               # Entity, DAO, PenjagaDatabase, ProfileStore
+│       ├── local/               # Entity, DAO, PenjagaDatabase,
+│       │                        # ProfileStore, SessionStore (token terenkripsi)
 │       ├── remote/              # Dto.kt, Api.kt (kontrak API.md)
 │       ├── home/                # HomeRepository, ChildRequestRepository
+│       ├── apps/                # AppRulesRepository + AppRuleStatus
 │       ├── usage/               # UsageTracker + UsageMath (pemakaian harian)
 │       ├── repository/          # EventRepository
 │       └── di/                  # DatabaseModule, RepositoryModule, NetworkModule
 ├── core-ui/                    # Tema Material 3 + komponen bersama
 │   └── src/main/kotlin/id/penjagaanak/core/ui/
 │       ├── theme/               # Theme.kt, Color.kt, Type.kt, Shape.kt
-│       ├── format/              # DurationFormat, AppNameFormat
+│       ├── format/              # DurationFormat
 │       ├── component/           # Surfaces, NavBar, Buttons, Progress,
-│       │                        # HomeComponents, LauncherComponents, BlockScreen
+│       │                        # HomeComponents, LauncherComponents,
+│       │                        # AppRuleComponents, BlockScreen
 │       └── gallery/             # ComponentGallery (@Preview, alat dev)
 ├── supabase/                   # Backend (diterapkan via Supabase CLI)
 │   ├── config.toml
@@ -60,7 +67,7 @@ PendeteksiAktivitasAnak/
 │   └── functions/               # Edge Functions (Deno)
 │       ├── _shared/             # cors.ts, auth.ts
 │       ├── pair-create/  pair-redeem/
-│       ├── policy/  events-batch/  heartbeat/
+│       ├── policy/  policy-app-rules/  events-batch/  heartbeat/
 ├── automasi/                   # Otomatisasi lokal
 │   ├── setup.sh                 # setup sekali
 │   ├── check.sh                 # verifikasi (cepat / --full)

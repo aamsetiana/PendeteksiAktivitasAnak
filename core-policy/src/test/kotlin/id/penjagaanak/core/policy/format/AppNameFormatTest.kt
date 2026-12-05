@@ -1,4 +1,4 @@
-package id.penjagaanak.core.ui.format
+package id.penjagaanak.core.policy.format
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

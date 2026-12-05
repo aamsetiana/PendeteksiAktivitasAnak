@@ -22,6 +22,7 @@ import id.penjagaanak.core.ui.component.EmptyState
 import id.penjagaanak.core.ui.component.PenjagaNavBar
 import id.penjagaanak.core.ui.gallery.ParentNavDestinations
 import id.penjagaanak.core.ui.theme.PenjagaTheme
+import id.penjagaanak.parent.apps.AppsScreen
 import id.penjagaanak.parent.home.HomeScreen
 
 @AndroidEntryPoint
@@ -43,8 +44,8 @@ class MainActivity : ComponentActivity() {
  * Nav bar ditempatkan lewat `bottomBar` agar selalu menempel di dasar layar
  * (`DESIGN.md` §5.1).
  *
- * Tab **Beranda** sudah layar sungguhan. Tab lain masih placeholder yang jujur:
- * menampilkan "belum tersedia", bukan data contoh (Larangan L8).
+ * Tab **Beranda** dan **Aplikasi** sudah layar sungguhan. Tab lain masih
+ * placeholder yang jujur: menampilkan "belum tersedia", bukan data contoh (Larangan L8).
  */
 @Composable
 private fun ParentScaffold() {
@@ -64,7 +65,7 @@ private fun ParentScaffold() {
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (currentTab) {
                 "beranda" -> HomeScreen()
-                "aplikasi" -> Placeholder("Aplikasi", "Daftar aplikasi & aturan per aplikasi akan tersedia di Fase 2.")
+                "aplikasi" -> AppsScreen()
                 "jadwal" -> Placeholder("Jadwal", "Pengaturan jam belajar & waktu tidur akan tersedia di Fase 3.")
                 else -> Placeholder("Lainnya", "Laporan, pengaturan, dan profil akan tersedia di fase berikutnya.")
             }
