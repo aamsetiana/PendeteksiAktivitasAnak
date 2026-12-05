@@ -88,6 +88,12 @@ Deno.serve(async (req) => {
   return json({
     device_id: dev.id,
     device_token: signIn.session.access_token,
+    // Refresh token ikut dikirim: `access_token` Supabase hanya berumur ±1 jam.
+    // Tanpa ini, HP anak kehilangan akses aturan setelah satu jam dan diam-diam
+    // memakai simpanan terakhir — perangkat tampak terlindungi padahal aturannya
+    // membeku. `expires_in` dipakai klien untuk memperbarui sebelum kedaluwarsa.
+    refresh_token: signIn.session.refresh_token,
+    expires_in: signIn.session.expires_in,
     child_id: pc.child_id,
     policy_version: meta?.version ?? 1,
   });

@@ -1,5 +1,6 @@
 package id.penjagaanak.core.data.policy
 
+import id.penjagaanak.core.data.auth.DeviceTokenRefresher
 import id.penjagaanak.core.data.home.LoadResult
 import id.penjagaanak.core.data.home.toReadableMessage
 import id.penjagaanak.core.data.local.DeviceSessionStore
@@ -53,6 +54,7 @@ class DefaultChildPolicyRepository @Inject constructor(
     private val api: ChildApi,
     private val sessionStore: DeviceSessionStore,
     private val snapshotDao: PolicySnapshotDao,
+    private val tokenRefresher: DeviceTokenRefresher,
 ) : ChildPolicyRepository {
 
     override suspend fun activePolicy(refresh: Boolean): LoadResult<ActivePolicy> {
@@ -64,7 +66,33 @@ class DefaultChildPolicyRepository @Inject constructor(
         }
 
         if (refresh) {
-            runCatching { api.policy(since = 0) }
+            // Token perangkat berumur ±1 jam. Tanpa penyegaran, permintaan aturan
+            // mulai dijawab 401 dan aturan orang tua berhenti sampai tanpa galat
+            // yang terlihat (launcher diam-diam memakai simpanan terakhir).
+            //
+            // `false` di sini berarti hubungannya **dicabut/ditolak server**, bukan
+            // sekadar offline (offline tetap dianggap `true` oleh penyegar). Karena
+            // itu tidak ada jalan kembali ke simpanan: aturan yang membeku membuat
+            // perangkat tampak terlindungi padahal orang tua sudah tidak mengatur
+            // HP ini.
+            if (!tokenRefresher.refreshIfNeeded()) {
+                return LoadResult.Failure(NEEDS_REPAIR)
+            }
+            val attempt = runCatching { api.policy(since = 0) }
+            // 401 = server menolak token perangkat (mis. hubungan dicabut dari HP
+            // orang tua). Jangan diam-diam memakai simpanan: aturan yang membeku
+            // membuat perangkat tampak terlindungi padahal tidak ada yang mengatur.
+            //
+            // Sesi perangkat ikut dihapus supaya keadaan "tidak terhubung" terlihat
+            // di seluruh aplikasi — bukan hanya di launcher — dan HP ini meminta
+            // dihubungkan ulang saat dibuka berikutnya.
+            val http = attempt.exceptionOrNull() as? retrofit2.HttpException
+            if (http?.code() == 401) {
+                sessionStore.clear()
+                return LoadResult.Failure(NEEDS_REPAIR)
+            }
+
+            attempt
                 .onSuccess { response ->
                     val rules = PolicyMapper.toRules(response)
                     // Simpan dulu, baru pakai: bila penyimpanan gagal, aturan lama
@@ -89,7 +117,7 @@ class DefaultChildPolicyRepository @Inject constructor(
                 }
         }
 
-        // Jaringan gagal (atau tidak diminta): pakai simpanan terakhir.
+        // Jaringan gagal atau data tidak diminta: pakai simpanan terakhir.
         val snapshot = runCatching { snapshotDao.get(childId) }.getOrNull()
             ?: return LoadResult.Failure(
                 if (refresh) OFFLINE_NO_CACHE else NO_CACHE,
@@ -124,6 +152,9 @@ class DefaultChildPolicyRepository @Inject constructor(
 
     private companion object {
         const val NOT_PAIRED = "Perangkat ini belum terhubung ke akun orang tua."
+        const val NEEDS_REPAIR =
+            "Hubungan dengan akun orang tua sudah tidak berlaku. Minta orang tua " +
+                "menghubungkan ulang HP ini."
         const val OFFLINE_NO_CACHE = "Tidak dapat terhubung ke server dan belum ada aturan tersimpan."
         const val NO_CACHE = "Belum ada aturan tersimpan di perangkat ini."
         const val SNAPSHOT_RUSAK = "Aturan tersimpan tidak dapat dibaca. Hubungkan ke internet."

@@ -3,6 +3,7 @@ package id.penjagaanak.core.data.pairing
 import id.penjagaanak.core.data.auth.AuthRepository
 import id.penjagaanak.core.data.home.LoadResult
 import id.penjagaanak.core.data.home.toReadableMessage
+import id.penjagaanak.core.data.local.DeviceSession
 import id.penjagaanak.core.data.local.DeviceSessionStore
 import id.penjagaanak.core.data.local.ProfileStore
 import id.penjagaanak.core.data.local.SessionStore
@@ -15,6 +16,7 @@ import id.penjagaanak.core.data.remote.PairRedeemRequest
 import id.penjagaanak.core.data.remote.ParentApi
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 /** Profil anak seperti yang dilihat orang tua. */
@@ -57,6 +59,16 @@ interface ParentPairingRepository {
 interface ChildPairingRepository {
     /** Apakah perangkat sudah terhubung ke akun orang tua. */
     fun isPaired(): Boolean
+
+    /**
+     * Keadaan terhubung sebagai aliran, untuk layar induk.
+     *
+     * **Mengapa perlu aliran, bukan sekali baca:** hubungan bisa berakhir saat
+     * aplikasi sedang berjalan (token perangkat ditolak server). Tanpa aliran,
+     * layar induk tetap menampilkan launcher sampai aplikasi dibuka ulang —
+     * anak bisa terus membuka aplikasi yang sudah tidak diatur orang tua.
+     */
+    val paired: Flow<Boolean>
 
     /**
      * Tukar kode 6 digit menjadi token perangkat.
@@ -150,6 +162,8 @@ class DefaultChildPairingRepository @Inject constructor(
 
     override fun isPaired(): Boolean = !deviceSessionStore.current().isNullOrBlank()
 
+    override val paired: Flow<Boolean> = deviceSessionStore.isPaired
+
     override suspend fun redeem(code: String, device: DeviceInfo): LoadResult<Unit> {
         val clean = code.filter { it.isDigit() }
         if (clean.length != CODE_LENGTH) {
@@ -160,7 +174,21 @@ class DefaultChildPairingRepository @Inject constructor(
             onSuccess = { response ->
                 // Simpan token + child_id bersama: ID anak dipakai sebagai kunci
                 // snapshot aturan, dan tidak boleh diurai dari bentuk token.
-                deviceSessionStore.setToken(response.deviceToken, response.childId)
+                //
+                // Refresh token + kedaluwarsa ikut disimpan: tanpa itu, akses
+                // perangkat mati ±1 jam setelah pairing dan aturan orang tua
+                // berhenti sampai tanpa galat yang terlihat.
+                deviceSessionStore.setSession(
+                    DeviceSession(
+                        accessToken = response.deviceToken,
+                        refreshToken = response.refreshToken,
+                        expiresAtEpochMs = response.expiresInSeconds
+                            ?.takeIf { it > 0 }
+                            ?.let { System.currentTimeMillis() + it * 1000L }
+                            ?: 0L,
+                        childId = response.childId,
+                    ),
+                )
                 LoadResult.Success(Unit)
             },
             onFailure = { error -> LoadResult.Failure(error.toRedeemMessage()) },

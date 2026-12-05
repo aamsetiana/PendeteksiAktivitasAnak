@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -41,11 +42,23 @@ import id.penjagaanak.core.ui.theme.Space
  */
 @Composable
 fun ChildPairingScreen(
-    onPaired: () -> Unit,
+    /**
+     * Dipanggil setelah kode berhasil ditukar.
+     *
+     * Bawaan kosong: layar induk mengikuti aliran `paired` dari repository, jadi
+     * tidak perlu memberi tahu siapa pun. Parameter ini tetap ada untuk pemanggil
+     * yang mengatur perpindahan layar sendiri.
+     */
+    onPaired: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: ChildPairingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Layar ini bisa muncul lagi setelah hubungan dicabut. Isian dari percobaan
+    // sebelumnya harus kosong: kode pairing sekali pakai, dan menampilkannya lagi
+    // membuat orang tua mengira kode itu masih berlaku.
+    LaunchedEffect(Unit) { viewModel.reset() }
 
     ChildPairingContent(
         state = state,

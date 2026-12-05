@@ -12,9 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import dagger.hilt.android.AndroidEntryPoint
 import id.penjagaanak.child.launcher.LauncherScreen
@@ -39,7 +37,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             PenjagaTheme {
-                var paired by remember { mutableStateOf(sudahPairing) }
+                // Keadaan diikuti sebagai aliran, bukan sekali baca: hubungan bisa
+                // berakhir saat aplikasi sedang berjalan (token perangkat ditolak
+                // server). Tanpa ini, launcher tetap tampil sampai aplikasi dibuka
+                // ulang, dan anak bisa terus membuka aplikasi yang sudah tidak diatur
+                // orang tua.
+                val paired by pairingRepository.paired.collectAsStateWithLifecycle(
+                    initialValue = sudahPairing,
+                )
 
                 if (!paired) {
                     Scaffold(
@@ -48,7 +53,10 @@ class MainActivity : ComponentActivity() {
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ) { padding ->
                         Box(Modifier.fillMaxSize().padding(padding)) {
-                            ChildPairingScreen(onPaired = { paired = true })
+                            // Perpindahan ke launcher tidak dilakukan di sini:
+                            // layar induk mengikuti aliran `paired`, sehingga token
+                            // yang tersimpan (atau dicabut) langsung tercermin.
+                            ChildPairingScreen()
                         }
                     }
                 } else {

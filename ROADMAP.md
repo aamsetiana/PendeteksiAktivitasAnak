@@ -74,6 +74,13 @@
 - [x] Tombol **Keluar** dengan dialog konfirmasi (kembali ke layar masuk)
 - [ ] Aturan aplikasi berlaku < 10 detik (online) — saat ini berlaku pada resume
 - [ ] Layar blokir ramah anak
+- [x] **Token perangkat diperbarui otomatis** — `pair-redeem` memberi access token
+      Supabase ±1 jam; tanpa penyegaran, aturan orang tua berhenti sampai ke HP anak
+      tanpa galat. Sesi perangkat kini menyimpan `refresh_token` + kedaluwarsa,
+      diperbarui 60 detik lebih awal, dan `401`/refresh ditolak → minta pairing ulang
+      (bukan memakai aturan yang membeku). *(diverifikasi di emulator: header
+      `/policy` memakai token hasil refresh; refresh ditolak → launcher menolak
+      memakai aturan tersimpan)*
 
 > **Celah yang masih terbuka:**
 > 1. Endpoint backend lengkap tetapi **belum di-deploy/diuji** ke Supabase nyata;

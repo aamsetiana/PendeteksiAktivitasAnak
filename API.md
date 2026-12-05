@@ -135,9 +135,36 @@ Menukar kode menjadi token perangkat.
 ```
 **Response 200**
 ```json
-{ "device_id": "uuid", "device_token": "<jwt terbatas>", "child_id": "uuid", "policy_version": 1 }
+{
+  "device_id": "uuid",
+  "device_token": "<jwt terbatas>",
+  "refresh_token": "<refresh token Supabase>",
+  "expires_in": 3600,
+  "child_id": "uuid",
+  "policy_version": 1
+}
 ```
 **catatan:** token device hanya bisa baca aturan anaknya, kirim event miliknya, buat permintaan izin.
+
+**catatan masa berlaku token:** `device_token` adalah *access token* Supabase yang
+berumur ±1 jam (`expires_in`). Perangkat **wajib** memakai `refresh_token` untuk
+memperbaruinya (endpoint yang sama dengan orang tua:
+`POST /auth/v1/token?grant_type=refresh_token`). Tanpa itu, setelah satu jam
+`GET /policy` dijawab `401` dan aturan orang tua berhenti sampai ke HP anak tanpa
+galat yang terlihat — perangkat tampak terlindungi padahal aturannya membeku.
+
+Karena itu aplikasi anak menyimpan `refresh_token` + waktu kedaluwarsa, dan:
+
+- memperbarui token **sebelum** kedaluwarsa (60 detik lebih awal);
+- bila server menolak refresh (`4xx`), sesi perangkat dihapus dan HP menampilkan
+  "minta orang tua menghubungkan ulang" — **bukan** memakai aturan tersimpan;
+- bila hanya tidak ada internet, sesi **tidak** dihapus dan aturan terakhir tetap
+  dipakai;
+- `401` pada `GET /policy` diperlakukan sama seperti refresh ditolak: sesi
+  dihapus, karena hubungannya sudah tidak berlaku di server.
+
+Server versi lama yang belum mengirim `refresh_token` tetap bisa dipakai: klien
+memakai token apa adanya sampai kedaluwarsa, lalu meminta pairing ulang.
 
 ---
 

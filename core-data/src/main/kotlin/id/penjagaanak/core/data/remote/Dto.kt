@@ -21,6 +21,17 @@ data class PairRedeemResponse(
     @SerialName("device_token") val deviceToken: String,
     @SerialName("child_id") val childId: String,
     @SerialName("policy_version") val policyVersion: Int,
+    /**
+     * Refresh token perangkat, bila server mengirimnya.
+     *
+     * Token dari `pair-redeem` adalah *access token* Supabase yang berumur ±1 jam.
+     * Tanpa refresh token, HP anak kehilangan akses aturan setelah satu jam dan
+     * diam-diam memakai simpanan terakhir. `null` = server versi lama belum
+     * mengirimnya; perangkat lalu meminta pairing ulang saat token mati.
+     */
+    @SerialName("refresh_token") val refreshToken: String? = null,
+    /** Umur access token dalam detik, bila diketahui. */
+    @SerialName("expires_in") val expiresInSeconds: Long? = null,
 )
 
 @Serializable

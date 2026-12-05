@@ -121,6 +121,12 @@ internal fun LauncherContent(
                         PolicySource.OfflineCache ->
                             "Aturan terakhir dari orang tua tidak mengizinkan aplikasi apa pun. " +
                                 "Coba lagi saat ada internet."
+                        // Hubungan dengan HP orang tua tidak berlaku lagi. Jangan
+                        // menawarkan daftar bawaan: itu bisa membuka aplikasi yang
+                        // sudah diblokir orang tua.
+                        PolicySource.PairingExpired ->
+                            "HP ini sudah tidak terhubung ke akun orang tua. Minta orang tua " +
+                                "menghubungkan ulang supaya aplikasi bisa dibuka lagi."
                         else ->
                             "Orang tua bisa menambah aplikasi lewat menu Aplikasi di HP mereka."
                     }

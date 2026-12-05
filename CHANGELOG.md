@@ -4,7 +4,26 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 
 ## [Unreleased]
 
-### Added
+### Fixed
+- **Token perangkat kini diperbarui otomatis** — `pair-redeem` memberi *access
+  token* Supabase yang berumur ±1 jam tanpa refresh token. Setelah satu jam,
+  `GET /policy` dijawab `401` dan **aturan orang tua berhenti sampai ke HP anak
+  tanpa galat yang terlihat**: launcher diam-diam memakai simpanan terakhir,
+  sehingga perangkat tampak terlindungi padahal aturannya membeku.
+  - `DeviceSession` menyimpan `refresh_token` + `expiresAtEpochMs` (skew 60 detik);
+    `pair-redeem` mengirim `refresh_token`/`expires_in` dan klien menyimpannya.
+  - `DeviceTokenRefresher` memperbarui token sebelum kedaluwarsa. Refresh ditolak
+    server (`4xx`) → sesi dihapus dan HP meminta dihubungkan ulang; **offline tidak**
+    menghapus sesi (HP hanya sedang tidak ada internet).
+  - `ChildPolicyRepository` memperbarui token sebelum `GET /policy`, dan `401`
+    diperlakukan sebagai hubungan dicabut: sesi dihapus, aturan tersimpan **tidak**
+    dipakai, launcher menampilkan "HP ini sudah tidak terhubung ke akun orang tua".
+  - `PolicySource.PairingExpired` membedakan keadaan itu dari `LocalDefault`, agar
+    daftar awal bawaan tidak dipakai untuk membuka aplikasi yang sudah diblokir.
+  - `MainActivity` app anak mengikuti aliran `paired`, jadi hubungan yang berakhir
+    saat aplikasi berjalan langsung kembali ke layar pairing — bukan tetap di
+    launcher sampai aplikasi dibuka ulang. Isian kode dikosongkan saat layar pairing
+    muncul lagi (kode sekali pakai).
 - **Layar masuk orang tua + pairing perangkat** — aplikasi kini bisa dipakai dari
   awal tanpa alat verifikasi. Sebelumnya token hanya terisi lewat kelas bantu uji,
   sehingga tab Aplikasi tidak pernah bisa dipakai orang tua sungguhan.
@@ -38,9 +57,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   bermain habis" padahal aplikasi bisa diblokir karena aturan orang tua atau jadwal.
   Layar blokir belum dipasang di app anak (Fase 2), tetapi parameter wajib ini
   mencegah layar blokir pertama tampil dengan sebab yang salah.
-- **76 unit test baru**: `AuthRepository` 17, `AuthSession` 8, `ChildPairingRepository`
-  8, `ParentPairingRepository` 12, format hitung mundur pairing 7, `SignInViewModel`
-  10, `ChildPairingViewModel` 6, `HomeUiState` 4, `HomeViewModel` 4. Total **192 test**.
+- **91 unit test baru**: `AuthRepository` 17, `AuthSession` 8, `DeviceTokenRefresher`
+  7, `ChildPolicyRepository` 6, `ChildPairingRepository` 10, `ParentPairingRepository`
+  12, format hitung mundur pairing 7, `SignInViewModel` 10, `ChildPairingViewModel` 7,
+  `HomeUiState` 4, `HomeViewModel` 4. Total **207 test**.
 
 - **Aturan orang tua kini benar-benar berlaku di HP anak** — sebelumnya tab Aplikasi
   hanya menyimpan aturan ke server; launcher anak tetap memakai `STARTER_ALLOWLIST`

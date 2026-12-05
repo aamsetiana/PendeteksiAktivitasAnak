@@ -7,6 +7,8 @@ import dagger.hilt.components.SingletonComponent
 import id.penjagaanak.core.data.apps.AppRulesRepository
 import id.penjagaanak.core.data.auth.AuthRepository
 import id.penjagaanak.core.data.auth.DefaultAuthRepository
+import id.penjagaanak.core.data.auth.DefaultDeviceTokenRefresher
+import id.penjagaanak.core.data.auth.DeviceTokenRefresher
 import id.penjagaanak.core.data.policy.ChildPolicyRepository
 import id.penjagaanak.core.data.policy.DefaultChildPolicyRepository
 import id.penjagaanak.core.data.apps.DefaultAppRulesRepository
@@ -54,6 +56,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindAuthRepository(impl: DefaultAuthRepository): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceTokenRefresher(
+        impl: DefaultDeviceTokenRefresher,
+    ): DeviceTokenRefresher
 
     @Binds
     @Singleton

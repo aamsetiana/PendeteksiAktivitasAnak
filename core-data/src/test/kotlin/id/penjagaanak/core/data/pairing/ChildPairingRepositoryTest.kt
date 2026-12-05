@@ -4,6 +4,7 @@ import id.penjagaanak.core.data.auth.AuthRepository
 import id.penjagaanak.core.data.auth.AuthResult
 import id.penjagaanak.core.data.auth.AuthSession
 import id.penjagaanak.core.data.home.LoadResult
+import id.penjagaanak.core.data.local.DeviceSession
 import id.penjagaanak.core.data.local.DeviceSessionStore
 import id.penjagaanak.core.data.remote.ChildApi
 import id.penjagaanak.core.data.remote.DeviceInfo
@@ -36,20 +37,25 @@ import retrofit2.Response
 class ChildPairingRepositoryTest {
 
     private class FakeDeviceStore : DeviceSessionStore {
+        var stored: DeviceSession? = null
+            private set
         private val tokenFlow = MutableStateFlow<String?>(null)
-        private val childFlow = MutableStateFlow<String?>(null)
         override val token: Flow<String?> = tokenFlow
         override val isPaired: Flow<Boolean> = tokenFlow.map { !it.isNullOrBlank() }
-        override fun current(): String? = tokenFlow.value
-        override fun childId(): String? = childFlow.value
+        override fun current(): String? = stored?.accessToken
+        override fun childId(): String? = stored?.childId
+        override fun session(): DeviceSession? = stored
         override suspend fun setToken(token: String?, childId: String?) {
-            tokenFlow.value = token
-            childFlow.value = childId
+            setSession(token?.let { DeviceSession(accessToken = it, childId = childId) })
+        }
+
+        override suspend fun setSession(session: DeviceSession?) {
+            stored = session
+            tokenFlow.value = session?.accessToken
         }
 
         override suspend fun clear() {
-            tokenFlow.value = null
-            childFlow.value = null
+            setSession(null)
         }
     }
 
@@ -116,6 +122,47 @@ class ChildPairingRepositoryTest {
         // dari token pernah membuat perangkat dianggap belum pairing.
         assertEquals("anak-1", store.childId())
         assertTrue(repo.isPaired())
+    }
+
+    @Test
+    fun `refresh token dan kedaluwarsa ikut disimpan saat pairing`() = runTest {
+        val store = FakeDeviceStore()
+        val api = FakeApi {
+            PairRedeemResponse(
+                deviceId = "d1",
+                deviceToken = "token-perangkat",
+                childId = "anak-1",
+                policyVersion = 1,
+                refreshToken = "refresh-anak",
+                expiresInSeconds = 3600,
+            )
+        }
+        val repo = DefaultChildPairingRepository(api, store, FakeAuth())
+
+        repo.redeem("483920", device)
+
+        // Token dari `pair-redeem` berumur ±1 jam. Tanpa refresh token, aturan
+        // orang tua berhenti sampai ke HP anak setelah satu jam — tanpa galat.
+        val sesi = store.session()
+        assertEquals("refresh-anak", sesi?.refreshToken)
+        assertTrue((sesi?.expiresAtEpochMs ?: 0L) > System.currentTimeMillis())
+    }
+
+    @Test
+    fun `server lama tanpa refresh token tetap bisa pairing`() = runTest {
+        val store = FakeDeviceStore()
+        val api = FakeApi {
+            // Server versi lama: tidak mengirim refresh_token/expires_in.
+            PairRedeemResponse("d1", "token-perangkat", "anak-1", 1)
+        }
+        val repo = DefaultChildPairingRepository(api, store, FakeAuth())
+
+        val result = repo.redeem("483920", device)
+
+        assertTrue(result is LoadResult.Success)
+        assertNull(store.session()?.refreshToken)
+        // 0 = kedaluwarsa tidak diketahui; sesi tidak dianggap kedaluwarsa lebih awal.
+        assertEquals(0L, store.session()?.expiresAtEpochMs)
     }
 
     @Test

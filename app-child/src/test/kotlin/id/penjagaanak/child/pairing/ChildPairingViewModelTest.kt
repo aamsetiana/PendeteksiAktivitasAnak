@@ -5,6 +5,8 @@ import id.penjagaanak.core.data.pairing.ChildPairingRepository
 import id.penjagaanak.core.data.remote.DeviceInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -31,7 +33,7 @@ class ChildPairingViewModelTest {
 
     private class FakeRepository(
         private var nextResult: LoadResult<Unit> = LoadResult.Success(Unit),
-        private val paired: Boolean = false,
+        private val terhubung: Boolean = false,
     ) : ChildPairingRepository {
         var redeemCalls = 0
         var lastCode: String? = null
@@ -40,7 +42,9 @@ class ChildPairingViewModelTest {
             nextResult = result
         }
 
-        override fun isPaired(): Boolean = paired
+        override fun isPaired(): Boolean = terhubung
+
+        override val paired: Flow<Boolean> = MutableStateFlow(terhubung)
 
         override suspend fun redeem(code: String, device: DeviceInfo): LoadResult<Unit> {
             redeemCalls++
@@ -142,6 +146,24 @@ class ChildPairingViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, berpindah)
+    }
+
+    @Test
+    fun `layar pairing muncul lagi dengan isian bersih`() = runTest {
+        val repo = FakeRepository(LoadResult.Success(Unit))
+        val vm = ChildPairingViewModel(repo)
+
+        vm.onCodeChange("483920")
+        vm.submit()
+        advanceUntilIdle()
+
+        vm.reset()
+
+        // Kode pairing sekali pakai. Menampilkan kode percobaan sebelumnya membuat
+        // orang tua mengira kode itu masih berlaku.
+        assertEquals("", vm.state.value.code)
+        assertEquals(null, vm.state.value.error)
+        assertFalse(vm.state.value.submitting)
     }
 
     @Test

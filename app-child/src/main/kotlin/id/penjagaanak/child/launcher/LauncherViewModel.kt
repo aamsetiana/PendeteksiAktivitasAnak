@@ -8,6 +8,7 @@ import id.penjagaanak.core.data.home.RequestAccessResult
 import id.penjagaanak.core.data.home.LoadResult
 import id.penjagaanak.core.data.local.ProfileStore
 import id.penjagaanak.core.data.policy.ChildPolicyRepository
+import id.penjagaanak.core.data.pairing.ChildPairingRepository
 import id.penjagaanak.core.data.policy.strictestRules
 import id.penjagaanak.core.policy.PolicyRules
 import id.penjagaanak.core.policy.TimeGrant
@@ -32,7 +33,20 @@ enum class RequestState { IDLE, SENDING, SENT, NOT_PAIRED, OFFLINE, FAILED }
  * `LocalDefault` berarti launcher memakai daftar awal bawaan karena aturan dari
  * orang tua belum pernah diterima — bukan berarti "tidak ada aturan".
  */
-enum class PolicySource { Unknown, Server, OfflineCache, LocalDefault }
+enum class PolicySource {
+    Unknown,
+    Server,
+    OfflineCache,
+    LocalDefault,
+
+    /**
+     * Hubungan dengan akun orang tua sudah tidak berlaku (token perangkat ditolak
+     * server). Berbeda dari [LocalDefault]: di sini perangkat **pernah** terhubung,
+     * jadi memakai daftar awal bawaan akan membuka aplikasi yang mungkin sudah
+     * diblokir orang tua. Karena itu tidak ada aplikasi yang ditampilkan.
+     */
+    PairingExpired,
+}
 
 data class LauncherUiState(
     val childName: String? = null,
@@ -82,6 +96,7 @@ class LauncherViewModel @Inject constructor(
     private val profileStore: ProfileStore,
     private val requestRepository: ChildRequestRepository,
     private val policyRepository: ChildPolicyRepository,
+    private val pairingRepository: ChildPairingRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LauncherUiState(dateLabel = todayLabel()))
@@ -122,11 +137,21 @@ class LauncherViewModel @Inject constructor(
                     }
                 }
                 is LoadResult.Failure -> {
-                    // Tidak ada aturan tepercaya: pakai daftar awal, dan katakan
-                    // terus terang bahwa sumbernya bukan dari orang tua.
-                    rules = LauncherFilter.defaultRules()
                     grants = emptyList()
-                    _state.update { it.copy(policySource = PolicySource.LocalDefault) }
+                    if (pairingRepository.isPaired()) {
+                        // Belum pernah menerima aturan, tetapi perangkat masih
+                        // terhubung: pakai daftar awal, dan katakan terus terang
+                        // bahwa sumbernya bukan dari orang tua.
+                        rules = LauncherFilter.defaultRules()
+                        _state.update { it.copy(policySource = PolicySource.LocalDefault) }
+                    } else {
+                        // Token perangkat ditolak server. Memakai daftar awal bawaan
+                        // di sini akan membuka aplikasi yang mungkin sudah diblokir
+                        // orang tua — jadi tidak ada yang dibuka sampai HP ini
+                        // dihubungkan ulang.
+                        rules = strictestRules()
+                        _state.update { it.copy(policySource = PolicySource.PairingExpired) }
+                    }
                 }
             }
             loadApps()

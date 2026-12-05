@@ -40,6 +40,17 @@ class ChildPairingViewModel @Inject constructor(
     )
     val state: StateFlow<ChildPairingUiState> = _state.asStateFlow()
 
+    /**
+     * Kosongkan isian dan pesan galat saat layar pairing muncul.
+     *
+     * ViewModel hidup selama Activity, jadi kode dari percobaan sebelumnya masih
+     * tersimpan. Menampilkannya lagi membuat orang tua mengira kode lama itu masih
+     * berlaku padahal kode sekali pakai.
+     */
+    fun reset() {
+        _state.value = ChildPairingUiState(paired = repository.isPaired())
+    }
+
     fun onCodeChange(value: String) {
         _state.update { it.copy(code = value, error = null) }
     }
