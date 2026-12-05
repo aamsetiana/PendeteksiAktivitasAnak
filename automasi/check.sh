@@ -15,6 +15,17 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 export PATH="$HOME/.local/bin:$PATH"
 
+# Node/npx sering hanya ada di lokasi paket manager (Homebrew, dsb.) yang tidak
+# masuk PATH saat skrip dijalankan dengan lingkungan minimal (mis. `env -i`, hook
+# git, atau CI). Tanpa ini pemeriksaan Edge Function diam-diam dilewati padahal
+# `npx` tersedia di mesin — dan function yang rusak bisa lolos ke produksi.
+for dir in /opt/homebrew/bin /usr/local/bin "$HOME/.nvm/versions/node"/*/bin; do
+  if [ -d "$dir" ] && [ -x "$dir/npx" ]; then
+    case ":$PATH:" in *":$dir:"*) ;; *) PATH="$dir:$PATH" ;; esac
+  fi
+done
+export PATH
+
 # Siapkan JAVA_HOME/Android SDK (JDK 17, dll). No-op bila tidak ada.
 if [ -f "$ROOT/automasi/env.sh" ]; then . "$ROOT/automasi/env.sh"; fi
 

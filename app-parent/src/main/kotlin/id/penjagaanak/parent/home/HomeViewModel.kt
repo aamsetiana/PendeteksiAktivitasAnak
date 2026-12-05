@@ -77,10 +77,12 @@ class HomeViewModel @Inject constructor(
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
     init {
+        // Hanya berlangganan profil. Pemuatan data dilakukan saat layar benar-benar
+        // tampil (`refresh()` dari `HomeScreen`), supaya status perangkat ikut
+        // diperbarui ketika orang tua kembali ke aplikasi setelah mempairing HP anak.
         viewModelScope.launch {
             repository.profile.collect { profile -> onProfile(profile) }
         }
-        refresh()
     }
 
     private fun onProfile(profile: ParentProfile) {
@@ -101,7 +103,15 @@ class HomeViewModel @Inject constructor(
 
     private var lastLoadedChildId: String? = null
 
-    /** Muat ulang semua bagian. Aman dipanggil berkali-kali (mis. tombol coba lagi). */
+    /**
+     * Muat ulang semua bagian. Aman dipanggil berkali-kali (mis. tombol coba lagi,
+     * atau setiap layar kembali aktif).
+     *
+     * Data yang sudah tampil **tidak** dikembalikan ke keadaan memuat: memuat ulang
+     * saat resume akan membuat daftar berkedip menjadi spinner setiap kali orang
+     * tua kembali dari aplikasi lain. Hanya bagian yang belum punya data yang
+     * menampilkan keadaan memuat.
+     */
     fun refresh() {
         loadRequests()
         loadActivity()
@@ -131,7 +141,10 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun loadRequests() {
-        _state.update { it.copy(requests = Section.Loading) }
+        // Pertahankan data yang sudah tampil agar daftar tidak berkedip saat resume.
+        _state.update { current ->
+            if (current.requests is Section.Ready) current else current.copy(requests = Section.Loading)
+        }
         viewModelScope.launch {
             val result = repository.pendingRequests()
             _state.update {
@@ -147,7 +160,9 @@ class HomeViewModel @Inject constructor(
 
     private fun loadActivity() {
         val childId = _state.value.childId
-        _state.update { it.copy(activity = Section.Loading) }
+        _state.update { current ->
+            if (current.activity is Section.Ready) current else current.copy(activity = Section.Loading)
+        }
         viewModelScope.launch {
             if (childId.isNullOrBlank()) {
                 // Belum pairing: tidak ada anak untuk dilaporkan.

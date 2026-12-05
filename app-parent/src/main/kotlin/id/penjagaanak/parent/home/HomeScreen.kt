@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import id.penjagaanak.core.data.home.AppUsage
@@ -54,6 +55,16 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Muat ulang setiap layar kembali aktif. Status "HP anak terhubung" berubah
+    // karena tindakan yang terjadi di luar layar ini (orang tua mempairing HP anak
+    // dari tab Lainnya, atau perangkat memutuskan hubungan). Tanpa ini, Beranda
+    // tetap menampilkan keadaan lama sampai aplikasi dibuka ulang.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
+
     HomeContent(
         state = state,
         onApprove = { request -> viewModel.decide(request, approve = true) },

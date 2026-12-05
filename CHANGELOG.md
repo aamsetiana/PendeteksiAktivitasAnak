@@ -25,9 +25,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 - **`GET/POST /children`** (Edge Function `children`) — profil anak, keluarga dibuat
   otomatis saat anak pertama ditambahkan. Tanpa ini alur pairing buntu: kode pairing
   butuh `child_id`, dan tidak ada cara membuatnya dari aplikasi.
-- **59 unit test baru**: `AuthRepository` 16, `AuthSession` 8, `ChildPairingRepository`
-  8, format hitung mundur pairing 7, `SignInViewModel` 10, `ChildPairingViewModel` 6,
-  `HomeUiState` 4. Total **175 test**.
+- **71 unit test baru**: `AuthRepository` 16, `AuthSession` 8, `ChildPairingRepository`
+  8, `ParentPairingRepository` 12, format hitung mundur pairing 7, `SignInViewModel`
+  10, `ChildPairingViewModel` 6, `HomeUiState` 4. Total **187 test**.
 
 - **Aturan orang tua kini benar-benar berlaku di HP anak** — sebelumnya tab Aplikasi
   hanya menyimpan aturan ke server; launcher anak tetap memakai `STARTER_ALLOWLIST`
@@ -74,6 +74,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   hanya dipakai bila `protected`; keadaan lain memakai `surfaceContainerHigh`. Kartu
   hijau bertuliskan "HP anak belum terhubung" tetap terbaca "aman" dari sekilas
   pandang, berlawanan dengan teksnya.
+- **Beranda menyegarkan status perangkat saat layar kembali aktif** — sebelumnya
+  status hanya dimuat sekali saat ViewModel dibuat, sehingga orang tua yang baru
+  mempairing HP anak tetap melihat "HP anak belum terhubung" sampai aplikasi dibuka
+  ulang. Pemuatan ulang tidak mengembalikan daftar ke spinner agar tidak berkedip.
 - **Batas waktu bermain di HP anak diberi label "bawaan aplikasi"** — batas harian
   belum bisa diatur orang tua (Fase 3), jadi menampilkan "1 jam tersisa" tanpa
   keterangan membuat anak dan orang tua mengira itu keputusan orang tua. Sapaan di
