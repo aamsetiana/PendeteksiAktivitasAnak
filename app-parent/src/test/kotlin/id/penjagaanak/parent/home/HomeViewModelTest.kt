@@ -150,6 +150,42 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `laporan yang sudah basi membuat kartu tidak menyebut terlindungi`() = runTest {
+        // Laporan 3 jam lalu: HP anak bisa saja mati atau aplikasinya dihentikan.
+        // Kartu hijau "terlindungi" untuk perangkat seperti itu adalah klaim kosong.
+        val lama = java.time.Instant.now().minusSeconds(3 * 3600).toString()
+        val repo = FakeHomeRepository(
+            profile = ParentProfile(childId = "child-1", childName = "Aisyah"),
+            deviceCount = 1,
+            lastSeenAt = lama,
+        )
+        val vm = HomeViewModel(repo)
+        advanceUntilIdle()
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.lastSeenIsStale)
+        assertFalse(vm.state.value.isProtectionActive)
+    }
+
+    @Test
+    fun `laporan baru tetap membuat kartu menyebut terlindungi`() = runTest {
+        val baru = java.time.Instant.now().minusSeconds(60).toString()
+        val repo = FakeHomeRepository(
+            profile = ParentProfile(childId = "child-1", childName = "Aisyah"),
+            deviceCount = 1,
+            lastSeenAt = baru,
+        )
+        val vm = HomeViewModel(repo)
+        advanceUntilIdle()
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertFalse(vm.state.value.lastSeenIsStale)
+        assertTrue(vm.state.value.isProtectionActive)
+    }
+
+    @Test
     fun `perangkat yang belum pernah melapor tidak diberi waktu karangan`() = runTest {
         val repo = FakeHomeRepository(
             profile = ParentProfile(childId = "child-1", childName = "Aisyah"),

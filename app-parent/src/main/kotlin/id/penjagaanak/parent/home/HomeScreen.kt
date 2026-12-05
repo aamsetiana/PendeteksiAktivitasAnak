@@ -147,12 +147,16 @@ private fun ProtectionSection(state: HomeUiState, onRetry: () -> Unit) {
             !state.isPaired -> "Belum terhubung"
             state.isProtectionActive -> "Anak Anda terlindungi"
             state.pairedDeviceCount == null -> "Status perangkat belum diketahui"
+            // HP sudah terhubung tetapi berhenti melapor: aturan mungkin masih
+            // tersimpan, tetapi tidak ada bukti perangkatnya hidup.
+            state.lastSeenIsStale -> "HP anak belum melapor lagi"
             else -> "HP anak belum terhubung"
         },
         statusLabel = when {
             !state.isPaired -> "Belum aktif"
             state.isProtectionActive -> "Aktif"
             state.pairedDeviceCount == null -> "Belum diketahui"
+            state.lastSeenIsStale -> "Perlu diperiksa"
             else -> "Menunggu HP anak"
         },
         protected = state.isProtectionActive,

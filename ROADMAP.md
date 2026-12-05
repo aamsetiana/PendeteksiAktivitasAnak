@@ -124,6 +124,10 @@
 >    "semua izin masih utuh" — pemeriksaan `Settings.Secure`/`AppOpsManager` dan
 >    sinyal `protection_ok=false` menyusul di Fase 4–5. Karena itu Beranda belum
 >    menampilkan peringatan tamper.
+> 7. **Perangkat yang berhenti melapor hanya memakai ambang waktu**, bukan
+>    notifikasi. Kartu Beranda berubah menjadi "HP anak belum melapor lagi"
+>    setelah 45 menit tanpa laporan, tetapi belum ada alert/push ke HP orang tua
+>    (FR-12 AC2) — itu butuh FCM yang belum ada.
 
 ### Fase 3 — Izin & Jadwal
 - [x] Permintaan izin end-to-end *(dipindah ke Fase 2 — sudah jalan)*

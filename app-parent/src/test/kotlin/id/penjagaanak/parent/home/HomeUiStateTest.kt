@@ -39,6 +39,36 @@ class HomeUiStateTest {
     }
 
     @Test
+    fun `HP anak yang berhenti melapor tidak disebut terlindungi`() {
+        // Bug nyata: kartu tetap hijau "Anak Anda terlindungi" meski HP anak sudah
+        // berjam-jam tidak melapor. Aturannya mungkin masih tersimpan di sana,
+        // tetapi tidak ada bukti perangkatnya hidup — bisa saja dimatikan atau
+        // aplikasinya dihentikan. Itu klaim kosong (Larangan L8).
+        val state = HomeUiState(
+            childId = "child-1",
+            isPaired = true,
+            pairedDeviceCount = 1,
+            lastSeenAt = "2026-12-05T08:00:00Z",
+            lastSeenIsStale = true,
+        )
+
+        assertFalse(state.isProtectionActive)
+    }
+
+    @Test
+    fun `HP anak yang baru melapor disebut terlindungi`() {
+        val state = HomeUiState(
+            childId = "child-1",
+            isPaired = true,
+            pairedDeviceCount = 1,
+            lastSeenAt = "2026-12-05T08:00:00Z",
+            lastSeenIsStale = false,
+        )
+
+        assertTrue(state.isProtectionActive)
+    }
+
+    @Test
     fun `keadaan awal tidak mengklaim terlindungi`() {
         val state = HomeUiState()
 

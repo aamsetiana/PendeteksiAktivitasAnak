@@ -8,6 +8,7 @@ import id.penjagaanak.core.data.home.HomeRepository
 import id.penjagaanak.core.data.home.LoadResult
 import id.penjagaanak.core.data.home.PendingRequest
 import id.penjagaanak.core.data.local.ParentProfile
+import id.penjagaanak.core.ui.format.LastSeenFormat
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
@@ -54,6 +55,13 @@ data class HomeUiState(
      * (`ADR-008`).
      */
     val lastSeenAt: String? = null,
+    /**
+     * Laporan terakhir sudah lebih tua dari ambang offline server (45 menit).
+     *
+     * Dihitung dari [lastSeenAt]; `false` bila waktunya tidak diketahui — ketiadaan
+     * data bukan bukti perangkat mati.
+     */
+    val lastSeenIsStale: Boolean = false,
     val requests: Section<List<PendingRequest>> = Section.Loading,
     val activity: Section<List<AppUsage>> = Section.Loading,
     val decidingRequestId: String? = null,
@@ -63,10 +71,15 @@ data class HomeUiState(
     /**
      * Perlindungan benar-benar berjalan?
      *
-     * Hanya `true` bila ada HP anak yang sudah pairing. Profil anak saja tidak
-     * cukup: tanpa perangkat, tidak ada aturan yang ditegakkan di mana pun.
+     * Hanya `true` bila ada HP anak yang sudah pairing **dan** perangkatnya masih
+     * melapor. Perangkat yang berhenti melapor lebih dari ambang offline server
+     * (45 menit) tidak boleh disebut "terlindungi": aturan memang tersimpan di HP
+     * anak, tetapi tidak ada bukti perangkatnya masih hidup dan menjalankannya.
+     * Menampilkan kartu hijau untuk HP yang mati/dimatikan adalah klaim kosong
+     * (Larangan L8).
      */
-    val isProtectionActive: Boolean get() = (pairedDeviceCount ?: 0) > 0
+    val isProtectionActive: Boolean
+        get() = (pairedDeviceCount ?: 0) > 0 && !lastSeenIsStale
 }
 
 /**
@@ -147,15 +160,22 @@ class HomeViewModel @Inject constructor(
     private fun loadDeviceStatus() {
         val childId = _state.value.childId
         if (childId.isNullOrBlank()) {
-            _state.update { it.copy(pairedDeviceCount = null, lastSeenAt = null) }
+            _state.update {
+                it.copy(pairedDeviceCount = null, lastSeenAt = null, lastSeenIsStale = false)
+            }
             return
         }
         viewModelScope.launch {
             when (val result = repository.deviceStatus(childId)) {
                 is LoadResult.Success -> _state.update {
+                    val lastSeen = result.data?.lastSeenAt
                     it.copy(
                         pairedDeviceCount = result.data?.deviceCount,
-                        lastSeenAt = result.data?.lastSeenAt,
+                        lastSeenAt = lastSeen,
+                        // Perangkat yang berhenti melapor lebih dari ambang offline
+                        // server tidak boleh disebut "terlindungi": aturan mungkin
+                        // masih tersimpan, tetapi tidak ada bukti HP-nya hidup.
+                        lastSeenIsStale = LastSeenFormat.isStale(lastSeen),
                     )
                 }
                 // Gagal memuat: biarkan `null` (tidak diketahui). Kartu lalu memakai

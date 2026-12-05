@@ -63,6 +63,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   *(diverifikasi di emulator: `PUT /policy/app-rules` → ikon hilang dalam 6,2 detik)*
 
 ### Fixed
+- **Kartu Beranda tetap hijau "Anak Anda terlindungi" padahal HP anak berhenti
+  melapor** — `LastSeenFormat.isStale()` sudah ditulis (ambang 45 menit, sama
+  dengan cron server) tetapi tidak pernah dipakai. Perangkat yang mati atau
+  aplikasinya dihentikan tetap tampil sebagai terlindungi, dan orang tua berhenti
+  memeriksa. Kini kartu menyebut "HP anak belum melapor lagi" beserta waktunya.
+  Ketiadaan waktu (`lastSeenAt = null`) tetap **tidak** dianggap basi: tidak ada
+  data bukan bukti perangkat mati.
 - **Hitungan pemakaian tidak pernah kembali ke nol setelah tengah malam** —
   `RoomUsageTracker` mengunci tanggal **sekali saat flow dibuat**. Launcher anak
   adalah layar Home yang hidup berhari-hari, jadi setelah tengah malam ia terus
