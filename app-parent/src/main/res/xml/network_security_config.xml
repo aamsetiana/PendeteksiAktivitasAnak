@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Konfigurasi jaringan default (berlaku untuk semua build).
+  SEMUA trafik wajib HTTPS — tidak ada pengecualian di rilis
+  (SECURITY-PRIVACY.md). Build debug menimpanya lewat src/debug.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

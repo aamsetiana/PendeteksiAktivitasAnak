@@ -15,6 +15,36 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   - `gallery/ComponentGallery.kt` — galeri `@Preview` untuk memeriksa semua komponen di tema cerah & gelap (alat pengembangan, data contoh tidak pernah tampil di aplikasi nyata).
 - **`app-parent`** kini memakai `Scaffold(bottomBar = PenjagaNavBar)` + `ComponentGallery` sebagai kerangka Fase 1.
 - `ColorContrastTest` bertambah 1 test (4 total) yang menjaga pasangan warna **komponen** (chip, banner, nav bar, kartu) lolos WCAG AA di kedua tema.
+- **Layar Beranda orang tua** (`app-parent`) — implementasi nyata pertama dari desain
+  `desain/ui/orangtua-beranda.png`:
+  - `HomeViewModel` (MVVM) dengan state bertipe `Section` — membedakan **memuat**,
+    **berhasil** (`data = null` berarti "belum ada data"), dan **gagal**.
+  - `HomeScreen` — sapaan, kartu status perlindungan, permintaan izin (FR-07), aktivitas hari ini.
+  - Komponen baru di `core-ui`: `ProtectionStatusCard`, `PermissionRequestRow`,
+    `UsageRow`, `AppAvatar`.
+  - Tab **Beranda** sudah layar sungguhan; tab Aplikasi/Jadwal/Lainnya menampilkan
+    "belum tersedia" (bukan data contoh).
+- **`core-data`**:
+  - Kontrak `GET /reports/daily` (`DailyReportResponse`, `DailyReportDay`, `PackageUsage`) sesuai `API.md` §5.
+  - `ProfileStore` berbasis **DataStore** (nama panggilan, `child_id`, nama anak) + `ParentProfile`.
+  - `HomeRepository` (+ `DefaultHomeRepository`) dan `LoadResult` — galat jaringan
+    dipisahkan dari "belum ada data"; pesan galat tidak membocorkan detail teknis.
+  - `NetworkModule` — Retrofit + kotlinx-serialization + OkHttp; base URL dari
+    `BuildConfig.API_BASE_URL`; logging HTTP hanya di debug dan tanpa body.
+- `network_security_config` — rilis wajib HTTPS; debug mengizinkan HTTP hanya ke host uji lokal.
+- Utilitas + test: `DurationFormat` ("1j 40m", "52 menit"), `AppNameFormat`
+  (`com.instagram.android` → "Instagram"). Test instrumentasi `ProfileStore`.
+- `API.md` §0 — cara mengatur base URL & aturan keamanan jaringan per build.
+
+### Fixed
+- **Kartu status Beranda menyala di tema gelap** — memakai `primary` (#8FD6B0 di tema
+  gelap). Diganti `primaryContainer`/`onPrimaryContainer`; desain gelap memang hijau gelap.
+- **`HomeViewModel` tidak pernah memuat aktivitas** — `child_id` tidak tersimpan di state
+  sehingga `loadActivity` selalu melihat `null`. Diperbaiki + dimuat ulang saat profil berubah.
+- **Nama aplikasi menyesatkan**: `com.mojang.minecraftpe` tampil "Minecraftpe",
+  `com.instagram.android` tampil "Android" (terbaca seperti sistem operasi).
+  Ditangkap test `AppNameFormatTest` setelah dua percobaan perbaikan yang masih salah.
+- `MainActivity` crash saat galeri dibungkus `verticalScroll` (lihat riwayat di bawah).
 
 ### Fixed
 - **Bug crash**: `MainActivity` orang tua membungkus galeri (sudah `verticalScroll`) dengan `Column(verticalScroll)` → `IllegalStateException` batasan tinggi tak terhingga. Scroll luar dihapus.
@@ -43,7 +73,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 
 ### Notes
 - **Fase 0 selesai.** Verifikasi lokal: `./gradlew test` (21 lulus), `lint` bersih, kedua APK terbangun, migrasi + RLS diuji di Postgres (isolasi antar-keluarga & antar-perangkat terbukti), `automasi/check.sh` **LULUS**.
-- **Fase 1 dimulai:** komponen bersama selesai dan **diverifikasi visual di emulator** (API 37, tema cerah & gelap). Layar sungguhan menyusul bertahap — sebelum Fase 2, kartu yang menyajikan angka (waktu layar, jumlah aplikasi) memakai `EmptyState`, bukan angka contoh.
+- **Fase 1 dimulai:** komponen bersama **dan layar Beranda orang tua** selesai,
+  **diverifikasi visual di emulator** (API 37, tema cerah & gelap) dengan:
+  - keadaan kosong/galat nyata (server belum dideploy),
+  - keadaan berisi data memakai server uji lokal (`/access-requests`, `/reports/daily`),
+  - alur keputusan izin teruji (POST `…/decision` → item hilang, angka turun).
+- Tab Aplikasi/Jadwal/Lainnya masih placeholder "belum tersedia". Angka yang belum ada
+  sumbernya ditampilkan sebagai `—` atau `EmptyState`, tidak pernah dikarang (L8).
 - Belum ada fitur produk (pencatatan aktivitas, VPN, dll.) — itu Fase 1+ (lihat `ROADMAP.md`).
 
 ### Tooling

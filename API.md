@@ -17,6 +17,23 @@
 | Rate limit | Per aktor; balas `429` dengan `Retry-After` |
 | Idempotensi | Endpoint tulis menerima `Idempotency-Key` opsional |
 
+### Konfigurasi base URL di aplikasi
+
+Klien Android mengambil base URL dari `BuildConfig.API_BASE_URL` (`core-data`):
+
+```bash
+# default: https://example.invalid/ (sengaja tidak valid agar tidak ada
+# panggilan tak sengaja ke server nyata)
+./gradlew :app-parent:assembleDebug -PapiBaseUrl=https://<project>.supabase.co/functions/v1/
+```
+
+Aturan keamanan jaringan (`network_security_config`):
+
+| Build | HTTP polos | HTTPS |
+|---|---|---|
+| release | **dilarang** | wajib |
+| debug | hanya ke `10.0.2.2`, `localhost`, `127.0.0.1` (emulator/uji lokal) | wajib |
+
 **Kode error standar:**
 
 | HTTP | code | Arti |

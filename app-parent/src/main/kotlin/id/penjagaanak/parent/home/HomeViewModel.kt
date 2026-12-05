@@ -1,0 +1,164 @@
+package id.penjagaanak.parent.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import id.penjagaanak.core.data.home.AppUsage
+import id.penjagaanak.core.data.home.HomeRepository
+import id.penjagaanak.core.data.home.LoadResult
+import id.penjagaanak.core.data.home.PendingRequest
+import id.penjagaanak.core.data.local.ParentProfile
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Keadaan satu bagian data (permintaan izin atau aktivitas). */
+sealed interface Section<out T> {
+    /** Sedang dimuat. */
+    data object Loading : Section<Nothing>
+
+    /** Berhasil dimuat; [data] boleh `null` yang berarti "belum ada data". */
+    data class Ready<T>(val data: T?) : Section<T>
+
+    /** Gagal dimuat — ditampilkan sebagai galat dengan tombol coba lagi. */
+    data class Failed(val message: String) : Section<Nothing>
+}
+
+/** Keadaan layar Beranda. */
+data class HomeUiState(
+    val greetingName: String? = null,
+    val childId: String? = null,
+    val isPaired: Boolean = false,
+    val requests: Section<List<PendingRequest>> = Section.Loading,
+    val activity: Section<List<AppUsage>> = Section.Loading,
+    val decidingRequestId: String? = null,
+    /** Pesan singkat sekali tampil (mis. hasil keputusan izin). */
+    val notice: String? = null,
+)
+
+/**
+ * ViewModel Beranda orang tua.
+ *
+ * Prinsip: **tidak pernah** mengarang angka. Bila data belum ada, state
+ * `Section.Ready(null)` dan layar menampilkan keadaan kosong; bila gagal,
+ * `Section.Failed` dengan pesan ramah. (Larangan L8)
+ */
+@HiltViewModel
+class HomeViewModel @Inject constructor(
+    private val repository: HomeRepository,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(HomeUiState())
+    val state: StateFlow<HomeUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.profile.collect { profile -> onProfile(profile) }
+        }
+        refresh()
+    }
+
+    private fun onProfile(profile: ParentProfile) {
+        val wasPaired = _state.value.isPaired
+        _state.update {
+            it.copy(
+                greetingName = profile.displayName,
+                childId = profile.childId,
+                isPaired = profile.isPaired,
+            )
+        }
+        // Muat aktivitas bila baru saja terhubung atau ID anak berubah.
+        if (profile.isPaired && (!wasPaired || profile.childId != lastLoadedChildId)) {
+            loadActivity()
+        }
+    }
+
+    private var lastLoadedChildId: String? = null
+
+    /** Muat ulang semua bagian. Aman dipanggil berkali-kali (mis. tombol coba lagi). */
+    fun refresh() {
+        loadRequests()
+        loadActivity()
+    }
+
+    private fun loadRequests() {
+        _state.update { it.copy(requests = Section.Loading) }
+        viewModelScope.launch {
+            val result = repository.pendingRequests()
+            _state.update {
+                it.copy(
+                    requests = when (result) {
+                        is LoadResult.Success -> Section.Ready(result.data)
+                        is LoadResult.Failure -> Section.Failed(result.message)
+                    },
+                )
+            }
+        }
+    }
+
+    private fun loadActivity() {
+        val childId = _state.value.childId
+        _state.update { it.copy(activity = Section.Loading) }
+        viewModelScope.launch {
+            if (childId.isNullOrBlank()) {
+                // Belum pairing: tidak ada anak untuk dilaporkan.
+                _state.update { it.copy(activity = Section.Ready(null)) }
+                return@launch
+            }
+            lastLoadedChildId = childId
+            val today = LocalDate.now(ZoneId.systemDefault()).toString()
+            val result = repository.dailyActivity(childId = childId, day = today)
+            _state.update {
+                it.copy(
+                    activity = when (result) {
+                        is LoadResult.Success -> Section.Ready(result.data?.byApp)
+                        is LoadResult.Failure -> Section.Failed(result.message)
+                    },
+                )
+            }
+        }
+    }
+
+    /**
+     * Putuskan satu permintaan izin.
+     *
+     * [grantMinutes] hanya dipakai bila disetujui; `null` = sampai batas harian.
+     */
+    fun decide(request: PendingRequest, approve: Boolean, grantMinutes: Int? = 15) {
+        if (_state.value.decidingRequestId != null) return
+        _state.update { it.copy(decidingRequestId = request.id) }
+        viewModelScope.launch {
+            when (val result = repository.decide(request.id, approve, grantMinutes)) {
+                is LoadResult.Success -> {
+                    // Hapus dari daftar tanpa memuat ulang seluruh layar.
+                    _state.update { current ->
+                        val remaining = when (val section = current.requests) {
+                            is Section.Ready -> section.data.orEmpty().filterNot { it.id == request.id }
+                            else -> emptyList()
+                        }
+                        current.copy(
+                            requests = Section.Ready(remaining),
+                            decidingRequestId = null,
+                            notice = if (approve) "Izin diberikan." else "Permintaan ditolak.",
+                        )
+                    }
+                }
+                is LoadResult.Failure -> {
+                    _state.update {
+                        it.copy(decidingRequestId = null, notice = result.message)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Tandai pemberitahuan sudah dibaca agar tidak tampil lagi. */
+    fun noticeShown() {
+        _state.update { it.copy(notice = null) }
+    }
+}

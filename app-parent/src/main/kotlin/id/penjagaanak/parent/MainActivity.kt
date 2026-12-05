@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -13,12 +14,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import dagger.hilt.android.AndroidEntryPoint
+import id.penjagaanak.core.ui.component.EmptyState
 import id.penjagaanak.core.ui.component.PenjagaNavBar
-import id.penjagaanak.core.ui.gallery.ComponentGallery
 import id.penjagaanak.core.ui.gallery.ParentNavDestinations
 import id.penjagaanak.core.ui.theme.PenjagaTheme
+import id.penjagaanak.parent.home.HomeScreen
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -34,14 +38,13 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Kerangka Parent App Fase 1.
+ * Kerangka Parent App.
  *
- * Nav bar ditempatkan lewat `bottomBar` (bukan di dalam kolom isi) agar selalu
- * menempel di dasar layar — memperbaiki bug tata letak yang ditemukan saat
- * meninjau desain (DESIGN.md §5).
+ * Nav bar ditempatkan lewat `bottomBar` agar selalu menempel di dasar layar
+ * (`DESIGN.md` §5.1).
  *
- * Isi tiap tab masih berupa galeri komponen; layar sungguhan dibangun bertahap
- * di Fase 1–2 (lihat ROADMAP.md). Tidak ada data palsu yang ditampilkan (L8).
+ * Tab **Beranda** sudah layar sungguhan. Tab lain masih placeholder yang jujur:
+ * menampilkan "belum tersedia", bukan data contoh (Larangan L8).
  */
 @Composable
 private fun ParentScaffold() {
@@ -58,7 +61,23 @@ private fun ParentScaffold() {
             )
         },
     ) { padding ->
-        // ComponentGallery sudah menggulir sendiri; jangan dibungkus scroll lain.
-        ComponentGallery(modifier = Modifier.padding(padding))
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            when (currentTab) {
+                "beranda" -> HomeScreen()
+                "aplikasi" -> Placeholder("Aplikasi", "Daftar aplikasi & aturan per aplikasi akan tersedia di Fase 2.")
+                "jadwal" -> Placeholder("Jadwal", "Pengaturan jam belajar & waktu tidur akan tersedia di Fase 3.")
+                else -> Placeholder("Lainnya", "Laporan, pengaturan, dan profil akan tersedia di fase berikutnya.")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Placeholder(title: String, message: String) {
+    Box(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+        EmptyState(
+            title = "$title belum tersedia",
+            message = message,
+        )
     }
 }

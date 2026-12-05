@@ -33,7 +33,31 @@ interface ParentApi {
         @retrofit2.http.Path("id") id: String,
         @Body body: DecisionRequest,
     ): DecisionResponse
+
+    @GET("reports/daily")
+    suspend fun dailyReport(
+        @Query("child_id") childId: String,
+        @Query("from") from: String,
+        @Query("to") to: String,
+    ): DailyReportResponse
 }
+
+/** Laporan pemakaian harian (API.md §5). */
+@kotlinx.serialization.Serializable
+data class DailyReportResponse(val days: List<DailyReportDay> = emptyList())
+
+@kotlinx.serialization.Serializable
+data class DailyReportDay(
+    val day: String,
+    @kotlinx.serialization.SerialName("total_ms") val totalMs: Long = 0,
+    @kotlinx.serialization.SerialName("by_package") val byPackage: List<PackageUsage> = emptyList(),
+)
+
+@kotlinx.serialization.Serializable
+data class PackageUsage(
+    @kotlinx.serialization.SerialName("package_name") val packageName: String,
+    @kotlinx.serialization.SerialName("total_ms") val totalMs: Long,
+)
 
 @kotlinx.serialization.Serializable
 data class PairCreateRequest(@kotlinx.serialization.SerialName("child_id") val childId: String)

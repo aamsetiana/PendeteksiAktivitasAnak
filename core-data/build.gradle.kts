@@ -13,7 +13,14 @@ android {
     defaultConfig {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Base URL API. Ganti lewat -PapiBaseUrl=… atau gradle.properties saat deploy.
+        val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?)
+            ?: "https://example.invalid/"
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
+
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

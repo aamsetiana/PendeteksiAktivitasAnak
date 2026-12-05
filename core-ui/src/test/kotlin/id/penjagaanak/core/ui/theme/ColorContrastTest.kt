@@ -105,6 +105,9 @@ class ColorContrastTest {
             // PenjagaCard: isi di atas surfaceContainerLowest
             assertAA("card isi ($mode)", s.onSurface, s.surfaceContainerLowest)
             assertAA("card keterangan ($mode)", s.onSurfaceVariant, s.surfaceContainerLowest)
+            // ProtectionStatusCard (Beranda) memakai primaryContainer, bukan primary —
+            // di tema gelap `primary` hijau terang sehingga kartu tampak menyala.
+            assertAA("kartu status ($mode)", s.onPrimaryContainer, s.primaryContainer)
         }
     }
 }

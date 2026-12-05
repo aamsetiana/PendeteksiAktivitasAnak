@@ -10,6 +10,8 @@ import dagger.hilt.components.SingletonComponent
 import id.penjagaanak.core.data.local.EventQueueDao
 import id.penjagaanak.core.data.local.PenjagaDatabase
 import id.penjagaanak.core.data.local.PolicySnapshotDao
+import id.penjagaanak.core.data.local.DataStoreProfileStore
+import id.penjagaanak.core.data.local.ProfileStore
 import javax.inject.Singleton
 
 @Module
@@ -25,4 +27,9 @@ object DatabaseModule {
 
     @Provides fun providePolicySnapshotDao(db: PenjagaDatabase): PolicySnapshotDao = db.policySnapshotDao()
     @Provides fun provideEventQueueDao(db: PenjagaDatabase): EventQueueDao = db.eventQueueDao()
+
+    @Singleton
+    @Provides
+    fun provideProfileStore(@ApplicationContext context: Context): ProfileStore =
+        DataStoreProfileStore(context)
 }
