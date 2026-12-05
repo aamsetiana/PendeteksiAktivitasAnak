@@ -111,6 +111,35 @@ class LauncherEntriesTest {
     }
 
     @Test
+    fun `fakta layar blokir memakai angka nyata dan menyebut batas bawaan`() {
+        val state = LauncherUiState(
+            usageTodayMs = 70 * 60_000L,
+            dailyLimitMs = 60 * 60_000L,
+            dailyLimitIsDefault = true,
+            blocked = BlockedApp(
+                packageName = "com.google.android.youtube",
+                label = "YouTube",
+                title = "Waktu bermain habis",
+                reason = "Waktu bermainmu untuk hari ini sudah habis.",
+            ),
+        )
+
+        val fakta = blockFacts(state).toMap()
+
+        // Angka yang dilihat anak harus angka yang sama dengan yang dipakai
+        // memutuskan blokir — bukan contoh.
+        assertEquals("1 jam 10 menit / 1 jam", fakta["Batas hari ini"])
+        // Batas ini belum diatur orang tua; menyembunyikannya membuat anak
+        // mengira orang tua yang menetapkan angka itu (Larangan L8).
+        assertEquals("Bawaan aplikasi", fakta["Sumber batas"])
+    }
+
+    @Test
+    fun `tanpa layar blokir tidak ada fakta yang ditampilkan`() {
+        assertTrue(blockFacts(LauncherUiState()).isEmpty())
+    }
+
+    @Test
     fun `layar blokir memberi kabar saat permintaan dikirim`() {
         // Tanpa kabar, tombol "Minta izin" terasa mati: layar tidak berubah dan
         // anak menekannya berkali-kali (antrean orang tua penuh permintaan kembar).

@@ -94,6 +94,10 @@ fun LauncherScreen(
             requestStatus = requestStatusText(state.requestState),
             requestInFlight = state.requestState == RequestState.SENDING,
             requestSent = state.requestState == RequestState.SENT,
+            // Angka nyata dari perangkat, bukan contoh: orang tua dan anak perlu
+            // tahu apa yang membuat aplikasi ini terkunci. Hanya ditampilkan bila
+            // memang relevan (ada batas waktu yang berlaku).
+            facts = blockFacts(state),
             modifier = modifier,
         )
         return
@@ -240,6 +244,26 @@ private fun loadIcon(context: android.content.Context, packageName: String): Ima
         drawable.draw(android.graphics.Canvas(bitmap))
         bitmap.asImageBitmap()
     }.getOrNull()
+
+/**
+ * Fakta yang ditampilkan di layar blokir.
+ *
+ * Hanya memuat angka yang **benar-benar diketahui** perangkat. Bila batas harian
+ * masih bawaan aplikasi, itu disebut apa adanya — sama seperti di launcher
+ * (Larangan L8: jangan tampilkan data karangan sebagai data nyata).
+ */
+internal fun blockFacts(state: LauncherUiState): List<Pair<String, String>> {
+    val blocked = state.blocked ?: return emptyList()
+    if (state.dailyLimitMs <= 0) return emptyList()
+
+    return buildList {
+        add("Batas hari ini" to "${DurationFormat.spoken(state.usageTodayMs)} / " +
+            DurationFormat.spoken(state.dailyLimitMs))
+        if (state.dailyLimitIsDefault) {
+            add("Sumber batas" to "Bawaan aplikasi")
+        }
+    }
+}
 
 /** Pesan status tombol — selalu menjelaskan apa yang terjadi, bukan hanya gagal diam-diam. */
 internal fun requestStatusText(state: RequestState): String? = when (state) {

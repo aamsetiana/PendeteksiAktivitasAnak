@@ -22,6 +22,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   - Pemakaian aplikasi kini dicatat saat ikon ditekan (`UsageTracker.reportForeground`),
     sehingga "waktu bermain terpakai" tidak lagi selalu 0 menit.
 
+- **Layar blokir menampilkan angka yang membuat aplikasi terkunci** — kartu fakta
+  ("Batas hari ini", "Sumber batas") sesuai `desain/ui/anak-blokir.png`, memakai
+  data nyata perangkat. Saat batasnya masih bawaan aplikasi, itu ditulis apa adanya
+  ("Bawaan aplikasi") agar anak dan orang tua tidak mengira orang tua menetapkan
+  angka itu.
 - **Layar blokir hilang sendiri setelah orang tua menyetujui** — orang tua bisa
   menyetujui permintaan izin **selagi** anak masih menatap layar blokir. Dulu izin
   sudah masuk tetapi layar tetap berkata "sedang dikunci", sehingga anak mengira

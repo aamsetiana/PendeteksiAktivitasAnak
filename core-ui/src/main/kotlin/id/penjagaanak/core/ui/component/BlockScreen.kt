@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -65,6 +66,15 @@ fun BlockScreen(
      * berkali-kali — orang tua akan melihat antrean penuh permintaan kembar.
      */
     requestSent: Boolean = false,
+    /**
+     * Baris fakta tambahan, mis. "Batas hari ini" → "1 jam / 1 jam".
+     *
+     * Rujukan desain `anak-blokir.png` menampilkan kartu fakta ini. Isinya harus
+     * **data nyata** dari perangkat (bukan contoh): orang tua dan anak sama-sama
+     * perlu tahu angka mana yang membuat aplikasi terkunci. Daftar kosong =
+     * kartu tidak ditampilkan.
+     */
+    facts: List<Pair<String, String>> = emptyList(),
 ) {
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(
@@ -98,6 +108,28 @@ fun BlockScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+
+            if (facts.isNotEmpty()) {
+                PenjagaCard(modifier = Modifier.fillMaxWidth()) {
+                    facts.forEach { (label, value) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = value,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
 
             Button(
                 onClick = onRequestPermission,
