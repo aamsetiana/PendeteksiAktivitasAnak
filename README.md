@@ -111,6 +111,7 @@ supabase functions serve       # jalankan Edge Functions lokal
 | [SECURITY-PRIVACY.md](SECURITY-PRIVACY.md) | Keamanan, privasi, UU PDP |
 | [TESTING.md](TESTING.md) | Rencana uji & QA |
 | [WORKFLOW.md](WORKFLOW.md) | Alur git, PR, rilis |
+| [KOLABORASI.md](KOLABORASI.md) | Pembagian kerja 2 orang, kepemilikan file, gerbang konfirmasi |
 | [ROADMAP.md](ROADMAP.md) | Peta jalan & milestone |
 | [CHANGELOG.md](CHANGELOG.md) | Riwayat perubahan |
 | [TOOLING.md](TOOLING.md) | Agent skills terpasang (security-audit, impeccable, hallmark, ECC, graphify) |

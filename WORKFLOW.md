@@ -158,10 +158,33 @@ jobs:
 ---
 
 ## 7. Branch Protection (`main`)
-- Wajib PR + ≥1 approval.
-- CI wajib hijau.
-- Tidak boleh force-push.
-- Tidak boleh merge sendiri tanpa review (kecuali dokumen/perbaikan typo kecil, kebijakan tim).
+
+**Status nyata (diverifikasi ke GitHub API):** repo ini **private** dan akun
+GitHub **free**, sehingga branch protection & rulesets **tidak tersedia**
+(`GET /branches/main/protection` → `403 Upgrade to GitHub Pro`). Kebijakan di
+bawah karena itu **tidak dikunci mesin** — ditegakkan oleh proses dan penjaga CI.
+
+Kebijakan yang berlaku:
+
+- Wajib PR + persetujuan pemilik (≥1). Hanya **pemilik** yang menekan merge.
+- CI wajib hijau (`ci.yml` + `pr-only.yml`).
+- Tidak boleh force-push ke `main`.
+- Kontributor **tidak pernah** merge sendiri, termasuk untuk typo.
+
+Pengganti mekanis yang dipasang:
+
+| Berkas | Fungsi |
+|---|---|
+| `.github/CODEOWNERS` | Setiap PR otomatis meminta review pemilik |
+| `.github/workflows/pr-only.yml` | Push ke `main` yang bukan dari PR → job **merah**; PR yang menyentuh wilayah pemilik tanpa label `izin-kontrak` → job **merah** |
+| `.github/pull_request_template.md` | Memaksa "Cara uji" & checklist kejujuran |
+
+**Bila Anda ingin jaminan mesin, bukan aturan:** beri kontributor akses `read`
+saja dan minta ia bekerja dari **fork**. Rincian & konsekuensinya: `KOLABORASI.md`
+§8.
+
+Rincian pembagian kerja & gerbang konfirmasi: **`KOLABORASI.md`**.
+
 
 ---
 

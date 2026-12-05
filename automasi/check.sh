@@ -56,7 +56,7 @@ echo -e "${BLUE}═════════════════════�
 # 1. Dokumen wajib tetap ada (tidak boleh hilang)
 # ---------------------------------------------------------------------------
 step "Dokumen inti"
-REQ_DOCS="RANCANGAN.md PRD.md AGENTS.md API.md DATABASE.md TESTING.md SECURITY-PRIVACY.md PRODUCT.md TOOLING.md DESIGN.md desain/README.md"
+REQ_DOCS="RANCANGAN.md PRD.md AGENTS.md API.md DATABASE.md TESTING.md SECURITY-PRIVACY.md PRODUCT.md TOOLING.md DESIGN.md KOLABORASI.md desain/README.md"
 MISSING=""
 for d in $REQ_DOCS; do [ -f "$d" ] || MISSING="$MISSING $d"; done
 if [ -z "$MISSING" ]; then ok "semua dokumen inti ada"; else bad "dokumen hilang:$MISSING"; FAILED=1; fi

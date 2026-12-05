@@ -1,0 +1,32 @@
+# Pemilik file — dipakai GitHub untuk meminta review otomatis.
+#
+# Repo ini private + akun GitHub free, jadi branch protection TIDAK tersedia
+# (GET /branches/main/protection → 403). CODEOWNERS tetap berfungsi: setiap PR
+# yang menyentuh file di bawah otomatis meminta review pemilik. Itu bukan kunci,
+# hanya pengingat — gerbang sebenarnya ada di KOLABORASI.md §5 dan
+# `.github/workflows/pr-only.yml`.
+#
+# Pola terakhir yang cocok dipakai, jadi urutkan dari paling spesifik.
+
+# Wilayah pemilik: kontrak, skema, dokumen kebenaran, dependensi.
+core-data/            @aamsetiana
+core-policy/          @aamsetiana
+supabase/             @aamsetiana
+ADR/                  @aamsetiana
+gradle/               @aamsetiana
+build.gradle.kts      @aamsetiana
+settings.gradle.kts   @aamsetiana
+app-child/src/main/AndroidManifest.xml @aamsetiana
+
+API.md                @aamsetiana
+DATABASE.md           @aamsetiana
+RANCANGAN.md          @aamsetiana
+PRD.md                @aamsetiana
+ROADMAP.md            @aamsetiana
+AGENTS.md             @aamsetiana
+WORKFLOW.md           @aamsetiana
+KOLABORASI.md         @aamsetiana
+SECURITY-PRIVACY.md   @aamsetiana
+
+# Sisanya: pemilik tetap meninjau, karena pemilik adalah satu-satunya yang merge.
+*                     @aamsetiana

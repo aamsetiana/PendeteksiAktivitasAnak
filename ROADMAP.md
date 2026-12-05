@@ -134,6 +134,11 @@
 >    notifikasi. Kartu Beranda berubah menjadi "HP anak belum melapor lagi"
 >    setelah 45 menit tanpa laporan, tetapi belum ada alert/push ke HP orang tua
 >    (FR-12 AC2) — itu butuh FCM yang belum ada.
+> 8. **Gerbang konfirmasi belum terkunci mesin.** Branch protection butuh GitHub
+>    Pro atau repo publik; keduanya belum. Yang ada: `pr-only.yml` (pelanggaran
+>    jadi merah), `CODEOWNERS`, dan aturan di `KOLABORASI.md`. Kontributor dengan
+>    hak `write` secara teknis masih bisa push ke `main` — dilarang aturan, bukan
+>    mesin.
 
 ### Fase 3 — Izin & Jadwal
 - [x] Permintaan izin end-to-end *(dipindah ke Fase 2 — sudah jalan)*

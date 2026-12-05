@@ -5,6 +5,18 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Alur kerja 2 orang dengan gerbang konfirmasi** — `KOLABORASI.md` menetapkan
+  kepemilikan file (bukan fase), paket kerja kontributor (agen anak) dan pemilik
+  (orang tua + server), serta definisi "disetujui". Ditambah pengganti mekanis
+  karena **branch protection tidak tersedia** di repo private akun GitHub free
+  (terverifikasi: `GET /branches/main/protection` → 403):
+  - `.github/workflows/pr-only.yml` — push ke `main` yang bukan dari PR membuat
+    job merah; PR yang menyentuh wilayah pemilik tanpa label `izin-kontrak` juga
+    merah.
+  - `.github/CODEOWNERS` — setiap PR otomatis meminta review pemilik.
+  - `.github/pull_request_template.md` — memaksa bagian "Cara uji" dan checklist
+    kejujuran (Larangan L8) di setiap PR.
+  Dokumen ini **tidak** mengklaim bahwa merge terkunci mesin; lihat §8.
 - **Heartbeat perangkat (lapor diri ke server)** — `last_seen` di server dulu hanya
   terisi sekali saat pairing lalu membeku, sehingga cron `flag_offline_devices`
   (ambang 45 menit) menandai HP anak yang **hidup** sebagai offline dan orang tua

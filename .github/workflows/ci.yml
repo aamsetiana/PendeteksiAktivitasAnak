@@ -19,7 +19,7 @@ jobs:
       - name: Dokumen inti wajib ada
         run: |
           missing=0
-          for f in RANCANGAN.md PRD.md AGENTS.md API.md DATABASE.md TESTING.md SECURITY-PRIVACY.md PRODUCT.md TOOLING.md; do
+          for f in RANCANGAN.md PRD.md AGENTS.md API.md DATABASE.md TESTING.md SECURITY-PRIVACY.md PRODUCT.md TOOLING.md KOLABORASI.md; do
             [ -f "$f" ] || { echo "❌ hilang: $f"; missing=1; }
           done
           [ "$missing" -eq 0 ] && echo "✓ semua dokumen inti ada"

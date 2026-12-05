@@ -1,0 +1,158 @@
+name: pr-only
+
+# Gerbang konfirmasi pemilik.
+#
+# Repo ini private + akun GitHub free, sehingga **branch protection tidak
+# tersedia** (diverifikasi: GET /branches/main/protection → 403). Artinya GitHub
+# tidak bisa menolak push langsung ke `main`. Workflow ini tidak membatalkan push
+# itu — ia hanya membuatnya **terlihat merah**, supaya perubahan yang tidak lewat
+# persetujuan pemilik tidak bisa lolos diam-diam.
+#
+# Aturan: setiap commit di `main` harus berasal dari Pull Request yang sudah
+# di-merge. Bila ada commit yang masuk langsung, job ini gagal dan menulis
+# ringkasan di halaman Actions.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  commit-harus-dari-pr:
+    name: Commit di main harus berasal dari PR
+    runs-on: ubuntu-latest
+    # Pada PR, pemeriksaan ini tidak berlaku — PR memang sedang menunggu review.
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Periksa apakah commit terakhir berasal dari PR yang di-merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          PENGIRIM: ${{ github.event.pusher.name }}
+          PEMILIK: ${{ github.repository_owner }}
+        run: |
+          # Pemilik memang bekerja langsung di `main` (seluruh riwayat repo ini
+          # begitu). Memeriksa commit pemilik akan membuat setiap commit-nya merah
+          # dan gerbang ini kehilangan makna. Yang diperiksa hanya commit dari
+          # orang lain — di situlah aturan "harus lewat PR" berlaku.
+          if [ "$PENGIRIM" = "$PEMILIK" ]; then
+            echo "✓ Push oleh pemilik ($PENGIRIM) — pemeriksaan dilewati."
+            exit 0
+          fi
+
+          # Cara paling andal: tanya GitHub apakah SHA ini milik sebuah PR yang
+          # sudah di-merge. `merge_commit_sha` pada PR yang di-squash/rebase
+          # menunjuk ke commit hasil merge di main.
+          pr_json=$(curl -sS \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$REPO/commits/$SHA/pulls")
+
+          count=$(echo "$pr_json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d) if isinstance(d,list) else 0)' 2>/dev/null || echo 0)
+
+          if [ "$count" -gt 0 ]; then
+            echo "✓ Commit $SHA berasal dari Pull Request — gerbang konfirmasi terpenuhi."
+            echo "$pr_json" | python3 -c '
+          import json,sys
+          for pr in json.load(sys.stdin):
+              print(f"  PR #{pr[\"number\"]}: {pr[\"title\"]} (oleh {pr[\"user\"][\"login\"]})")
+          '
+            exit 0
+          fi
+
+          echo "::error title=Push langsung ke main::Commit $SHA tidak berasal dari Pull Request."
+          echo ""
+          echo "✗ Commit ini masuk ke 'main' tanpa lewat Pull Request."
+          echo ""
+          echo "Repo ini memakai alur: Issue → branch → PR → review pemilik → squash merge."
+          echo "Lihat KOLABORASI.md §5. Bila ini tidak sengaja, batalkan dengan:"
+          echo "  git revert $SHA"
+          echo ""
+          echo "Bila ini commit pemilik yang disengaja (mis. perbaikan typo dokumen),"
+          echo "tidak ada tindakan wajib — tetapi catat alasannya di deskripsi commit."
+          exit 1
+
+  cek-lingkup-kontributor:
+    name: PR tidak menyentuh wilayah pemilik
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Daftar file yang berubah
+        id: diff
+        run: |
+          git fetch origin "${{ github.base_ref }}" --depth=1
+          git diff --name-only "origin/${{ github.base_ref }}"...HEAD > /tmp/changed.txt
+          echo "--- file berubah ---"
+          cat /tmp/changed.txt
+
+      # Label dibaca LEBIH DULU. Sebelumnya langkah label diletakkan setelah
+      # langkah penolakan, sehingga tidak pernah dieksekusi ketika penolakan
+      # terjadi — jalur persetujuan pemilik mati diam-diam.
+      - name: Apakah pemilik memberi label izin-kontrak?
+        id: label
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          labels=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$REPO/issues/$PR/labels" \
+            | python3 -c 'import json,sys; print(" ".join(l["name"] for l in json.load(sys.stdin)))' 2>/dev/null || echo "")
+          echo "label: $labels"
+          case " $labels " in
+            *" izin-kontrak "*)
+              echo "diizinkan=true" >> "$GITHUB_OUTPUT"
+              echo "✓ Pemilik memberi label 'izin-kontrak'." ;;
+            *)
+              echo "diizinkan=false" >> "$GITHUB_OUTPUT"
+              echo "Tidak ada label 'izin-kontrak'." ;;
+          esac
+
+      - name: Tolak perubahan di wilayah yang butuh persetujuan pemilik
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: ${{ github.repository_owner }}
+          DIIZINKAN: ${{ steps.label.outputs.diizinkan }}
+        run: |
+          # Pemilik boleh mengubah apa pun. Aturan ini hanya untuk kontributor.
+          if [ "$AUTHOR" = "$OWNER" ]; then
+            echo "✓ PR oleh pemilik — pemeriksaan lingkup dilewati."
+            exit 0
+          fi
+
+          if [ "$DIIZINKAN" = "true" ]; then
+            echo "✓ Pemilik sudah memberi label 'izin-kontrak' — perubahan wilayah pemilik diizinkan."
+            exit 0
+          fi
+
+          # Wilayah yang TIDAK boleh disentuh kontributor tanpa persetujuan
+          # eksplisit (label `izin-kontrak` dari pemilik).
+          POLA='^(core-data/|core-policy/|supabase/|API\.md|DATABASE\.md|RANCANGAN\.md|PRD\.md|ROADMAP\.md|AGENTS\.md|WORKFLOW\.md|KOLABORASI\.md|ADR/|gradle/libs\.versions\.toml|build\.gradle\.kts|settings\.gradle\.kts|app-child/src/main/AndroidManifest\.xml)'
+
+          if grep -E "$POLA" /tmp/changed.txt > /tmp/larang.txt; then
+            echo "::error title=Wilayah pemilik tersentuh::PR ini mengubah file yang butuh persetujuan pemilik."
+            echo ""
+            echo "✗ File berikut termasuk wilayah pemilik (KOLABORASI.md §3):"
+            sed 's/^/    /' /tmp/larang.txt
+            echo ""
+            echo "PR ini hanya bisa di-merge setelah pemilik menambahkan label 'izin-kontrak'"
+            echo "pada PR dan menyetujui perubahannya secara eksplisit."
+            exit 1
+          fi
+
+          echo "✓ Tidak ada file wilayah pemilik yang tersentuh."
