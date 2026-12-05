@@ -88,13 +88,23 @@ class AppsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Muat ulang aturan dan permintaan. Aman dipanggil berkali-kali.
+     *
+     * Dipanggil saat layar kembali aktif: aturan bisa berubah dari perangkat lain,
+     * dan permintaan izin baru bisa masuk saat orang tua sedang di aplikasi lain.
+     */
     fun refresh() {
         _state.value.childId?.let { loadRules(it) }
         loadRequests()
     }
 
     private fun loadRules(childId: String) {
-        _state.update { it.copy(rules = AppsSection.Loading) }
+        // Data yang sudah tampil dipertahankan agar daftar tidak berkedip menjadi
+        // spinner setiap kali layar kembali aktif.
+        _state.update { current ->
+            if (current.rules is AppsSection.Ready) current else current.copy(rules = AppsSection.Loading)
+        }
         viewModelScope.launch {
             val result = rulesRepository.rules(childId)
             _state.update {
@@ -109,7 +119,9 @@ class AppsViewModel @Inject constructor(
     }
 
     private fun loadRequests() {
-        _state.update { it.copy(requests = AppsSection.Loading) }
+        _state.update { current ->
+            if (current.requests is AppsSection.Ready) current else current.copy(requests = AppsSection.Loading)
+        }
         viewModelScope.launch {
             val result = homeRepository.pendingRequests()
             _state.update {

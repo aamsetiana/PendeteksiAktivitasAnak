@@ -25,6 +25,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 - **`GET/POST /children`** (Edge Function `children`) — profil anak, keluarga dibuat
   otomatis saat anak pertama ditambahkan. Tanpa ini alur pairing buntu: kode pairing
   butuh `child_id`, dan tidak ada cara membuatnya dari aplikasi.
+- **Tab Aplikasi menyegarkan data saat layar kembali aktif** — aturan bisa diubah
+  dari perangkat lain dan permintaan izin baru bisa masuk saat orang tua berada di
+  aplikasi lain. Data yang sudah tampil tidak dikembalikan ke spinner.
 - **"Keluar" tidak lagi menyisakan data akun sebelumnya** — `signOut()` menghapus
   sesi tetapi dulu **tidak** menghapus profil anak lokal, dan ViewModel yang hidup
   selama Activity (`HomeViewModel`, `AppsViewModel`, `PairingViewModel`) masih

@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.penjagaanak.core.data.apps.AppRule
 import id.penjagaanak.core.data.apps.AppRuleStatus
@@ -51,6 +52,14 @@ fun AppsScreen(
     viewModel: AppsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Aturan bisa diubah dari perangkat lain dan permintaan izin baru bisa masuk
+    // saat orang tua berada di aplikasi lain. Muat ulang setiap layar aktif.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
+
     AppsContent(
         state = state,
         onToggle = viewModel::setAllowed,
