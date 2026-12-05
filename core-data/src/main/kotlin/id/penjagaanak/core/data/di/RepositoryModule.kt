@@ -6,8 +6,12 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import id.penjagaanak.core.data.home.DefaultHomeRepository
 import id.penjagaanak.core.data.home.HomeRepository
+import id.penjagaanak.core.data.home.ChildRequestRepository
+import id.penjagaanak.core.data.home.DefaultChildRequestRepository
 import id.penjagaanak.core.data.repository.EventRepository
 import id.penjagaanak.core.data.repository.RoomEventRepository
+import id.penjagaanak.core.data.usage.RoomUsageTracker
+import id.penjagaanak.core.data.usage.UsageTracker
 import javax.inject.Singleton
 
 @Module
@@ -20,4 +24,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindHomeRepository(impl: DefaultHomeRepository): HomeRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindUsageTracker(impl: RoomUsageTracker): UsageTracker
+
+    @Binds
+    @Singleton
+    abstract fun bindChildRequestRepository(impl: DefaultChildRequestRepository): ChildRequestRepository
 }

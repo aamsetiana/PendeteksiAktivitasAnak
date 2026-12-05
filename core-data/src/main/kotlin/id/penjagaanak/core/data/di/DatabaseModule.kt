@@ -7,6 +7,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import id.penjagaanak.core.data.local.DailyUsageDao
 import id.penjagaanak.core.data.local.EventQueueDao
 import id.penjagaanak.core.data.local.PenjagaDatabase
 import id.penjagaanak.core.data.local.PolicySnapshotDao
@@ -27,6 +28,7 @@ object DatabaseModule {
 
     @Provides fun providePolicySnapshotDao(db: PenjagaDatabase): PolicySnapshotDao = db.policySnapshotDao()
     @Provides fun provideEventQueueDao(db: PenjagaDatabase): EventQueueDao = db.eventQueueDao()
+    @Provides fun provideDailyUsageDao(db: PenjagaDatabase): DailyUsageDao = db.dailyUsageDao()
 
     @Singleton
     @Provides

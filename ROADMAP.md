@@ -47,9 +47,17 @@
 - [ ] Foreground service & reboot restore
 - [ ] UsageStats → event < 5 menit (online)
 - [ ] Dashboard dasar menampilkan durasi
+- [x] Layar Beranda orang tua (kerangka + data `/reports/daily` & `/access-requests`)
+- [x] Launcher anak: grid ikon asli + saringan allowlist (`PolicyEngine`)
+- [x] Pemakaian harian lokal (`daily_usage`) + kartu "Sisa waktu bermain"
+- [x] Tombol minta tambahan waktu → `POST /access-requests`
+
+> Yang sudah tercentang adalah **kerangka nyata dengan data asli**, bukan fitur penuh:
+> allowlist awal masih `STARTER_ALLOWLIST` (onboarding belum ada), batas harian masih
+> nilai bawaan, dan pemakaian baru dihitung dari laporan manual — belum dari UsageStats.
 
 ### Fase 2 — Kontrol Aplikasi
-- [ ] PolicyEngine + unit test ≥ 90%
+- [ ] PolicyEngine + unit test ≥ 90% *(engine + 21 test sudah ada, cakupan 92%)*
 - [ ] Aturan aplikasi berlaku < 10 detik (online)
 - [ ] Offline tetap menegakkan snapshot terakhir
 - [ ] Layar blokir ramah anak

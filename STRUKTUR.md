@@ -14,10 +14,20 @@ PendeteksiAktivitasAnak/
 │       ├── AndroidManifest.xml
 │       ├── kotlin/id/penjagaanak/child/
 │       │   ├── PenjagaChildApp.kt   # @HiltAndroidApp
-│       │   └── MainActivity.kt
+│       │   ├── MainActivity.kt      # membuka aplikasi pilihan anak
+│       │   └── launcher/            # ★ launcher anak
+│       │       ├── LauncherFilter.kt    # saringan allowlist via PolicyEngine
+│       │       ├── InstalledAppsReader.kt # PackageManager → daftar aplikasi
+│       │       ├── LauncherViewModel.kt # state + minta tambahan waktu
+│       │       ├── LauncherScreen.kt
+│       │       └── LauncherModule.kt    # Hilt
 │       └── res/                     # ikon adaptif, tema, string
 ├── app-parent/                 # Aplikasi orang tua (Parent App)
-│   └── src/main/…                # struktur sama seperti app-child
+│   └── src/main/kotlin/id/penjagaanak/parent/
+│       ├── MainActivity.kt      # Scaffold + nav bar
+│       └── home/                # ★ layar Beranda
+│           ├── HomeViewModel.kt # Section (memuat/berhasil/gagal)
+│           └── HomeScreen.kt
 ├── core-policy/                # ★ INTI: PolicyEngine (Kotlin murni, JVM)
 │   ├── src/main/kotlin/id/penjagaanak/core/policy/
 │   │   ├── Decision.kt           # TargetType, Decision, ReasonCode
@@ -26,14 +36,19 @@ PendeteksiAktivitasAnak/
 │   └── src/test/kotlin/…/PolicyEngineTest.kt   # 21 test, cakupan 92%
 ├── core-data/                  # Room + Retrofit + DTO + repository
 │   └── src/main/kotlin/id/penjagaanak/core/data/
-│       ├── local/               # Entity, DAO, PenjagaDatabase
+│       ├── local/               # Entity, DAO, PenjagaDatabase, ProfileStore
 │       ├── remote/              # Dto.kt, Api.kt (kontrak API.md)
+│       ├── home/                # HomeRepository, ChildRequestRepository
+│       ├── usage/               # UsageTracker + UsageMath (pemakaian harian)
 │       ├── repository/          # EventRepository
-│       └── di/                  # DatabaseModule, RepositoryModule (Hilt)
+│       └── di/                  # DatabaseModule, RepositoryModule, NetworkModule
 ├── core-ui/                    # Tema Material 3 + komponen bersama
 │   └── src/main/kotlin/id/penjagaanak/core/ui/
-│       ├── theme/Theme.kt
-│       └── component/BlockScreen.kt
+│       ├── theme/               # Theme.kt, Color.kt, Type.kt, Shape.kt
+│       ├── format/              # DurationFormat, AppNameFormat
+│       ├── component/           # Surfaces, NavBar, Buttons, Progress,
+│       │                        # HomeComponents, LauncherComponents, BlockScreen
+│       └── gallery/             # ComponentGallery (@Preview, alat dev)
 ├── supabase/                   # Backend (diterapkan via Supabase CLI)
 │   ├── config.toml
 │   ├── seed.sql                 # data contoh lokal

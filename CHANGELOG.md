@@ -15,6 +15,30 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   - `gallery/ComponentGallery.kt` — galeri `@Preview` untuk memeriksa semua komponen di tema cerah & gelap (alat pengembangan, data contoh tidak pernah tampil di aplikasi nyata).
 - **`app-parent`** kini memakai `Scaffold(bottomBar = PenjagaNavBar)` + `ComponentGallery` sebagai kerangka Fase 1.
 - `ColorContrastTest` bertambah 1 test (4 total) yang menjaga pasangan warna **komponen** (chip, banner, nav bar, kartu) lolos WCAG AA di kedua tema.
+- **Launcher anak** (`app-child`) — implementasi `desain/ui/anak-launcher.png`:
+  - Grid ikon aplikasi dengan **ikon asli** dari `PackageManager`, tiga kolom.
+  - Penyaringan memakai `PolicyEngine` yang sama dengan penegakan aturan
+    (`LauncherFilter`) — launcher dan blokir tidak boleh berbeda pendapat (ADR-002).
+    Default **menutup semua** kecuali `STARTER_ALLOWLIST` yang eksplisit, karena
+    onboarding pengisi allowlist belum dibangun.
+  - `LauncherViewModel` + `LauncherScreen`: sapaan anak, tanggal berbahasa Indonesia,
+    progres pemakaian, kartu "Sisa waktu bermain" (FR-07), dan pesan penjelasan.
+  - Tombol "Minta tambahan waktu" mengirim **`POST /access-requests` sungguhan**
+    (`ChildRequestRepository`); setiap hasil punya pesan sendiri — terkirim, belum
+    terhubung, tidak ada internet, gagal. Tidak ada kegagalan diam-diam.
+- **`core-data` — pencatat pemakaian lokal** (`UsageTracker`/`RoomUsageTracker`):
+  - Tabel Room `daily_usage` (kunci `day` + `packageName`), versi DB 1 → 2.
+  - `UsageMath` (murni, teruji): selisih waktu nyata antar laporan, bukan asumsi
+    per detik; jam mundur tidak menghasilkan angka negatif; sesi > 30 menit dibatasi
+    agar perangkat yang mati semalaman tidak meledakkan angka.
+- **`core-ui`**: `AppTile`, `AppIconGrid`, `RemainingTimeCard`, `AppIconImage`.
+- `ChildApi.requestAccess` + DTO `AccessRequestCreate`/`AccessRequestCreated` sesuai
+  `API.md` §6.
+- Izin `QUERY_ALL_PACKAGES` di manifest `app-child` (hanya untuk membangun launcher;
+  daftar aplikasi tidak pernah dikirim ke server) + justifikasi Play yang dicatat.
+- **19 unit test baru** di `app-child`: penyaringan allowlist (6), keadaan sisa waktu (4),
+  pesan status permintaan izin (6) — termasuk penjaga agar pesan tidak membocorkan
+  istilah teknis ke anak. **3 test instrumentasi** `UsageTracker` di perangkat sungguhan.
 - **Layar Beranda orang tua** (`app-parent`) — implementasi nyata pertama dari desain
   `desain/ui/orangtua-beranda.png`:
   - `HomeViewModel` (MVVM) dengan state bertipe `Section` — membedakan **memuat**,
@@ -37,6 +61,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 - `API.md` §0 — cara mengatur base URL & aturan keamanan jaringan per build.
 
 ### Fixed
+- **Launcher menampilkan "1 jam" sebagai batas sementara** — nilai ini bawaan, bukan
+  kebijakan orang tua; dicatat di kode dan `LauncherUiState.DEFAULT_DAILY_LIMIT_MS`
+  sampai sinkronisasi kebijakan (Fase 3) tersedia.
+- Ikon aplikasi tampak tenggelam di kotaknya (48 dp tetap) — kini mengisi kotak
+  dengan padding proporsional.
 - **Kartu status Beranda menyala di tema gelap** — memakai `primary` (#8FD6B0 di tema
   gelap). Diganti `primaryContainer`/`onPrimaryContainer`; desain gelap memang hijau gelap.
 - **`HomeViewModel` tidak pernah memuat aktivitas** — `child_id` tidak tersimpan di state
@@ -44,6 +73,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 - **Nama aplikasi menyesatkan**: `com.mojang.minecraftpe` tampil "Minecraftpe",
   `com.instagram.android` tampil "Android" (terbaca seperti sistem operasi).
   Ditangkap test `AppNameFormatTest` setelah dua percobaan perbaikan yang masih salah.
+- `MainActivity` crash saat galeri dibungkus `verticalScroll` (lihat riwayat di bawah).
+
 - `MainActivity` crash saat galeri dibungkus `verticalScroll` (lihat riwayat di bawah).
 
 ### Fixed

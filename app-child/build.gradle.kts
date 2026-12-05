@@ -56,5 +56,8 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.espresso.core)
+    // Room dipakai langsung oleh test instrumentasi (pembuatan DB & DAO).
+    androidTestImplementation(libs.room.runtime)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.compose.ui.tooling)
 }

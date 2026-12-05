@@ -9,6 +9,15 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!--
+      Launcher anak butuh daftar aplikasi yang bisa dibuka untuk disaring dengan
+      allowlist (ADR-002). Izin ini HANYA dipakai di perangkat anak untuk
+      membangun launcher; daftar aplikasi tidak pernah dikirim ke server
+      (SECURITY-PRIVACY.md). Untuk Play Store, izin ini perlu justifikasi
+      "device parental control launcher" saat rilis.
+    -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
     <!-- Fase 1: android.permission.PACKAGE_USAGE_STATS (via Settings, bukan runtime) -->
     <!-- Fase 4: android.permission.BIND_VPN_SERVICE -->
 

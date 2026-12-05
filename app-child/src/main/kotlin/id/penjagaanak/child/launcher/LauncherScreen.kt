@@ -1,0 +1,177 @@
+package id.penjagaanak.child.launcher
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.penjagaanak.core.ui.component.AppIconGrid
+import id.penjagaanak.core.ui.component.AppIconImage
+import id.penjagaanak.core.ui.component.EmptyState
+import id.penjagaanak.core.ui.component.PenjagaProgressBar
+import id.penjagaanak.core.ui.component.RemainingTimeCard
+import id.penjagaanak.core.ui.format.DurationFormat
+import id.penjagaanak.core.ui.theme.Space
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+
+/**
+ * Launcher anak (`desain/ui/anak-launcher.png`).
+ *
+ * Urutan: sapaan + tanggal → grid aplikasi yang diizinkan → pemakaian waktu →
+ * kartu sisa waktu (FR-07) → catatan penjelasan untuk anak.
+ *
+ * Tidak ada iklan, tautan keluar, atau notifikasi pihak ketiga (`DESIGN.md` §6 no. 5).
+ */
+@Composable
+fun LauncherScreen(
+    onOpenApp: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: LauncherViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // Ikon asli dimuat sekali per paket, lalu di-cache selama layar hidup.
+    val icons = remember(state.apps) {
+        state.apps.associate { app ->
+            app.packageName to loadIcon(context, app.packageName)
+        }
+    }
+
+    LauncherContent(
+        state = state,
+        onOpenApp = onOpenApp,
+        onRequestMore = viewModel::requestMoreTime,
+        icons = icons,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun LauncherContent(
+    state: LauncherUiState,
+    onOpenApp: (String) -> Unit,
+    onRequestMore: () -> Unit,
+    icons: Map<String, ImageBitmap?> = emptyMap(),
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Space.screenH, vertical = Space.lg),
+        verticalArrangement = Arrangement.spacedBy(Space.xl),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(
+                text = if (state.childName.isNullOrBlank()) {
+                    "Selamat datang"
+                } else {
+                    "Selamat datang, ${state.childName}"
+                },
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = state.dateLabel,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (state.apps.isEmpty()) {
+            EmptyState(
+                title = if (state.appsLoadFailed) {
+                    "Belum bisa membaca daftar aplikasi"
+                } else {
+                    "Belum ada aplikasi yang diizinkan"
+                },
+                message = if (state.appsLoadFailed) {
+                    "Minta orang tua membuka aplikasi ini sekali lagi."
+                } else {
+                    "Orang tua bisa menambah aplikasi lewat menu Aplikasi di HP mereka."
+                },
+                icon = Icons.Outlined.Apps,
+            )
+        } else {
+            AppIconGrid(
+                apps = state.apps.map { it.packageName to it.label },
+                onOpen = onOpenApp,
+                iconFor = { packageName ->
+                    icons[packageName]?.let { bitmap ->
+                        { AppIconImage(painter = BitmapPainter(bitmap)) }
+                    }
+                },
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            PenjagaProgressBar(
+                value = if (state.dailyLimitMs > 0) {
+                    (state.usageTodayMs.toFloat() / state.dailyLimitMs).coerceIn(0f, 1f)
+                } else {
+                    1f
+                },
+                label = "Waktu bermain terpakai",
+                valueText = "${DurationFormat.spoken(state.usageTodayMs)} / ${DurationFormat.spoken(state.dailyLimitMs)}",
+                description = "Terpakai ${DurationFormat.spoken(state.usageTodayMs)} dari ${DurationFormat.spoken(state.dailyLimitMs)}",
+            )
+        }
+
+        RemainingTimeCard(
+            usedMs = state.usageTodayMs,
+            limitMs = state.dailyLimitMs,
+            onRequestMore = onRequestMore,
+            requestEnabled = state.requestState != RequestState.SENDING,
+            requestStatus = requestStatusText(state.requestState),
+        )
+
+        Text(
+            text = "Waktu bermainmu dibuat oleh orang tua. Kalau butuh lebih, minta izin dulu, ya.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** Muat ikon aplikasi menjadi bitmap; `null` bila gagal (paket hilang/izin). */
+private fun loadIcon(context: android.content.Context, packageName: String): ImageBitmap? =
+    runCatching {
+        val drawable = context.packageManager.getApplicationIcon(packageName)
+        val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 96
+        val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 96
+        drawable.setBounds(0, 0, width, height)
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            width,
+            height,
+            android.graphics.Bitmap.Config.ARGB_8888,
+        )
+        drawable.draw(android.graphics.Canvas(bitmap))
+        bitmap.asImageBitmap()
+    }.getOrNull()
+
+/** Pesan status tombol — selalu menjelaskan apa yang terjadi, bukan hanya gagal diam-diam. */
+internal fun requestStatusText(state: RequestState): String? = when (state) {
+    RequestState.IDLE -> null
+    RequestState.SENDING -> "Mengirim permintaan…"
+    RequestState.SENT -> "Permintaan terkirim. Tunggu jawaban orang tua, ya."
+    RequestState.NOT_PAIRED -> "HP ini belum terhubung ke HP orang tua."
+    RequestState.OFFLINE -> "Tidak ada internet. Coba lagi saat tersambung, ya."
+    RequestState.FAILED -> "Permintaan belum terkirim. Coba lagi nanti, ya."
+}

@@ -18,7 +18,26 @@ interface ChildApi {
 
     @POST("heartbeat")
     suspend fun heartbeat(@Body body: HeartbeatRequest): HeartbeatResponse
+
+    /** Minta tambahan waktu (FR-07). */
+    @POST("access-requests")
+    suspend fun requestAccess(@Body body: AccessRequestCreate): AccessRequestCreated
 }
+
+@kotlinx.serialization.Serializable
+data class AccessRequestCreate(
+    @kotlinx.serialization.SerialName("child_id") val childId: String,
+    @kotlinx.serialization.SerialName("target_type") val targetType: String = "app",
+    val target: String,
+    val reason: String? = null,
+)
+
+@kotlinx.serialization.Serializable
+data class AccessRequestCreated(
+    @kotlinx.serialization.SerialName("request_id") val requestId: String,
+    val status: String,
+    @kotlinx.serialization.SerialName("expires_at") val expiresAt: String? = null,
+)
 
 /** Kontrak endpoint orang tua. */
 interface ParentApi {

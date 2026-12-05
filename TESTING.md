@@ -130,6 +130,33 @@ Uji: berpindah app, reboot, low battery, Doze, hemat daya, jaringan putus-sambun
 | Cakupan | Jacoco, ambang modul `core-policy` ≥ 90% | Ya |
 | Build | `./gradlew assembleDebug` | Ya |
 
+### Alat verifikasi visual (bukan test)
+
+Beberapa keadaan layar sulit dipicu manual (waktu bermain habis, profil terisi).
+Kelas `*ForVisualCheck` di `app-child/src/androidTest` dan `app-parent/src/androidTest`
+mengisi **data nyata** ke penyimpanan aplikasi lewat API yang sama dengan aplikasi,
+lalu layar diperiksa dengan tangkapan gambar:
+
+```bash
+adb install -r app-child/build/outputs/apk/debug/app-child-debug.apk
+./gradlew :app-child:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=id.penjagaanak.child.SeedLauncherDataForVisualCheck \
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+adb shell am start -n id.penjagaanak.child/.MainActivity
+```
+
+Aturan untuk kelas ini:
+
+- **Tidak berisi asersi** — tidak pernah menjadi bukti "lulus"; buktinya adalah
+  tangkapan layar yang diperiksa manusia.
+- **Tidak dijalankan di CI** (dipilih lewat `-Pandroid.testInstrumentationRunnerArguments.class`).
+- Angka yang ditulis berasal dari perhitungan aplikasi sendiri, bukan angka yang
+  disuntikkan langsung — supaya yang diperiksa adalah jalur nyata (Larangan L8).
+
+> Saat memakai dua test dalam satu kelas yang berbagi satu database, **bersihkan tabel
+> lebih dulu**. Pernah terjadi angka tampil 150 menit padahal seed menulis 70 menit;
+> penyebabnya sisa data test sebelumnya, bukan bug aplikasi.
+
 ---
 
 ## 10. Definisi "Lulus Rilis"

@@ -1,22 +1,18 @@
 package id.penjagaanak.child
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dagger.hilt.android.AndroidEntryPoint
+import id.penjagaanak.child.launcher.LauncherScreen
 import id.penjagaanak.core.ui.theme.PenjagaTheme
 
 @AndroidEntryPoint
@@ -26,27 +22,29 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             PenjagaTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
-                    ChildHome(modifier = Modifier.padding(padding))
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) { padding ->
+                    LauncherScreen(
+                        onOpenApp = ::openApp,
+                        modifier = Modifier.padding(padding),
+                    )
                 }
             }
         }
     }
-}
 
-/** Layar awal Child Agent. Fitur diisi per fase (lihat ROADMAP.md). */
-@Composable
-private fun ChildHome(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("Penjaga Anak", style = MaterialTheme.typography.headlineMedium)
-        Text("Fase 0 — fondasi siap dikembangkan.", style = MaterialTheme.typography.bodyLarge)
+    /**
+     * Buka aplikasi yang dipilih anak.
+     *
+     * Hanya aplikasi yang lolos saringan launcher yang sampai ke sini, tetapi
+     * tetap ditangani dengan aman bila paketnya hilang (mis. baru dihapus).
+     */
+    private fun openApp(packageName: String) {
+        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
     }
 }
-
-@Preview(showBackground = true)
-@Composable
-private fun ChildHomePreview() = PenjagaTheme { ChildHome() }
