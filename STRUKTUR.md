@@ -14,7 +14,10 @@ PendeteksiAktivitasAnak/
 │       ├── AndroidManifest.xml
 │       ├── kotlin/id/penjagaanak/child/
 │       │   ├── PenjagaChildApp.kt   # @HiltAndroidApp
-│       │   ├── MainActivity.kt      # membuka aplikasi pilihan anak
+│       │   ├── MainActivity.kt      # pairing (bila belum) → launcher
+│       │   ├── pairing/             # ★ layar pairing HP anak
+│       │   │   ├── ChildPairingViewModel.kt
+│       │   │   └── ChildPairingScreen.kt  # 6 angka → pair-redeem
 │       │   └── launcher/            # ★ launcher anak
 │       │       ├── LauncherFilter.kt    # saringan allowlist via PolicyEngine
 │       │       ├── InstalledAppsReader.kt # PackageManager → daftar aplikasi
@@ -24,7 +27,13 @@ PendeteksiAktivitasAnak/
 │       └── res/                     # ikon adaptif, tema, string
 ├── app-parent/                 # Aplikasi orang tua (Parent App)
 │   └── src/main/kotlin/id/penjagaanak/parent/
-│       ├── MainActivity.kt      # Scaffold + nav bar
+│       ├── MainActivity.kt      # layar masuk → Scaffold + nav bar
+│       ├── auth/                # ★ layar masuk & daftar
+│       │   ├── SignInViewModel.kt
+│       │   └── SignInScreen.kt  # syarat persetujuan privasi (FR-01 AC3)
+│       ├── pairing/             # ★ "Hubungkan HP anak" (tab Lainnya)
+│       │   ├── PairingViewModel.kt  # kode + hitung mundur
+│       │   └── PairingScreen.kt     # kode 6 digit, salin, keluar
 │       ├── home/                # ★ layar Beranda
 │       │   ├── HomeViewModel.kt # Section (memuat/berhasil/gagal)
 │       │   └── HomeScreen.kt
@@ -45,18 +54,23 @@ PendeteksiAktivitasAnak/
 │       │                        # ProfileStore, SessionStore (token orang tua),
 │       │                        # DeviceSessionStore (token perangkat anak)
 │       ├── remote/              # Dto.kt, Api.kt (kontrak API.md)
+│       ├── auth/                # ★ AuthSession, SupabaseAuthApi, AuthRepository
+│       │                        # (masuk/daftar/refresh token)
+│       ├── pairing/             # ★ ParentPairingRepository (profil anak + kode),
+│       │                        # ChildPairingRepository (tukar kode → token)
 │       ├── home/                # HomeRepository, ChildRequestRepository
 │       ├── apps/                # AppRulesRepository + AppRuleStatus
 │       ├── policy/              # ChildPolicyRepository, PolicyMapper,
 │       │                        # PolicySnapshotCodec (aturan untuk HP anak)
 │       ├── usage/               # UsageTracker + UsageMath (pemakaian harian)
 │       ├── repository/          # EventRepository
-│       └── di/                  # DatabaseModule, RepositoryModule, NetworkModule
+│       └── di/                  # DatabaseModule, RepositoryModule, NetworkModule,
+│                                # AuthNetworkModule (klien auth terpisah)
 ├── core-ui/                    # Tema Material 3 + komponen bersama
 │   └── src/main/kotlin/id/penjagaanak/core/ui/
 │       ├── theme/               # Theme.kt, Color.kt, Type.kt, Shape.kt
 │       ├── format/              # DurationFormat
-│       ├── component/           # Surfaces, NavBar, Buttons, Progress,
+│       ├── component/           # Surfaces, NavBar, Buttons, Progress, Inputs,
 │       │                        # HomeComponents, LauncherComponents,
 │       │                        # AppRuleComponents, BlockScreen
 │       └── gallery/             # ComponentGallery (@Preview, alat dev)
@@ -67,11 +81,14 @@ PendeteksiAktivitasAnak/
 │   │   ├── 0001_init_schema.sql # tabel + partisi
 │   │   ├── 0002_rls.sql         # RLS semua tabel
 │   │   ├── 0003_triggers.sql    # versi aturan + audit
-│   │   └── 0004_cron_jobs.sql   # job terjadwal (pg_cron)
+│   │   ├── 0004_cron_jobs.sql   # job terjadwal (pg_cron)
+│   │   └── 0005_target_type_time.sql  # target_type = "time"
 │   └── functions/               # Edge Functions (Deno)
 │       ├── _shared/             # cors.ts, auth.ts
 │       ├── pair-create/  pair-redeem/
+│       ├── children/            # ★ GET/POST profil anak
 │       ├── policy/  policy-app-rules/  events-batch/  heartbeat/
+│       ├── access-requests/  reports-daily/
 ├── automasi/                   # Otomatisasi lokal
 │   ├── setup.sh                 # setup sekali
 │   ├── check.sh                 # verifikasi (cepat / --full)
@@ -118,6 +135,30 @@ Layar blokir / izinkan  (+ EventQueue → dikirim via Edge Function)
 `PolicyEngine` **murni** (input → output, tanpa efek samping) sehingga aturan bisa
 diuji tanpa emulator dan dieksekusi offline di perangkat.
 
+### Alur pairing & sesi
+
+```
+HP orang tua                          Server (Supabase)          HP anak
+────────────                          ─────────────────          ───────
+Masuk (email+sandi)  ──/auth/v1/token──►  access+refresh token
+      │                                       │
+      └─ SessionStore (terenkripsi)            │
+Buat profil anak     ──POST /children────────►  child_id
+Buat kode            ──POST /pair/create────►  kode 6 digit (10 menit, sekali pakai)
+                                                      │
+                        kode dibacakan orang tua ─────┘
+                                                      ▼
+                                             POST /pair/redeem ──► device_token
+                                                      │              + child_id
+                                                      └─ DeviceSessionStore
+                                                      ▼
+                                             GET /policy (aturan orang tua)
+```
+
+Dua token itu **terpisah** dan tidak pernah saling menimpa: `SessionStore` untuk
+orang tua, `DeviceSessionStore` untuk perangkat anak. `AuthInterceptor` mengirim
+token mana pun yang tersedia, sehingga klien API yang sama bisa dipakai kedua app.
+
 ---
 
 ## 4. Berkas yang Sering Disentuh
@@ -127,6 +168,8 @@ diuji tanpa emulator dan dieksekusi offline di perangkat.
 | Urutan/aturan keputusan | `core-policy/…/PolicyEngine.kt` + test |
 | Skema database / RLS | `supabase/migrations/` (buat migrasi baru, jangan ubah yang lama) |
 | Kontrak API | `API.md` **lalu** `core-data/…/remote/` & `supabase/functions/` |
+| Masuk/daftar orang tua | `core-data/…/auth/` + `app-parent/…/auth/` |
+| Alur pairing perangkat | `core-data/…/pairing/` + `app-parent/…/pairing/` + `app-child/…/pairing/` |
 | Tema / komponen UI bersama | `core-ui/` |
 | Versi dependensi | `gradle/libs.versions.toml` |
 | Job CI | `.github/workflows/` |

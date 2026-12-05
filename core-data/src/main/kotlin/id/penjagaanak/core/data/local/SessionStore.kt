@@ -3,6 +3,7 @@ package id.penjagaanak.core.data.local
 import android.content.Context
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import id.penjagaanak.core.data.auth.AuthSession
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -18,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * disimpan **terenkripsi** (`EncryptedSharedPreferences`, kunci di Android
  * Keystore) sesuai `SECURITY-PRIVACY.md` §T9.
  *
- * Token **tidak pernah** dicetak ke log (dijaga `TokenLogGuardTest`).
+ * Token **tidak pernah** dicetak ke log.
  */
 interface SessionStore {
     /** Token Bearer, atau `null` bila belum masuk. */
@@ -30,6 +31,20 @@ interface SessionStore {
     suspend fun setToken(token: String?)
 
     suspend fun clear()
+
+    /**
+     * Sesi lengkap (token + refresh + kedaluwarsa).
+     *
+     * Implementasi bawaan menurunkan sesi dari token saja, supaya penyimpanan
+     * sederhana (mis. tiruan di test) tetap memenuhi kontrak. Penyimpanan
+     * sungguhan menimpanya agar refresh token ikut tersimpan.
+     */
+    fun session(): AuthSession? = current()?.takeIf { it.isNotBlank() }?.let { AuthSession(it) }
+
+    /** Simpan sesi lengkap. Implementasi bawaan hanya menyimpan token akses. */
+    suspend fun setSession(session: AuthSession?) {
+        setToken(session?.accessToken)
+    }
 }
 
 @Singleton
@@ -59,17 +74,43 @@ class EncryptedSessionStore @Inject constructor(
 
     override val token: Flow<String?> = cache.asStateFlow()
 
-    override fun current(): String? = read().also { cache.value = it }
+    override fun current(): String? = read(KEY_TOKEN).also { cache.value = it }
 
     override suspend fun setToken(token: String?) {
-        val trimmed = token?.trim()?.takeIf { it.isNotEmpty() }
-        prefs?.edit()?.apply {
-            if (trimmed == null) remove(KEY_TOKEN) else putString(KEY_TOKEN, trimmed)
+        setSession(token?.trim()?.takeIf { it.isNotEmpty() }?.let { AuthSession(it) })
+    }
+
+    override fun session(): AuthSession? {
+        val access = read(KEY_TOKEN) ?: return null
+        cache.value = access
+        return AuthSession(
+            accessToken = access,
+            refreshToken = read(KEY_REFRESH),
+            expiresAtEpochMs = read(KEY_EXPIRES)?.toLongOrNull() ?: 0L,
+        )
+    }
+
+    override suspend fun setSession(session: AuthSession?) {
         // commit() bukan apply(): token harus benar-benar tertulis sebelum proses
         // bisa berhenti. Dengan apply(), penulisan bisa hilang dan pengguna
         // melihat "belum masuk" padahal token baru saja disimpan.
+        prefs?.edit()?.apply {
+            if (session == null) {
+                remove(KEY_TOKEN)
+                remove(KEY_REFRESH)
+                remove(KEY_EXPIRES)
+            } else {
+                putString(KEY_TOKEN, session.accessToken)
+                val refresh = session.refreshToken?.takeIf { it.isNotBlank() }
+                if (refresh == null) remove(KEY_REFRESH) else putString(KEY_REFRESH, refresh)
+                if (session.expiresAtEpochMs > 0L) {
+                    putString(KEY_EXPIRES, session.expiresAtEpochMs.toString())
+                } else {
+                    remove(KEY_EXPIRES)
+                }
+            }
         }?.commit()
-        cache.value = trimmed
+        cache.value = session?.accessToken
     }
 
     override suspend fun clear() {
@@ -77,15 +118,17 @@ class EncryptedSessionStore @Inject constructor(
         cache.value = null
     }
 
-    private fun read(): String? = runCatching {
-        prefs?.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
+    private fun read(key: String): String? = runCatching {
+        prefs?.getString(key, null)?.takeIf { it.isNotBlank() }
     }.onFailure {
-        android.util.Log.e(TAG, "Gagal membaca token sesi", it)
+        android.util.Log.e(TAG, "Gagal membaca data sesi", it)
     }.getOrNull()
 
     private companion object {
         const val TAG = "SessionStore"
         const val FILE_NAME = "sesi_orangtua_terenkripsi"
         const val KEY_TOKEN = "access_token"
+        const val KEY_REFRESH = "refresh_token"
+        const val KEY_EXPIRES = "expires_at"
     }
 }

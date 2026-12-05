@@ -25,6 +25,22 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 annotation class ApiBaseUrl
 
 /**
+ * Penanda klien HTTP untuk Supabase Auth.
+ *
+ * Diperlukan karena aplikasi punya **dua** klien: satu untuk API aplikasi (dengan
+ * `Authorization: Bearer` milik pengguna) dan satu untuk auth (hanya `apikey`).
+ * Tanpa qualifier, Hilt menolak karena `OkHttpClient` terikat dua kali.
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class AuthHttpClient
+
+/** Penanda `Retrofit` untuk Supabase Auth (lihat [AuthHttpClient]). */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class AuthRetrofit
+
+/**
  * Penyedia jaringan.
  *
  * Base URL diambil dari `API_BASE_URL` (default: `https://example.invalid/`,

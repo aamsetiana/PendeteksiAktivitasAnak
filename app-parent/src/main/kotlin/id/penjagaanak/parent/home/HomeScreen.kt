@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import id.penjagaanak.core.data.home.AppUsage
 import id.penjagaanak.core.data.home.PendingRequest
 import id.penjagaanak.core.ui.component.BannerTone
@@ -91,8 +92,15 @@ internal fun HomeContent(
         ActivitySection(section = state.activity, onRetry = onRetry)
 
         // Catatan hasil aksi (mis. "Izin diberikan.") — teks, bukan hanya warna.
+        //
+        // Ditampilkan beberapa detik lalu dihapus. Sebelumnya `LaunchedEffect`
+        // memanggil `onNoticeShown()` **tanpa jeda**, sehingga pesan hilang pada
+        // frame berikutnya dan orang tua tidak pernah membacanya.
         state.notice?.let { notice ->
-            LaunchedEffect(notice) { onNoticeShown() }
+            LaunchedEffect(notice) {
+                delay(NOTICE_VISIBLE_MS)
+                onNoticeShown()
+            }
             Text(
                 text = notice,
                 style = MaterialTheme.typography.bodyMedium,
@@ -121,12 +129,21 @@ private fun ProtectionSection(state: HomeUiState, onRetry: () -> Unit) {
         else -> null
     }
     ProtectionStatusCard(
+        // Tiga keadaan dibedakan dengan jujur: belum ada profil, profil ada tetapi
+        // HP anak belum terhubung, dan perlindungan benar-benar berjalan.
         title = when {
             !state.isPaired -> "Belum terhubung"
-            else -> "Anak Anda terlindungi"
+            state.isProtectionActive -> "Anak Anda terlindungi"
+            state.pairedDeviceCount == null -> "Status perangkat belum diketahui"
+            else -> "HP anak belum terhubung"
         },
-        statusLabel = if (state.isPaired) "Aktif" else "Belum aktif",
-        protected = state.isPaired,
+        statusLabel = when {
+            !state.isPaired -> "Belum aktif"
+            state.isProtectionActive -> "Aktif"
+            state.pairedDeviceCount == null -> "Belum diketahui"
+            else -> "Menunggu HP anak"
+        },
+        protected = state.isProtectionActive,
         metrics = listOf(
             // Waktu layar & aplikasi aktif berasal dari laporan harian (Fase 2).
             "Waktu layar" to screenTimeLabel(state.activity),
@@ -291,3 +308,11 @@ private fun RetryNotice(message: String, onRetry: () -> Unit) {
  * domain, dan domain yang diproses sebagai nama paket berubah menjadi "Com".
  */
 internal fun PendingRequest.displayName(): String = AppTargetFormat.display(targetType, target)
+
+/**
+ * Lama catatan hasil aksi terlihat.
+ *
+ * Cukup lama untuk dibaca (sekitar dua kali baca kalimat pendek), cukup singkat
+ * agar tidak menumpuk di layar.
+ */
+private const val NOTICE_VISIBLE_MS = 4_000L

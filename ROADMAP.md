@@ -62,21 +62,31 @@
 - [x] Perangkat anak menarik `/policy` dan memakai aturannya *(diverifikasi di emulator:
       ubah aturan di server → aplikasi di HP anak berubah tanpa membuka ulang app)*
 - [x] Offline tetap menegakkan snapshot terakhir *(Room `policy_snapshot`)*
+- [x] **Layar masuk orang tua** — email + sandi ke Supabase Auth, syarat persetujuan
+      privasi, sesi terenkripsi + refresh token *(diverifikasi di emulator: login 200 →
+      token langsung dipakai `GET /access-requests`)*
+- [x] **UI pairing dua sisi** — kode 6 digit dibuat di tab *Lainnya* app orang tua,
+      dimasukkan di app anak → `pair-redeem` → token perangkat tersimpan
+      *(diverifikasi di emulator: kode → token → `GET /policy` 200)*
+- [x] Profil anak: `GET/POST /children` + formulir "buat profil" saat belum ada anak
+- [x] Kartu status Beranda memakai bukti nyata (`device_count`), bukan sekadar
+      "profil anak ada" — profil tanpa HP terhubung tampil "HP anak belum terhubung"
+- [x] Tombol **Keluar** dengan dialog konfirmasi (kembali ke layar masuk)
 - [ ] Aturan aplikasi berlaku < 10 detik (online) — saat ini berlaku pada resume
 - [ ] Layar blokir ramah anak
 
 > **Celah yang masih terbuka:**
-> 1. **Belum ada layar masuk orang tua** — `SessionStore` terenkripsi dan
->    `AuthInterceptor` mengirim token, tetapi belum ada UI yang mengisi token dari
->    Supabase Auth. Token saat ini hanya terisi lewat alat verifikasi.
-> 2. **Belum ada UI pairing di app anak** — `pair-redeem` sudah ada di backend dan
->    `DeviceSessionStore` sudah menyimpan token, tetapi belum ada layar untuk
->    memasukkan 6 digit kode. Tanpa itu, pairing harus lewat alat verifikasi.
-> 3. **Belum ada UI buat kode pairing di app orang tua** (`pair-create`).
-> 4. Endpoint backend lengkap tetapi **belum di-deploy/diuji** ke Supabase nyata;
+> 1. Endpoint backend lengkap tetapi **belum di-deploy/diuji** ke Supabase nyata;
 >    verifikasi memakai server tiruan + pemeriksaan sintaks Edge Function.
-> 5. Perubahan aturan baru berlaku saat launcher kembali aktif, belum ada push
+> 2. Perubahan aturan baru berlaku saat launcher kembali aktif, belum ada push
 >    (< 10 detik). Butuh FCM atau polling periodik.
+> 3. **QR pairing belum dibuat** — `qr_payload` sudah disimpan server, tetapi belum
+>    ada pustaka pembuat QR di aplikasi. Kode 6 angka sudah cukup untuk pairing.
+> 4. Persetujuan privasi baru **dicatat di perangkat** sebagai syarat memakai
+>    aplikasi, belum tersimpan di server.
+> 5. `device_count` sudah benar, tetapi **`last_seen_at` masih `null`** untuk semua
+>    perangkat sampai heartbeat dibangun (Fase 5). Karena itu Beranda tidak pernah
+>    menampilkan "terakhir terlihat"; ia hanya membedakan terhubung / belum.
 
 ### Fase 3 — Izin & Jadwal
 - [ ] Permintaan izin end-to-end

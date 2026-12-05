@@ -66,6 +66,15 @@ interface HomeRepository {
 
     suspend fun dailyActivity(childId: String, day: String): LoadResult<DailyActivity?>
 
+    /**
+     * Jumlah HP anak yang sudah pairing ke profil ini.
+     *
+     * Dipakai kartu status di Beranda: "terlindungi" hanya boleh ditampilkan bila
+     * ada perangkat yang benar-benar menjalankan aturan. `Success(null)` = server
+     * belum mengirim informasi ini (versi lama) — jangan dianggap nol.
+     */
+    suspend fun pairedDeviceCount(childId: String): LoadResult<Int?>
+
     suspend fun decide(requestId: String, approve: Boolean, grantMinutes: Int?): LoadResult<Unit>
 }
 
@@ -92,6 +101,20 @@ class DefaultHomeRepository @Inject constructor(
             .fold(
                 onSuccess = { response ->
                     LoadResult.Success(response.days.firstOrNull()?.toActivity())
+                },
+                onFailure = { LoadResult.Failure(it.toReadableMessage()) },
+            )
+
+    override suspend fun pairedDeviceCount(childId: String): LoadResult<Int?> =
+        runCatching { api.children() }
+            .fold(
+                onSuccess = { response ->
+                    // `null` diteruskan apa adanya: server versi lama tidak mengirim
+                    // `device_count`, dan menebaknya nol akan menampilkan "belum
+                    // terhubung" untuk perangkat yang sebenarnya sudah terhubung.
+                    LoadResult.Success(
+                        response.children.firstOrNull { it.id == childId }?.deviceCount,
+                    )
                 },
                 onFailure = { LoadResult.Failure(it.toReadableMessage()) },
             )

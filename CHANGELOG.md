@@ -5,6 +5,30 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Layar masuk orang tua + pairing perangkat** — aplikasi kini bisa dipakai dari
+  awal tanpa alat verifikasi. Sebelumnya token hanya terisi lewat kelas bantu uji,
+  sehingga tab Aplikasi tidak pernah bisa dipakai orang tua sungguhan.
+  - `SignInScreen` + `SignInViewModel` (`app-parent`): mode **Masuk**/**Daftar**,
+    pesan galat spesifik per kode Supabase, dan **persetujuan privasi sebagai syarat
+    tombol Masuk** (FR-01 AC3). Persetujuan dicatat di perangkat, bukan di server.
+  - `PairingScreen` (`app-parent`, tab *Lainnya*): kode 6 digit, sisa waktu dari
+    `expires_at` server, tombol salin, dan formulir buat profil anak bila belum ada.
+  - `ChildPairingScreen` (`app-child`): memasukkan 6 angka → `pair-redeem` → token
+    perangkat. Layar induk berpindah ke launcher hanya setelah token tersimpan.
+  - `AuthRepository`/`SupabaseAuthApi`: masuk, daftar, dan **perbarui token otomatis**
+    (`refresh_token` + `expiresAtEpochMs`, skew 60 detik).
+  - `ParentPairingRepository`/`ChildPairingRepository`: profil anak, buat kode, tukar
+    kode, putuskan pairing. Kode dinormalisasi (spasi/strip diabaikan).
+  - `PenjagaTextField` + `PairingCodeField` di `core-ui` — enam kotak digit dengan
+    `BasicTextField` di belakangnya agar paste dan autofill OTP tetap berjalan.
+  - **Tombol Keluar** di tab *Lainnya* dengan dialog konfirmasi.
+- **`GET/POST /children`** (Edge Function `children`) — profil anak, keluarga dibuat
+  otomatis saat anak pertama ditambahkan. Tanpa ini alur pairing buntu: kode pairing
+  butuh `child_id`, dan tidak ada cara membuatnya dari aplikasi.
+- **59 unit test baru**: `AuthRepository` 16, `AuthSession` 8, `ChildPairingRepository`
+  8, format hitung mundur pairing 7, `SignInViewModel` 10, `ChildPairingViewModel` 6,
+  `HomeUiState` 4. Total **175 test**.
+
 - **Aturan orang tua kini benar-benar berlaku di HP anak** — sebelumnya tab Aplikasi
   hanya menyimpan aturan ke server; launcher anak tetap memakai `STARTER_ALLOWLIST`
   lokal sehingga perubahan orang tua tidak pernah sampai.
@@ -26,7 +50,54 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   wajib HTTPS.
 - **19 unit test baru**: pemetaan policy 13, codec snapshot 8, aturan launcher 8.
 
+### Changed
+- `AuthNetworkModule` memakai klien OkHttp/Retrofit **terpisah** dengan qualifier
+  (`@AuthHttpClient`, `@AuthRetrofit`): permintaan login hanya membawa `apikey`, tanpa
+  `Authorization` milik pengguna. Tanpa pemisahan ini Hilt juga menolak start karena
+  `OkHttpClient`/`Retrofit` terikat dua kali.
+- `AUTH_BASE_URL` diturunkan dari **asal** `apiBaseUrl` (skema + host + port), bukan
+  dengan mengganti string `/functions/v1/`. Cara lama menghasilkan
+  `https://example.invalid/` saat diuji dengan server tiruan, sehingga login gagal
+  `UnknownHostException`.
+- `ParentPairingRepository.children()` mengisi profil lokal bila masih kosong — orang
+  tua yang masuk di perangkat baru tidak lagi melihat "Belum terhubung" padahal
+  anaknya sudah ada di server.
+- `app-child` mengaktifkan `buildConfig` untuk mengirim versi aplikasi saat pairing.
+- **Kartu status Beranda memakai bukti nyata** — `GET /children` kini mengirim
+  `device_count` + `last_seen_at`, dan `HomeUiState.isProtectionActive` hanya `true`
+  bila ada HP anak yang benar-benar pairing. Sebelumnya "Anak Anda terlindungi /
+  Aktif" muncul hanya karena profil anak ada, padahal belum ada perangkat yang
+  menjalankan aturan — klaim yang belum benar (Larangan L8). Kini tiga keadaan
+  dibedakan: belum ada profil, profil ada tetapi HP belum terhubung, dan
+  perlindungan berjalan.
+- **Kartu status tidak lagi hijau saat perlindungan belum aktif** — `primaryContainer`
+  hanya dipakai bila `protected`; keadaan lain memakai `surfaceContainerHigh`. Kartu
+  hijau bertuliskan "HP anak belum terhubung" tetap terbaca "aman" dari sekilas
+  pandang, berlawanan dengan teksnya.
+- **Batas waktu bermain di HP anak diberi label "bawaan aplikasi"** — batas harian
+  belum bisa diatur orang tua (Fase 3), jadi menampilkan "1 jam tersisa" tanpa
+  keterangan membuat anak dan orang tua mengira itu keputusan orang tua. Sapaan di
+  launcher juga tidak lagi menyiratkan "waktu bermainmu dibuat oleh orang tua" bila
+  batasnya masih bawaan.
+
 ### Fixed
+- **Kode pairing menampilkan "37907474 menit"** — `expires_at` yang jauh di masa depan
+  dirender sebagai menit mentah. Sisa waktu di atas satu jam kini memakai satuan jam.
+- **Layar masuk memantul kembali ke Beranda setelah "Keluar"** — `SignInViewModel`
+  hidup selama Activity, jadi state `signedIn` masih `true` dari sesi sebelumnya dan
+  `LaunchedEffect(state.signedIn)` langsung memindahkan pengguna kembali. Perpindahan
+  layar kini hanya dipicu hasil `submit` yang berhasil. Pola yang sama diperbaiki di
+  layar pairing HP anak.
+- **Pesan "periksa email" dan catatan hasil aksi hilang sebelum terbaca** —
+  `LaunchedEffect` memanggil `onNoticeShown()` tanpa jeda sehingga pesan terhapus
+  pada frame berikutnya. Pesan masuk kini bertahan sampai pengguna mengubah isian,
+  dan catatan di Beranda tampil 4 detik.
+- **Hitung mundur kode pairing lama menimpa kode baru** — dua coroutine berjalan
+  bersamaan dan yang lama menulis `secondsLeft` milik kode lama, membuat kode baru
+  tampak langsung kedaluwarsa. Job lama kini dibatalkan.
+- **"Keluar" berpindah layar sebelum sesi terhapus** — `signOut()` meluncurkan
+  coroutine tanpa ditunggu, sehingga `MainActivity` sempat membaca sesi yang masih
+  ada. Sekarang `suspend` dan ditunggu sebelum berpindah.
 - **Profil usia `sd_akhir` membuka SEMUA aplikasi** — `PolicyEngine` mengembalikan
   ALLOW untuk aplikasi tanpa aturan bila profil `SD_AKHIR`, sehingga HP anak
   menampilkan Chrome, Play Store, dan Settings meski orang tua hanya mengizinkan
@@ -61,7 +132,6 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 - **13 unit test baru** (pemetaan status 7, pembaruan daftar 6) + **4 test
   instrumentasi** `EncryptedSessionStore`.
 
-### Fixed
 - **Empat endpoint layar orang tua tidak punya Edge Function** — `GET /policy` hanya
   menerima sesi perangkat, padahal tab Aplikasi memanggilnya dengan sesi orang tua +
   `child_id`; di Supabase nyata itu selalu `401`. `GET /access-requests`,
@@ -162,7 +232,6 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   (`com.instagram.android` → "Instagram"). Test instrumentasi `ProfileStore`.
 - `API.md` §0 — cara mengatur base URL & aturan keamanan jaringan per build.
 
-### Fixed
 - **Launcher menampilkan "1 jam" sebagai batas sementara** — nilai ini bawaan, bukan
   kebijakan orang tua; dicatat di kode dan `LauncherUiState.DEFAULT_DAILY_LIMIT_MS`
   sampai sinkronisasi kebijakan (Fase 3) tersedia.
@@ -179,7 +248,6 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 
 - `MainActivity` crash saat galeri dibungkus `verticalScroll` (lihat riwayat di bawah).
 
-### Fixed
 - **Bug crash**: `MainActivity` orang tua membungkus galeri (sudah `verticalScroll`) dengan `Column(verticalScroll)` → `IllegalStateException` batasan tinggi tak terhingga. Scroll luar dihapus.
 - **Label nav bar terpotong** garis navigasi sistem → `windowInsetsPadding(WindowInsets.navigationBars)` di `PenjagaNavBar`.
 - **Chip "1 baru" sulit dibaca di tema gelap** (latar `errorContainer` #93000A pada teks 12 sp) → memakai `error`/`onError`, konsisten dengan tema cerah.
@@ -199,7 +267,6 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   - **Automasi** — `automasi/env.sh` (deteksi JDK 17 & Android SDK), cakupan ≥ 90% di `check.sh` & CI, job backend Supabase di CI.
   - **Dokumentasi** — `STRUKTUR.md` (peta proyek), `.env.example`, `local.properties.example`.
 
-### Fixed
 - Parser TOML version catalog (komentar `//` → `#`).
 - `supabase/config.toml` (hapus `inbucket`/`storage` yang usang, `auth.email.enabled`).
 - Lint SQL menjadi *skip* (bukan gagal) bila Supabase lokal tidak berjalan.

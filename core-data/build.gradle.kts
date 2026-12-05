@@ -18,6 +18,29 @@ android {
         val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?)
             ?: "https://example.invalid/"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+
+        // Base URL Supabase Auth (login/daftar orang tua).
+        //
+        // Bila tidak diisi eksplisit, diturunkan dari apiBaseUrl dengan mengambil
+        // **asal** (skema + host + port) lalu menambahkan `/auth/v1/`. Cara ini
+        // bekerja untuk dua bentuk yang dipakai proyek ini:
+        //   https://<project>.supabase.co/functions/v1/  → https://<project>.supabase.co/auth/v1/
+        //   http://10.0.2.2:8099/ (server uji)           → http://10.0.2.2:8099/auth/v1/
+        // Mengganti string "/functions/v1/" saja tidak cukup untuk yang kedua, dan
+        // akibatnya login menembak ke example.invalid.
+        val authBaseUrl = (project.findProperty("authBaseUrl") as String?)
+            ?: run {
+                val asal = apiBaseUrl.substringBefore("/functions/v1/")
+                    .substringBefore("/auth/v1/")
+                    .let { if (it.endsWith("/")) it else "$it/" }
+                "${asal}auth/v1/"
+            }
+        buildConfigField("String", "AUTH_BASE_URL", "\"$authBaseUrl\"")
+
+        // Anon key Supabase (kunci publik, dilindungi RLS — bukan rahasia server).
+        // Kosong = login dinonaktifkan dengan pesan jelas, bukan galat jaringan.
+        val anonKey = (project.findProperty("supabaseAnonKey") as String?) ?: ""
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$anonKey\"")
     }
 
     buildFeatures { buildConfig = true }

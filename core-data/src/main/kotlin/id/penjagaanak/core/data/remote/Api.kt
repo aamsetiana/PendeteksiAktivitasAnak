@@ -49,6 +49,14 @@ data class AccessRequestCreated(
 
 /** Kontrak endpoint orang tua. */
 interface ParentApi {
+    /** Daftar profil anak milik akun ini (API.md §1). */
+    @GET("children")
+    suspend fun children(): ChildrenResponse
+
+    /** Buat profil anak; keluarga dibuat otomatis bila belum ada. */
+    @POST("children")
+    suspend fun createChild(@Body body: CreateChildRequest): ChildDto
+
     @POST("pair/create")
     suspend fun createPairing(@Body body: PairCreateRequest): PairCreateResponse
 
@@ -149,6 +157,34 @@ data class DailyReportDay(
 data class PackageUsage(
     @kotlinx.serialization.SerialName("package_name") val packageName: String,
     @kotlinx.serialization.SerialName("total_ms") val totalMs: Long,
+)
+
+@kotlinx.serialization.Serializable
+data class ChildrenResponse(val children: List<ChildDto> = emptyList())
+
+/** Satu profil anak (API.md §1). */
+@kotlinx.serialization.Serializable
+data class ChildDto(
+    val id: String,
+    val name: String? = null,
+    @kotlinx.serialization.SerialName("birth_year") val birthYear: Int? = null,
+    @kotlinx.serialization.SerialName("age_profile") val ageProfile: String? = null,
+    /**
+     * Jumlah HP anak yang sudah pairing ke profil ini.
+     *
+     * `null` = server versi lama belum mengirim informasi ini. Dibedakan dari `0`
+     * supaya aplikasi tidak menyimpulkan "belum terhubung" hanya karena field-nya
+     * belum ada.
+     */
+    @kotlinx.serialization.SerialName("device_count") val deviceCount: Int? = null,
+    /** Terakhir terlihat (ISO-8601) — `null` bila belum pernah ada heartbeat. */
+    @kotlinx.serialization.SerialName("last_seen_at") val lastSeenAt: String? = null,
+)
+
+@kotlinx.serialization.Serializable
+data class CreateChildRequest(
+    val name: String,
+    @kotlinx.serialization.SerialName("birth_year") val birthYear: Int? = null,
 )
 
 @kotlinx.serialization.Serializable

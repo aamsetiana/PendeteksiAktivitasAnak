@@ -5,6 +5,8 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import id.penjagaanak.core.data.apps.AppRulesRepository
+import id.penjagaanak.core.data.auth.AuthRepository
+import id.penjagaanak.core.data.auth.DefaultAuthRepository
 import id.penjagaanak.core.data.policy.ChildPolicyRepository
 import id.penjagaanak.core.data.policy.DefaultChildPolicyRepository
 import id.penjagaanak.core.data.apps.DefaultAppRulesRepository
@@ -12,6 +14,10 @@ import id.penjagaanak.core.data.home.DefaultHomeRepository
 import id.penjagaanak.core.data.home.HomeRepository
 import id.penjagaanak.core.data.home.ChildRequestRepository
 import id.penjagaanak.core.data.home.DefaultChildRequestRepository
+import id.penjagaanak.core.data.pairing.ChildPairingRepository
+import id.penjagaanak.core.data.pairing.DefaultChildPairingRepository
+import id.penjagaanak.core.data.pairing.DefaultParentPairingRepository
+import id.penjagaanak.core.data.pairing.ParentPairingRepository
 import id.penjagaanak.core.data.repository.EventRepository
 import id.penjagaanak.core.data.repository.RoomEventRepository
 import id.penjagaanak.core.data.usage.RoomUsageTracker
@@ -44,4 +50,20 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindChildPolicyRepository(impl: DefaultChildPolicyRepository): ChildPolicyRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAuthRepository(impl: DefaultAuthRepository): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindParentPairingRepository(
+        impl: DefaultParentPairingRepository,
+    ): ParentPairingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindChildPairingRepository(
+        impl: DefaultChildPairingRepository,
+    ): ChildPairingRepository
 }

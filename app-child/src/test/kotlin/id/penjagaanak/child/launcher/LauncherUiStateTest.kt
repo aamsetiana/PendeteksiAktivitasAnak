@@ -41,4 +41,14 @@ class LauncherUiStateTest {
         assertTrue(state.apps.isEmpty())
         assertFalse(state.appsLoadFailed)
     }
+
+    @Test
+    fun `batas bawaan ditandai sebagai bawaan, bukan aturan orang tua`() {
+        // Batas harian belum bisa diatur orang tua (Fase 3). Bila keadaan ini tidak
+        // ditandai, layar anak menampilkan "1 jam tersisa" seolah keputusan orang
+        // tua — klaim yang belum benar (Larangan L8).
+        val state = LauncherUiState()
+
+        assertTrue(state.dailyLimitIsDefault)
+    }
 }

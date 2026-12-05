@@ -13,26 +13,63 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dagger.hilt.android.AndroidEntryPoint
+import id.penjagaanak.core.data.auth.AuthRepository
 import id.penjagaanak.core.ui.component.EmptyState
 import id.penjagaanak.core.ui.component.PenjagaNavBar
 import id.penjagaanak.core.ui.gallery.ParentNavDestinations
 import id.penjagaanak.core.ui.theme.PenjagaTheme
 import id.penjagaanak.parent.apps.AppsScreen
+import id.penjagaanak.parent.auth.SignInScreen
 import id.penjagaanak.parent.home.HomeScreen
+import id.penjagaanak.parent.pairing.PairingScreen
+import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var authRepository: AuthRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Sesi dibaca sekali di awal agar pengguna yang sudah masuk langsung
+        // melihat Beranda, tanpa berkedip ke layar masuk.
+        val sudahMasuk = authRepository.isSignedIn()
+
         setContent {
             PenjagaTheme {
-                ParentScaffold()
+                var signedIn by remember { mutableStateOf(sudahMasuk) }
+                val scope = rememberCoroutineScope()
+
+                // Token orang tua berumur ±1 jam. Tanpa penyegaran, tab Aplikasi
+                // mulai menjawab 401 setelah itu dan orang tua melihat galat yang
+                // tidak bisa ia perbaiki. Penyegaran dilakukan saat aplikasi kembali
+                // aktif — cukup jarang untuk hemat jaringan, cukup sering untuk
+                // tidak pernah memakai token mati.
+                LifecycleResumeEffect(Unit) {
+                    scope.launch {
+                        // Tanpa sesi, `refreshIfNeeded()` mengembalikan `false`;
+                        // efeknya hanya memastikan layar masuk tetap tampil.
+                        if (!authRepository.refreshIfNeeded()) signedIn = false
+                    }
+                    onPauseOrDispose { }
+                }
+
+                if (!signedIn) {
+                    SignInScreen(onSignedIn = { signedIn = true })
+                } else {
+                    ParentScaffold(onSignedOut = { signedIn = false })
+                }
             }
         }
     }
@@ -44,11 +81,12 @@ class MainActivity : ComponentActivity() {
  * Nav bar ditempatkan lewat `bottomBar` agar selalu menempel di dasar layar
  * (`DESIGN.md` §5.1).
  *
- * Tab **Beranda** dan **Aplikasi** sudah layar sungguhan. Tab lain masih
- * placeholder yang jujur: menampilkan "belum tersedia", bukan data contoh (Larangan L8).
+ * Tab **Beranda**, **Aplikasi**, dan **Perangkat** sudah layar sungguhan. Tab
+ * lain masih placeholder yang jujur: menampilkan "belum tersedia", bukan data
+ * contoh (Larangan L8).
  */
 @Composable
-private fun ParentScaffold() {
+private fun ParentScaffold(onSignedOut: () -> Unit) {
     var currentTab by remember { mutableStateOf("beranda") }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -67,7 +105,10 @@ private fun ParentScaffold() {
                 "beranda" -> HomeScreen()
                 "aplikasi" -> AppsScreen()
                 "jadwal" -> Placeholder("Jadwal", "Pengaturan jam belajar & waktu tidur akan tersedia di Fase 3.")
-                else -> Placeholder("Lainnya", "Laporan, pengaturan, dan profil akan tersedia di fase berikutnya.")
+                // "Lainnya" memuat pengaturan perangkat. Pairing diletakkan di sini
+                // karena desain menetapkan empat tab tetap dan pairing bukan
+                // pekerjaan sehari-hari — cukup dibuka sekali saat menyiapkan HP anak.
+                else -> PairingScreen(onSignedOut = onSignedOut)
             }
         }
     }

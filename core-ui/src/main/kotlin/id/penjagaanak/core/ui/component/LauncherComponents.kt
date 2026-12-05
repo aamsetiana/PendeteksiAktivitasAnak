@@ -142,6 +142,15 @@ fun RemainingTimeCard(
     modifier: Modifier = Modifier,
     requestEnabled: Boolean = true,
     requestStatus: String? = null,
+    /**
+     * `true` bila [limitMs] adalah nilai bawaan aplikasi, bukan aturan orang tua.
+     *
+     * Batas harian belum bisa diatur orang tua (Fase 3). Menampilkannya sebagai
+     * "1 jam tersisa" tanpa keterangan membuat anak (dan orang tua) mengira angka
+     * itu keputusan orang tua — data karangan yang tampil sebagai data nyata
+     * (Larangan L8). Karena itu angka bawaannya diberi label.
+     */
+    limitIsDefault: Boolean = false,
 ) {
     val sisaMs = (limitMs - usedMs).coerceAtLeast(0)
     val habis = sisaMs <= 0
@@ -179,6 +188,15 @@ fun RemainingTimeCard(
                 value = if (limitMs > 0) usedMs.toFloat() / limitMs else 1f,
                 description = "Terpakai ${DurationFormat.spoken(usedMs)} dari ${DurationFormat.spoken(limitMs)}",
             )
+            if (limitIsDefault) {
+                // Disebut apa adanya: anak berhak tahu angka ini bukan dari orang tua.
+                Text(
+                    text = "Batas ${DurationFormat.spoken(limitMs)} ini bawaan aplikasi, " +
+                        "belum diatur orang tua.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             PenjagaSecondaryButton(
                 text = "Minta tambahan waktu",
                 onClick = onRequestMore,

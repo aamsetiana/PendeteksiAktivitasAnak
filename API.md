@@ -27,7 +27,23 @@ Klien Android mengambil base URL dari `BuildConfig.API_BASE_URL` (`core-data`):
 ./gradlew :app-parent:assembleDebug -PapiBaseUrl=https://<project>.supabase.co/functions/v1/
 ```
 
-Aturan keamanan jaringan (`network_security_config`):
+Supabase Auth memakai base URL sendiri, `BuildConfig.AUTH_BASE_URL`. Bila tidak
+diisi, nilainya **diturunkan** dari `apiBaseUrl` dengan mengambil asal (skema +
+host + port) lalu menambahkan `/auth/v1/`:
+
+| `apiBaseUrl` | `authBaseUrl` turunan |
+|---|---|
+| `https://<project>.supabase.co/functions/v1/` | `https://<project>.supabase.co/auth/v1/` |
+| `http://10.0.2.2:8099/` (server uji) | `http://10.0.2.2:8099/auth/v1/` |
+
+Isi eksplisit bila perlu: `-PauthBaseUrl=…`.
+
+Anon key diisi lewat `-PsupabaseAnonKey=…` (kunci **publik**, dilindungi RLS).
+Bila kosong, login tidak dikirim ke server dan aplikasi menyatakan belum
+dikonfigurasi — bukan gagal dengan galat jaringan yang membingungkan.
+
+Aturan keamanan jaringan (`network_security_config`), berlaku untuk **kedua**
+aplikasi:
 
 | Build | HTTP polos | HTTPS |
 |---|---|---|
@@ -50,6 +66,49 @@ Aturan keamanan jaringan (`network_security_config`):
 ---
 
 ## 1. Pairing
+
+### GET `/children` (orang tua)
+Daftar profil anak milik akun ini. Kosong bila belum ada.
+
+**Response 200**
+```json
+{
+  "children": [
+    {
+      "id": "uuid",
+      "name": "Aisyah",
+      "birth_year": 2016,
+      "age_profile": "sd_awal",
+      "created_at": "2026-01-05T02:00:00Z",
+      "device_count": 1,
+      "last_seen_at": "2026-01-05T09:00:00Z"
+    }
+  ]
+}
+```
+
+**catatan status perangkat:** `device_count` = jumlah HP anak yang sudah pairing ke
+profil ini; `last_seen_at` = heartbeat terakhir, `null` bila belum pernah ada.
+Keduanya **bukan** hiasan: kartu status di Beranda hanya boleh menyebut
+"Anak Anda terlindungi" bila `device_count > 0`. Profil anak yang ada tanpa
+perangkat berarti tidak ada aturan yang ditegakkan di mana pun (Larangan L8).
+`last_seen_at` masih `null` untuk perangkat yang sudah pairing sampai heartbeat
+dibangun di Fase 5 — nilai itu diteruskan apa adanya, tidak ditebak.
+
+### POST `/children` (orang tua)
+Membuat profil anak. Keluarga dibuat otomatis saat anak pertama ditambahkan.
+
+**Request**
+```json
+{ "name": "Aisyah", "birth_year": 2016 }
+```
+**Response 201**
+```json
+{ "id": "uuid", "name": "Aisyah", "birth_year": 2016, "age_profile": "sd_awal" }
+```
+**catatan:** `age_profile` diturunkan dari tahun lahir (≤ 9 → `sd_awal`, 10–12 → `sd_akhir`);
+di luar rentang wajar → `null` (dianggap belum diisi, aturan paling ketat).
+Hanya sesi orang tua; sesi perangkat ditolak `401`.
 
 ### POST `/pair/create` (orang tua)
 Membuat kode pairing untuk satu anak.
@@ -250,6 +309,7 @@ Aturan:
 
 | Endpoint | Orang tua | Perangkat anak | Service role |
 |---|---|---|---|
+| `/children` (GET/POST) | ✔ | — | ✔ |
 | `/pair/create` | ✔ | — | ✔ |
 | `/pair/redeem` | — | ✔ (kode) | ✔ |
 | `/policy` | ✔ (baca anak sendiri) | ✔ (anak sendiri) | ✔ |

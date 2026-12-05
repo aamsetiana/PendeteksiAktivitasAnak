@@ -33,13 +33,33 @@ sealed interface Section<out T> {
 data class HomeUiState(
     val greetingName: String? = null,
     val childId: String? = null,
+    /**
+     * Profil anak sudah ada. **Bukan** berarti HP anak sudah terhubung — untuk itu
+     * lihat [pairedDeviceCount].
+     */
     val isPaired: Boolean = false,
+    /**
+     * Jumlah HP anak yang benar-benar sudah pairing ke profil ini.
+     *
+     * `null` = belum diketahui (server belum menjawab atau belum mendukung field
+     * ini). Dibedakan dari `0` supaya layar tidak menyimpulkan "belum terhubung"
+     * dari ketiadaan data.
+     */
+    val pairedDeviceCount: Int? = null,
     val requests: Section<List<PendingRequest>> = Section.Loading,
     val activity: Section<List<AppUsage>> = Section.Loading,
     val decidingRequestId: String? = null,
     /** Pesan singkat sekali tampil (mis. hasil keputusan izin). */
     val notice: String? = null,
-)
+) {
+    /**
+     * Perlindungan benar-benar berjalan?
+     *
+     * Hanya `true` bila ada HP anak yang sudah pairing. Profil anak saja tidak
+     * cukup: tanpa perangkat, tidak ada aturan yang ditegakkan di mana pun.
+     */
+    val isProtectionActive: Boolean get() = (pairedDeviceCount ?: 0) > 0
+}
 
 /**
  * ViewModel Beranda orang tua.
@@ -75,6 +95,7 @@ class HomeViewModel @Inject constructor(
         // Muat aktivitas bila baru saja terhubung atau ID anak berubah.
         if (profile.isPaired && (!wasPaired || profile.childId != lastLoadedChildId)) {
             loadActivity()
+            loadDeviceStatus()
         }
     }
 
@@ -84,6 +105,29 @@ class HomeViewModel @Inject constructor(
     fun refresh() {
         loadRequests()
         loadActivity()
+        loadDeviceStatus()
+    }
+
+    /**
+     * Periksa apakah HP anak benar-benar sudah terhubung.
+     *
+     * Kartu status tidak boleh mengatakan "terlindungi" hanya karena profil anak
+     * ada: tanpa perangkat, tidak ada aturan yang ditegakkan (Larangan L8).
+     */
+    private fun loadDeviceStatus() {
+        val childId = _state.value.childId
+        if (childId.isNullOrBlank()) {
+            _state.update { it.copy(pairedDeviceCount = null) }
+            return
+        }
+        viewModelScope.launch {
+            when (val result = repository.pairedDeviceCount(childId)) {
+                is LoadResult.Success -> _state.update { it.copy(pairedDeviceCount = result.data) }
+                // Gagal memuat: biarkan `null` (tidak diketahui). Kartu lalu memakai
+                // kalimat yang tidak mengklaim apa pun.
+                is LoadResult.Failure -> Unit
+            }
+        }
     }
 
     private fun loadRequests() {

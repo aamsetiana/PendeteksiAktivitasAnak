@@ -158,10 +158,18 @@ internal fun LauncherContent(
             onRequestMore = onRequestMore,
             requestEnabled = state.requestState != RequestState.SENDING,
             requestStatus = requestStatusText(state.requestState),
+            limitIsDefault = state.dailyLimitIsDefault,
         )
 
         Text(
-            text = "Waktu bermainmu dibuat oleh orang tua. Kalau butuh lebih, minta izin dulu, ya.",
+            text = if (state.dailyLimitIsDefault) {
+                // Jangan menjanjikan yang belum ada: batas harian belum bisa
+                // diatur orang tua, jadi kalimatnya tidak boleh menyiratkan itu.
+                "Aplikasi yang boleh dibuka ditentukan orang tua. Batas waktu bermain " +
+                    "masih bawaan aplikasi dan belum bisa diatur."
+            } else {
+                "Waktu bermainmu dibuat oleh orang tua. Kalau butuh lebih, minta izin dulu, ya."
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),

@@ -50,6 +50,14 @@ data class LauncherUiState(
     val policySource: PolicySource = PolicySource.Unknown,
     /** Versi aturan dari server; 0 = belum pernah menerima. */
     val policyVersion: Int = 0,
+    /**
+     * `true` bila [dailyLimitMs] adalah nilai bawaan aplikasi.
+     *
+     * Batas harian belum bisa diatur orang tua (Fase 3). Tanpa penanda ini, layar
+     * anak menampilkan "1 jam tersisa" seolah itu keputusan orang tua — klaim yang
+     * belum benar (Larangan L8).
+     */
+    val dailyLimitIsDefault: Boolean = true,
 ) {
     val remainingMs: Long get() = (dailyLimitMs - usageTodayMs).coerceAtLeast(0)
 

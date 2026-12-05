@@ -43,11 +43,26 @@ fun ProtectionStatusCard(
     modifier: Modifier = Modifier,
     protected: Boolean = true,
 ) {
+    // Warna kartu mengikuti keadaan: hijau `primaryContainer` hanya dipakai bila
+    // perlindungan benar-benar berjalan. Kartu hijau bertuliskan "HP anak belum
+    // terhubung" tetap terbaca sebagai "aman" dari sekilas pandang, padahal
+    // sebaliknya (DESIGN.md §6: warna tidak boleh menjadi satu-satunya penanda,
+    // tetapi juga tidak boleh bertentangan dengan teksnya).
+    val container = if (protected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val onContainer = if (protected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        color = container,
+        contentColor = onContainer,
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -62,7 +77,7 @@ fun ProtectionStatusCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = onContainer,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -91,7 +106,7 @@ fun ProtectionStatusCard(
                     Text(
                         text = statusLabel,
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = onContainer,
                     )
                 }
             }
@@ -104,8 +119,8 @@ fun ProtectionStatusCard(
                         label = label,
                         value = value ?: "—",
                         modifier = Modifier.weight(1f),
-                        valueColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        valueColor = onContainer,
+                        labelColor = onContainer,
                     )
                 }
             }
