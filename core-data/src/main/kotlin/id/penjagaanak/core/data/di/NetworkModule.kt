@@ -5,6 +5,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import id.penjagaanak.core.data.BuildConfig
+import id.penjagaanak.core.data.local.DeviceSessionStore
 import id.penjagaanak.core.data.local.SessionStore
 import id.penjagaanak.core.data.remote.AuthInterceptor
 import id.penjagaanak.core.data.remote.ChildApi
@@ -51,7 +52,10 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttp(sessionStore: SessionStore): OkHttpClient {
+    fun provideOkHttp(
+        sessionStore: SessionStore,
+        deviceSessionStore: DeviceSessionStore,
+    ): OkHttpClient {
         val logging = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
                 HttpLoggingInterceptor.Level.BASIC
@@ -62,7 +66,7 @@ object NetworkModule {
         return OkHttpClient.Builder()
             // Token sesi dikirim sebagai Bearer. Tanpa ini, semua endpoint yang
             // butuh sesi orang tua akan menjawab 401 meski pengguna sudah masuk.
-            .addInterceptor(AuthInterceptor(sessionStore))
+            .addInterceptor(AuthInterceptor(sessionStore, deviceSessionStore))
             .addInterceptor(logging)
             .build()
     }

@@ -5,6 +5,8 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import id.penjagaanak.core.data.apps.AppRulesRepository
+import id.penjagaanak.core.data.policy.ChildPolicyRepository
+import id.penjagaanak.core.data.policy.DefaultChildPolicyRepository
 import id.penjagaanak.core.data.apps.DefaultAppRulesRepository
 import id.penjagaanak.core.data.home.DefaultHomeRepository
 import id.penjagaanak.core.data.home.HomeRepository
@@ -38,4 +40,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindAppRulesRepository(impl: DefaultAppRulesRepository): AppRulesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindChildPolicyRepository(impl: DefaultChildPolicyRepository): ChildPolicyRepository
 }

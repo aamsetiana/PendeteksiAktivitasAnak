@@ -167,6 +167,30 @@ data class PolicyResponse(
     @kotlinx.serialization.SerialName("age_profile") val ageProfile: String? = null,
     @kotlinx.serialization.SerialName("app_rules") val appRules: List<AppRuleDto> = emptyList(),
     @kotlinx.serialization.SerialName("category_rules") val categoryRules: List<CategoryRuleDto> = emptyList(),
+    /** Jadwal (API.md §2). Kosong di Fase 1; sudah dipetakan agar tidak perlu diubah lagi. */
+    val schedules: List<ScheduleDto> = emptyList(),
+    /** Izin sementara dari orang tua. */
+    @kotlinx.serialization.SerialName("time_grants") val timeGrants: List<TimeGrantDto> = emptyList(),
+)
+
+/** Satu jadwal di JSON `/policy` (API.md §2). Jam berformat `"18:00"`/`"18:00:00"`. */
+@kotlinx.serialization.Serializable
+data class ScheduleDto(
+    val id: String? = null,
+    val name: String? = null,
+    /** Hari ISO 1..7 (Senin=1). */
+    val days: List<Int>? = null,
+    @kotlinx.serialization.SerialName("start_time") val startTime: String? = null,
+    @kotlinx.serialization.SerialName("end_time") val endTime: String? = null,
+    /** `lock_all` | `allow_only`. */
+    val mode: String? = null,
+    @kotlinx.serialization.SerialName("allowed_packages") val allowedPackages: List<String>? = null,
+)
+
+@kotlinx.serialization.Serializable
+data class TimeGrantDto(
+    val target: String,
+    @kotlinx.serialization.SerialName("expires_at") val expiresAt: String,
 )
 
 @kotlinx.serialization.Serializable

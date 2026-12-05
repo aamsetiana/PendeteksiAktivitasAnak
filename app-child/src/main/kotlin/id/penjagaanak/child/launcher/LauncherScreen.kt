@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.penjagaanak.core.ui.component.AppIconGrid
 import id.penjagaanak.core.ui.component.AppIconImage
@@ -45,6 +46,14 @@ fun LauncherScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    // Muat ulang aturan setiap layar kembali aktif. Tanpa ini, perubahan dari HP
+    // orang tua baru terlihat setelah aplikasi dibuka dari awal — dan anak bisa
+    // memakai aplikasi yang sudah diblokir sampai itu terjadi.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
 
     // Ikon asli dimuat sekali per paket, lalu di-cache selama layar hidup.
     val icons = remember(state.apps) {
@@ -104,7 +113,17 @@ internal fun LauncherContent(
                 message = if (state.appsLoadFailed) {
                     "Minta orang tua membuka aplikasi ini sekali lagi."
                 } else {
-                    "Orang tua bisa menambah aplikasi lewat menu Aplikasi di HP mereka."
+                    when (state.policySource) {
+                        // Aturan dari orang tua belum pernah diterima: katakan apa adanya.
+                        PolicySource.LocalDefault ->
+                            "Perangkat ini belum terhubung ke akun orang tua, jadi hanya " +
+                                "aplikasi bawaan yang tampil. Minta orang tua menghubungkannya."
+                        PolicySource.OfflineCache ->
+                            "Aturan terakhir dari orang tua tidak mengizinkan aplikasi apa pun. " +
+                                "Coba lagi saat ada internet."
+                        else ->
+                            "Orang tua bisa menambah aplikasi lewat menu Aplikasi di HP mereka."
+                    }
                 },
                 icon = Icons.Outlined.Apps,
             )

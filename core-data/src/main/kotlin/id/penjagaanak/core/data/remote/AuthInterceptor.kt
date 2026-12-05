@@ -1,5 +1,6 @@
 package id.penjagaanak.core.data.remote
 
+import id.penjagaanak.core.data.local.DeviceSessionStore
 import id.penjagaanak.core.data.local.SessionStore
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -20,11 +21,12 @@ import okhttp3.Response
  */
 class AuthInterceptor(
     private val sessionStore: SessionStore,
+    private val deviceSessionStore: DeviceSessionStore? = null,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val token = sessionStore.current()
+        val token = token()
         if (token.isNullOrBlank()) return chain.proceed(request)
 
         return chain.proceed(
@@ -33,4 +35,16 @@ class AuthInterceptor(
                 .build(),
         )
     }
+
+    /**
+     * Token yang tersedia, bila ada.
+     *
+     * Aplikasi orang tua dan aplikasi anak berbagi modul jaringan ini, tetapi
+     * memakai jenis sesi berbeda: orang tua punya sesi pengguna, anak punya token
+     * perangkat hasil pairing. Keduanya diperiksa supaya satu implementasi cukup
+     * untuk dua aplikasi — tanpa cabang "aplikasi mana ini" di lapisan jaringan.
+     */
+    private fun token(): String? =
+        sessionStore.current()?.takeIf { it.isNotBlank() }
+            ?: deviceSessionStore?.current()?.takeIf { it.isNotBlank() }
 }

@@ -102,10 +102,17 @@ class PolicyEngine {
             return PolicyResult(Decision.BLOCK, ReasonCode.DAILY_LIMIT_REACHED)
         }
 
-        // 9. Default profil usia: SD_AWAL = BLOCK, SD_AKHIR = ALLOW.
-        return when (rules.ageProfile) {
-            AgeProfile.SD_AWAL -> PolicyResult(Decision.BLOCK, ReasonCode.AGE_PROFILE_DEFAULT_BLOCK)
-            AgeProfile.SD_AKHIR -> PolicyResult(Decision.ALLOW, ReasonCode.AGE_PROFILE_DEFAULT_ALLOW)
-        }
+        // 9. Default profil usia.
+        //
+        // **Selalu BLOCK**, untuk kedua profil. ADR-002 menetapkan "default
+        // allowlist: semua terblokir; orang tua membuka yang diizinkan" — dan
+        // membuka aplikasi hanya karena profil usianya lebih besar akan
+        // membatalkan seluruh tujuan itu. Sebelumnya `SD_AKHIR` mengembalikan
+        // ALLOW, sehingga HP anak menampilkan SEMUA aplikasi (Chrome, Play Store,
+        // Settings) meski orang tua hanya mengizinkan dua.
+        //
+        // Perbedaan profil usia tetap ada, tetapi lewat aturan yang lebih longgar
+        // (mis. kategori), bukan lewat pintu terbuka untuk aplikasi tak dikenal.
+        return PolicyResult(Decision.BLOCK, ReasonCode.AGE_PROFILE_DEFAULT_BLOCK)
     }
 }

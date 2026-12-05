@@ -42,10 +42,13 @@ PendeteksiAktivitasAnak/
 ├── core-data/                  # Room + Retrofit + DTO + repository
 │   └── src/main/kotlin/id/penjagaanak/core/data/
 │       ├── local/               # Entity, DAO, PenjagaDatabase,
-│       │                        # ProfileStore, SessionStore (token terenkripsi)
+│       │                        # ProfileStore, SessionStore (token orang tua),
+│       │                        # DeviceSessionStore (token perangkat anak)
 │       ├── remote/              # Dto.kt, Api.kt (kontrak API.md)
 │       ├── home/                # HomeRepository, ChildRequestRepository
 │       ├── apps/                # AppRulesRepository + AppRuleStatus
+│       ├── policy/              # ChildPolicyRepository, PolicyMapper,
+│       │                        # PolicySnapshotCodec (aturan untuk HP anak)
 │       ├── usage/               # UsageTracker + UsageMath (pemakaian harian)
 │       ├── repository/          # EventRepository
 │       └── di/                  # DatabaseModule, RepositoryModule, NetworkModule

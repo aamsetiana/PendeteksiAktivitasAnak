@@ -147,8 +147,9 @@ class PolicyEngineTest {
         val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR)
         val expired = TimeGrant(target = "com.game.x", expiresAt = now.minusSeconds(1))
         val r = engine.evaluate(input(target = "com.game.x", rules = rules, grants = listOf(expired)))
-        // Tidak ada aturan -> default SD_AKHIR = ALLOW, tetapi bukan karena grant.
-        assertEquals(ReasonCode.AGE_PROFILE_DEFAULT_ALLOW, r.reason)
+        // Tidak ada aturan -> default tetap BLOCK; grant kedaluwarsa tidak membuka.
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.AGE_PROFILE_DEFAULT_BLOCK, r.reason)
     }
 
     // ---- 6. Aturan aplikasi ----
@@ -218,11 +219,24 @@ class PolicyEngineTest {
         assertEquals(ReasonCode.AGE_PROFILE_DEFAULT_BLOCK, r.reason)
     }
 
-    @Test fun `default SD_AKHIR mengizinkan aplikasi tak dikenal`() {
+    @Test fun `default SD_AKHIR tetap memblokir aplikasi tak dikenal`() {
+        // ADR-002: default allowlist. Profil usia yang lebih besar TIDAK boleh
+        // membuka aplikasi yang belum diizinkan orang tua — pernah menyebabkan
+        // Chrome/Play Store/Settings tampil di HP anak.
         val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR)
         val r = engine.evaluate(input(target = "com.tak.dikenal", rules = rules))
-        assertEquals(Decision.ALLOW, r.decision)
-        assertEquals(ReasonCode.AGE_PROFILE_DEFAULT_ALLOW, r.reason)
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.AGE_PROFILE_DEFAULT_BLOCK, r.reason)
+    }
+
+    @Test fun `profil usia tidak membuka aplikasi yang tidak diatur`() {
+        // Kedua profil harus sama-sama menutup; perbedaannya bukan di sini.
+        listOf(AgeProfile.SD_AWAL, AgeProfile.SD_AKHIR).forEach { profil ->
+            val r = engine.evaluate(
+                input(target = "com.contoh.baru", rules = PolicyRules(ageProfile = profil)),
+            )
+            assertEquals("profil $profil seharusnya memblokir", Decision.BLOCK, r.decision)
+        }
     }
 
     // ---- Edge case: prioritas tamper vs darurat ----

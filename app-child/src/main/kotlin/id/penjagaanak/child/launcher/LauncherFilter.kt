@@ -26,9 +26,9 @@ data class LauncherApp(
  * onboarding (yang mengisi allowlist) belum dibangun, [defaultRules] memakai
  * daftar awal kecil yang eksplisit — bukan "semua boleh".
  *
- * **Keterbatasan yang disadari:** layar Aplikasi di app orang tua sudah bisa
- * menyimpan aturan ke server, tetapi perangkat anak belum menariknya (pairing
- * perangkat belum ada). Sampai itu dibangun, launcher tetap memakai daftar ini.
+ * Daftar awal hanya dipakai bila perangkat **belum** menerima aturan dari orang
+ * tua (mis. belum pairing atau belum pernah online). Setelah aturan diterima,
+ * `LauncherViewModel` memakai aturan server dan daftar ini tidak dipakai lagi.
  */
 object LauncherFilter {
 
@@ -70,6 +70,8 @@ object LauncherFilter {
     fun allowed(
         installed: List<LauncherApp>,
         rules: PolicyRules = defaultRules(),
+        /** Izin sementara dari orang tua (mis. "Izinkan 15 mnt"). */
+        grants: List<id.penjagaanak.core.policy.TimeGrant> = emptyList(),
         now: Instant = Instant.now(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<LauncherApp> {
@@ -85,7 +87,7 @@ object LauncherFilter {
                         target = app.packageName,
                         category = null,
                         tamperLocked = false,
-                        grants = emptyList(),
+                        grants = grants,
                         rules = rules,
                         usageTodayMs = 0,
                         dailyLimitMs = null,

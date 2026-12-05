@@ -110,12 +110,13 @@ internal fun AppsContent(
             onRetry = onRetry,
         )
 
-        // Jujur soal batas kemampuan: aturan sudah tersimpan di server, tetapi
-        // launcher anak belum menariknya karena pairing perangkat belum dibangun.
-        // Menuliskan "berlaku di HP anak" akan menjanjikan sesuatu yang belum ada.
+        // Aturan kini benar-benar dipakai HP anak (diverifikasi di emulator), tetapi
+        // baru berlaku saat launcher anak kembali aktif — belum ada push. Menyebut
+        // "seketika" akan menjanjikan yang belum ada.
         Text(
-            text = "Aturan disimpan di server. Saat ini launcher anak masih memakai daftar " +
-                "bawaan di perangkatnya, jadi perubahan di sini belum sampai ke HP anak.",
+            text = "Perubahan disimpan di server dan dipakai HP anak saat launcher-nya " +
+                "dibuka kembali. Saat HP anak offline, aturan terakhir yang tersimpan " +
+                "tetap berlaku.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),

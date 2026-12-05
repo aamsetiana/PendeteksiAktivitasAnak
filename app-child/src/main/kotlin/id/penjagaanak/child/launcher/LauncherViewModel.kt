@@ -5,7 +5,12 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import id.penjagaanak.core.data.home.ChildRequestRepository
 import id.penjagaanak.core.data.home.RequestAccessResult
+import id.penjagaanak.core.data.home.LoadResult
 import id.penjagaanak.core.data.local.ProfileStore
+import id.penjagaanak.core.data.policy.ChildPolicyRepository
+import id.penjagaanak.core.data.policy.strictestRules
+import id.penjagaanak.core.policy.PolicyRules
+import id.penjagaanak.core.policy.TimeGrant
 import id.penjagaanak.core.data.usage.UsageTracker
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -21,6 +26,14 @@ import kotlinx.coroutines.launch
 /** Status tombol "Minta tambahan waktu". */
 enum class RequestState { IDLE, SENDING, SENT, NOT_PAIRED, OFFLINE, FAILED }
 
+/**
+ * Asal aturan yang berlaku di perangkat ini.
+ *
+ * `LocalDefault` berarti launcher memakai daftar awal bawaan karena aturan dari
+ * orang tua belum pernah diterima — bukan berarti "tidak ada aturan".
+ */
+enum class PolicySource { Unknown, Server, OfflineCache, LocalDefault }
+
 data class LauncherUiState(
     val childName: String? = null,
     val dateLabel: String = "",
@@ -30,6 +43,13 @@ data class LauncherUiState(
     val requestState: RequestState = RequestState.IDLE,
     /** Terisi bila aplikasi belum pernah memuat daftar (mis. izin tidak ada). */
     val appsLoadFailed: Boolean = false,
+    /**
+     * Asal aturan yang sedang dipakai. Ditampilkan kepada orang tua agar tidak
+     * mengira aturan dari server sudah berlaku padahal belum pernah diterima.
+     */
+    val policySource: PolicySource = PolicySource.Unknown,
+    /** Versi aturan dari server; 0 = belum pernah menerima. */
+    val policyVersion: Int = 0,
 ) {
     val remainingMs: Long get() = (dailyLimitMs - usageTodayMs).coerceAtLeast(0)
 
@@ -53,20 +73,61 @@ class LauncherViewModel @Inject constructor(
     private val usageTracker: UsageTracker,
     private val profileStore: ProfileStore,
     private val requestRepository: ChildRequestRepository,
+    private val policyRepository: ChildPolicyRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LauncherUiState(dateLabel = todayLabel()))
     val state: StateFlow<LauncherUiState> = _state.asStateFlow()
 
+    /** Aturan yang sedang berlaku. Awalnya paling ketat sampai server menjawab. */
+    private var rules: PolicyRules = strictestRules()
+    private var grants: List<TimeGrant> = emptyList()
+
     init {
-        loadApps()
         observeUsage()
         observeProfile()
+        loadPolicyThenApps()
+    }
+
+    /**
+     * Ambil aturan dari server, lalu saring aplikasi.
+     *
+     * Urutan ini penting: menyaring lebih dulu dengan aturan bawaan akan
+     * menampilkan aplikasi yang sebenarnya sudah diblokir orang tua, lalu
+     * menghilangkannya sekejap kemudian.
+     */
+    private fun loadPolicyThenApps() {
+        viewModelScope.launch {
+            when (val result = policyRepository.activePolicy(refresh = true)) {
+                is LoadResult.Success -> {
+                    rules = result.data.rules
+                    grants = result.data.grants
+                    _state.update {
+                        it.copy(
+                            policySource = if (result.data.isFromServer) {
+                                PolicySource.Server
+                            } else {
+                                PolicySource.OfflineCache
+                            },
+                            policyVersion = result.data.version,
+                        )
+                    }
+                }
+                is LoadResult.Failure -> {
+                    // Tidak ada aturan tepercaya: pakai daftar awal, dan katakan
+                    // terus terang bahwa sumbernya bukan dari orang tua.
+                    rules = LauncherFilter.defaultRules()
+                    grants = emptyList()
+                    _state.update { it.copy(policySource = PolicySource.LocalDefault) }
+                }
+            }
+            loadApps()
+        }
     }
 
     private fun loadApps() {
         val installed = appsReader.launchable()
-        val allowed = LauncherFilter.allowed(installed)
+        val allowed = LauncherFilter.allowed(installed, rules = rules, grants = grants)
         _state.update {
             it.copy(
                 apps = allowed,
@@ -112,10 +173,15 @@ class LauncherViewModel @Inject constructor(
         }
     }
 
-    /** Muat ulang setelah orang tua mengubah kebijakan (dipanggil saat resume). */
+    /**
+     * Muat ulang aturan lalu aplikasi (dipanggil saat resume).
+     *
+     * Orang tua bisa mengubah aturan kapan saja; tanpa memuat ulang, perubahan itu
+     * baru terlihat setelah aplikasi dibuka dari awal.
+     */
     fun refresh() {
-        loadApps()
         _state.update { it.copy(dateLabel = todayLabel()) }
+        loadPolicyThenApps()
     }
 
     private fun todayLabel(): String =

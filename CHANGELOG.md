@@ -5,6 +5,38 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Aturan orang tua kini benar-benar berlaku di HP anak** — sebelumnya tab Aplikasi
+  hanya menyimpan aturan ke server; launcher anak tetap memakai `STARTER_ALLOWLIST`
+  lokal sehingga perubahan orang tua tidak pernah sampai.
+  - `ChildPolicyRepository`: tarik `/policy` → simpan ke Room → pakai simpanan
+    terakhir bila offline. Aturan tidak pernah "hilang" saat jaringan mati.
+  - `PolicyMapper`: pemetaan `/policy` → `PolicyRules` (aplikasi, kategori, jadwal,
+    izin sementara). Data tak jelas → **tutup**, bukan buka.
+  - `PolicySnapshotCodec`: serialisasi snapshot yang bentuknya stabil; JSON rusak
+    menghasilkan `null` (pemakaian aturan paling ketat), bukan aturan kosong.
+  - `DeviceSessionStore`: token perangkat terenkripsi + `child_id`, terpisah dari
+    sesi orang tua. `AuthInterceptor` mengirim token mana pun yang tersedia.
+  - Launcher memuat aturan **sebelum** menyaring aplikasi, dan memuat ulang setiap
+    layar kembali aktif (`LifecycleResumeEffect`) — perubahan orang tua terlihat
+    tanpa membuka ulang aplikasi.
+  - `LauncherFilter.allowed()` menerima `grants` sehingga "Izinkan 15 mnt" membuka
+    aplikasi yang diblokir sampai waktunya habis.
+- **`network_security_config` untuk app anak** — sebelumnya hanya ada di app orang
+  tua, sehingga permintaan HTTP ke host uji lokal selalu gagal. Build release tetap
+  wajib HTTPS.
+- **19 unit test baru**: pemetaan policy 13, codec snapshot 8, aturan launcher 8.
+
+### Fixed
+- **Profil usia `sd_akhir` membuka SEMUA aplikasi** — `PolicyEngine` mengembalikan
+  ALLOW untuk aplikasi tanpa aturan bila profil `SD_AKHIR`, sehingga HP anak
+  menampilkan Chrome, Play Store, dan Settings meski orang tua hanya mengizinkan
+  dua aplikasi. Bertentangan dengan ADR-002 ("default allowlist: semua terblokir").
+  Default kini **selalu BLOCK** untuk kedua profil. Ditemukan lewat verifikasi
+  emulator, bukan lewat test — test lama justru mengunci perilaku yang salah.
+- **`child_id` perangkat diurai dari JWT** — token yang bukan JWT (mis. token uji)
+  membuat perangkat dianggap belum pairing. `child_id` kini disimpan eksplisit saat
+  pairing, tidak bergantung pada bentuk token.
+
 - **Tab Aplikasi orang tua** (`app-parent`) — tempat orang tua mengubah allowlist yang
   dipakai launcher anak (ADR-002):
   - `AppsViewModel` + `AppsScreen`: permintaan izin dari anak (bisa diputuskan di sini

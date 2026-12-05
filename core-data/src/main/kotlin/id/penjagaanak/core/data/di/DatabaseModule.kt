@@ -12,6 +12,8 @@ import id.penjagaanak.core.data.local.EventQueueDao
 import id.penjagaanak.core.data.local.PenjagaDatabase
 import id.penjagaanak.core.data.local.PolicySnapshotDao
 import id.penjagaanak.core.data.local.DataStoreProfileStore
+import id.penjagaanak.core.data.local.DeviceSessionStore
+import id.penjagaanak.core.data.local.EncryptedDeviceSessionStore
 import id.penjagaanak.core.data.local.EncryptedSessionStore
 import id.penjagaanak.core.data.local.SessionStore
 import id.penjagaanak.core.data.local.ProfileStore
@@ -41,4 +43,9 @@ object DatabaseModule {
     @Singleton
     fun provideSessionStore(@ApplicationContext context: Context): SessionStore =
         EncryptedSessionStore(context)
+
+    @Provides
+    @Singleton
+    fun provideDeviceSessionStore(@ApplicationContext context: Context): DeviceSessionStore =
+        EncryptedDeviceSessionStore(context)
 }

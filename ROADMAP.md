@@ -57,23 +57,26 @@
 > nilai bawaan, dan pemakaian baru dihitung dari laporan manual — belum dari UsageStats.
 
 ### Fase 2 — Kontrol Aplikasi
-- [ ] PolicyEngine + unit test ≥ 90% *(engine + 21 test sudah ada, cakupan 92%)*
+- [x] PolicyEngine + unit test ≥ 90% *(22 test, cakupan 93,2%)*
 - [x] Tab Aplikasi orang tua: izin/blokir per aplikasi (`PUT /policy/app-rules`)
-- [ ] Aturan aplikasi berlaku < 10 detik (online)
-- [ ] Offline tetap menegakkan snapshot terakhir
+- [x] Perangkat anak menarik `/policy` dan memakai aturannya *(diverifikasi di emulator:
+      ubah aturan di server → aplikasi di HP anak berubah tanpa membuka ulang app)*
+- [x] Offline tetap menegakkan snapshot terakhir *(Room `policy_snapshot`)*
+- [ ] Aturan aplikasi berlaku < 10 detik (online) — saat ini berlaku pada resume
 - [ ] Layar blokir ramah anak
 
-> **Celah yang harus ditutup agar Fase 2 benar-benar berfungsi:**
-> 1. **Perangkat anak belum menarik `/policy`** — launcher masih memakai
->    `STARTER_ALLOWLIST` lokal, jadi aturan yang disimpan orang tua belum sampai.
->    Ini yang membuat teks tab Aplikasi harus menyatakan batasnya.
-> 2. **Belum ada layar masuk orang tua** — `SessionStore` sudah terenkripsi dan
->    `AuthInterceptor` sudah mengirim token, tetapi belum ada UI yang mengisi token
->    dari Supabase Auth. Saat ini token hanya terisi lewat alat verifikasi.
-> 3. **Pairing perangkat** (Fase 1) adalah prasyarat nomor 1 dan 2.
-> 4. Endpoint backend sudah lengkap (`policy`, `policy-app-rules`,
->    `access-requests`, `reports-daily`) tetapi **belum di-deploy/diuji** ke Supabase
->    nyata; verifikasi sejauh ini memakai server tiruan + pemeriksaan sintaks.
+> **Celah yang masih terbuka:**
+> 1. **Belum ada layar masuk orang tua** — `SessionStore` terenkripsi dan
+>    `AuthInterceptor` mengirim token, tetapi belum ada UI yang mengisi token dari
+>    Supabase Auth. Token saat ini hanya terisi lewat alat verifikasi.
+> 2. **Belum ada UI pairing di app anak** — `pair-redeem` sudah ada di backend dan
+>    `DeviceSessionStore` sudah menyimpan token, tetapi belum ada layar untuk
+>    memasukkan 6 digit kode. Tanpa itu, pairing harus lewat alat verifikasi.
+> 3. **Belum ada UI buat kode pairing di app orang tua** (`pair-create`).
+> 4. Endpoint backend lengkap tetapi **belum di-deploy/diuji** ke Supabase nyata;
+>    verifikasi memakai server tiruan + pemeriksaan sintaks Edge Function.
+> 5. Perubahan aturan baru berlaku saat launcher kembali aktif, belum ada push
+>    (< 10 detik). Butuh FCM atau polling periodik.
 
 ### Fase 3 — Izin & Jadwal
 - [ ] Permintaan izin end-to-end
