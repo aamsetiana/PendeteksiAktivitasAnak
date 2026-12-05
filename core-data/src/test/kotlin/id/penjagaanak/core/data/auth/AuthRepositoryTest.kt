@@ -1,5 +1,7 @@
 package id.penjagaanak.core.data.auth
 
+import id.penjagaanak.core.data.local.ParentProfile
+import id.penjagaanak.core.data.local.ProfileStore
 import id.penjagaanak.core.data.local.SessionStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,11 +57,32 @@ class AuthRepositoryTest {
         }
     }
 
+    /** Profil anak di memori; dipakai memastikan "Keluar" tidak menyisakan data. */
+    private class FakeProfileStore : ProfileStore {
+        var stored = ParentProfile()
+        override val profile: Flow<ParentProfile> = MutableStateFlow(stored)
+
+        override suspend fun setDisplayName(name: String?) {
+            stored = stored.copy(displayName = name)
+        }
+
+        override suspend fun setChild(childId: String?, childName: String?) {
+            stored = stored.copy(childId = childId, childName = childName)
+        }
+
+        override suspend fun clear() {
+            stored = ParentProfile()
+        }
+    }
+
+    private lateinit var profileStore: FakeProfileStore
+
     @Before
     fun siapkan() {
         server = MockWebServer()
         server.start()
         store = FakeSessionStore()
+        profileStore = FakeProfileStore()
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
         val api = Retrofit.Builder()
             .baseUrl(server.url("/"))
@@ -69,7 +92,7 @@ class AuthRepositoryTest {
             .create(SupabaseAuthApi::class.java)
         // Unit test tidak membawa anon key sungguhan; tanpa ini semua test login
         // akan berhenti di "belum dikonfigurasi".
-        repository = DefaultAuthRepository(api, store, json, isConfigured = { true })
+        repository = DefaultAuthRepository(api, store, profileStore, json, isConfigured = { true })
         apiTersedia = api
     }
 
@@ -299,10 +322,25 @@ class AuthRepositoryTest {
     }
 
     @Test
+    fun `keluar juga menghapus profil anak lokal`() = runTest {
+        store.setSession(AuthSession("token", "r", 0))
+        profileStore.setChild("child-1", "Aisyah")
+
+        repository.signOut()
+
+        // Tanpa ini, orang tua berikutnya yang masuk di perangkat yang sama melihat
+        // nama anak dan status "terhubung" milik akun sebelumnya — data orang lain
+        // yang tampil sebagai miliknya.
+        assertNull(profileStore.stored.childId)
+        assertNull(profileStore.stored.childName)
+    }
+
+    @Test
     fun `tanpa anon key dijelaskan sebagai belum dikonfigurasi`() = runTest {
         val belumDiatur = DefaultAuthRepository(
             apiTersedia,
             store,
+            profileStore,
             Json { ignoreUnknownKeys = true },
             isConfigured = { false },
         )

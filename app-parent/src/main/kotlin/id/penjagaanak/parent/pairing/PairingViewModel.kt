@@ -66,7 +66,23 @@ class PairingViewModel @Inject constructor(
      */
     private var countdownJob: Job? = null
 
-    init {
+    /**
+     * Apakah daftar anak perlu dimuat ulang.
+     *
+     * Diset lagi setelah "Keluar" karena state sudah dikosongkan. Tanpa ini,
+     * orang tua berikutnya melihat layar kosong tanpa pernah memuat datanya.
+     */
+    private var needsReload = true
+
+    /**
+     * Muat data saat layar tampil.
+     *
+     * Dipanggil layar (bukan dari `init`) supaya daftar anak diambil saat tab ini
+     * benar-benar dibuka, dan diambil ulang setelah "Keluar" mengosongkan state.
+     */
+    fun ensureLoaded() {
+        if (!needsReload) return
+        needsReload = false
         loadChildren()
     }
 
@@ -171,9 +187,16 @@ class PairingViewModel @Inject constructor(
      * terhapus. Sebelumnya fungsi ini meluncurkan coroutine tanpa ditunggu,
      * sehingga `MainActivity` sempat membaca sesi yang masih ada dan langsung
      * memantulkan pengguna kembali ke Beranda.
+     *
+     * State layar ikut dikosongkan: ViewModel ini hidup selama Activity, jadi
+     * tanpa pengosongan, orang tua berikutnya melihat daftar anak dan kode pairing
+     * milik akun sebelumnya.
      */
     suspend fun signOut() {
         authRepository.signOut()
+        countdownJob?.cancel()
+        needsReload = true
+        _state.value = PairingUiState()
     }
 
     private fun remainingSeconds(code: PairingCode): Long {

@@ -1,5 +1,6 @@
 package id.penjagaanak.core.data.auth
 
+import id.penjagaanak.core.data.local.ProfileStore
 import id.penjagaanak.core.data.local.SessionStore
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,6 +54,7 @@ interface AuthRepository {
 class DefaultAuthRepository @Inject constructor(
     private val api: SupabaseAuthApi,
     private val sessionStore: SessionStore,
+    private val profileStore: ProfileStore,
     private val json: Json,
 ) : AuthRepository {
 
@@ -73,9 +75,10 @@ class DefaultAuthRepository @Inject constructor(
     internal constructor(
         api: SupabaseAuthApi,
         sessionStore: SessionStore,
+        profileStore: ProfileStore,
         json: Json,
         isConfigured: () -> Boolean,
-    ) : this(api, sessionStore, json) {
+    ) : this(api, sessionStore, profileStore, json) {
         this.isConfigured = isConfigured
     }
 
@@ -156,6 +159,10 @@ class DefaultAuthRepository @Inject constructor(
 
     override suspend fun signOut() {
         sessionStore.clear()
+        // Profil anak lokal ikut dihapus. Tanpa ini, orang tua berikutnya yang
+        // masuk di perangkat yang sama melihat nama anak dan status "terhubung"
+        // milik akun sebelumnya — data orang lain yang tampil sebagai miliknya.
+        profileStore.clear()
     }
 
     private suspend fun store(response: AuthTokenResponse, fallback: String): AuthResult {

@@ -70,6 +70,12 @@ class AppsViewModel @Inject constructor(
 
     private fun onProfile(profile: ParentProfile) {
         val gantiAnak = profile.childId != _state.value.childId
+        // "Keluar" menghapus profil lokal; permintaan izin akun sebelumnya tidak
+        // boleh tetap tampil untuk orang tua berikutnya.
+        if (profile.childId.isNullOrBlank() && _state.value.childId != null) {
+            _state.value = AppsUiState()
+            return
+        }
         _state.update { it.copy(childId = profile.childId, childName = profile.childName) }
         if (gantiAnak) {
             val childId = profile.childId

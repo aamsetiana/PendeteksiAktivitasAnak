@@ -25,13 +25,19 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 - **`GET/POST /children`** (Edge Function `children`) — profil anak, keluarga dibuat
   otomatis saat anak pertama ditambahkan. Tanpa ini alur pairing buntu: kode pairing
   butuh `child_id`, dan tidak ada cara membuatnya dari aplikasi.
+- **"Keluar" tidak lagi menyisakan data akun sebelumnya** — `signOut()` menghapus
+  sesi tetapi dulu **tidak** menghapus profil anak lokal, dan ViewModel yang hidup
+  selama Activity (`HomeViewModel`, `AppsViewModel`, `PairingViewModel`) masih
+  menyimpan nama anak, kode pairing, serta permintaan izin. Orang tua berikutnya
+  yang masuk di perangkat yang sama melihat data milik akun sebelumnya. Profil lokal
+  kini ikut dihapus, dan layar mengosongkan state-nya saat profil hilang.
 - **`BlockScreen` menerima `title` wajib** — sebelumnya judulnya selalu "Waktu
   bermain habis" padahal aplikasi bisa diblokir karena aturan orang tua atau jadwal.
   Layar blokir belum dipasang di app anak (Fase 2), tetapi parameter wajib ini
   mencegah layar blokir pertama tampil dengan sebab yang salah.
-- **71 unit test baru**: `AuthRepository` 16, `AuthSession` 8, `ChildPairingRepository`
+- **76 unit test baru**: `AuthRepository` 17, `AuthSession` 8, `ChildPairingRepository`
   8, `ParentPairingRepository` 12, format hitung mundur pairing 7, `SignInViewModel`
-  10, `ChildPairingViewModel` 6, `HomeUiState` 4. Total **187 test**.
+  10, `ChildPairingViewModel` 6, `HomeUiState` 4, `HomeViewModel` 4. Total **192 test**.
 
 - **Aturan orang tua kini benar-benar berlaku di HP anak** — sebelumnya tab Aplikasi
   hanya menyimpan aturan ke server; launcher anak tetap memakai `STARTER_ALLOWLIST`

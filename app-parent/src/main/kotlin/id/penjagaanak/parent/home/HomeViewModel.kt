@@ -87,12 +87,24 @@ class HomeViewModel @Inject constructor(
 
     private fun onProfile(profile: ParentProfile) {
         val wasPaired = _state.value.isPaired
+        // Anak yang dipilih bisa hilang karena "Keluar" (profil lokal dihapus).
+        // Data akun sebelumnya harus dibuang, bukan dibiarkan tampil: orang tua
+        // berikutnya akan melihat permintaan izin dan aktivitas milik akun lain.
+        val signedOut = profile.childId.isNullOrBlank() && _state.value.childId != null
         _state.update {
-            it.copy(
-                greetingName = profile.displayName,
-                childId = profile.childId,
-                isPaired = profile.isPaired,
-            )
+            if (signedOut) {
+                HomeUiState(greetingName = profile.displayName)
+            } else {
+                it.copy(
+                    greetingName = profile.displayName,
+                    childId = profile.childId,
+                    isPaired = profile.isPaired,
+                )
+            }
+        }
+        if (signedOut) {
+            lastLoadedChildId = null
+            return
         }
         // Muat aktivitas bila baru saja terhubung atau ID anak berubah.
         if (profile.isPaired && (!wasPaired || profile.childId != lastLoadedChildId)) {
