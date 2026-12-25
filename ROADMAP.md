@@ -43,24 +43,44 @@
 - [ ] Dokumen (PRD, API, DATABASE, dll.) tersedia
 
 ### Fase 1 — Pairing & Pantau
-- [ ] Pairing + token perangkat
-- [ ] Foreground service & reboot restore
-- [ ] UsageStats → event < 5 menit (online)
-- [ ] Dashboard dasar menampilkan durasi
+- [x] Pairing + token perangkat *(diverifikasi di emulator: kode 6 angka →
+      `POST /pair/redeem` → token perangkat tersimpan → `GET /policy` 200)*
+- [x] Foreground service & reboot restore — `MonitorService` (tipe `specialUse`,
+      notifikasi tetap) + `BootReceiver`. *(diverifikasi di emulator: layanan
+      `isForeground=true`, `dumpsys notification` memuat teks jujur "Mencatat
+      pemakaian aplikasi…"; setelah `adb reboot` logcat menunjukkan
+      `Background started FGS: Allowed … code:BOOT_COMPLETED` dan layanan hidup
+      kembali tanpa membuka launcher. Saat izin Akses penggunaan dicabut, teks
+      notifikasi berubah menjadi "Izin Akses penggunaan belum diberikan" —
+      bukan tetap mengklaim aktif.)*
+- [x] UsageStats → event < 5 menit (online) — `UsageStatsCollector` membaca
+      `UsageStatsManager` tiap 60 detik dan `EventUploader` mengirim antrian ke
+      `POST /events/batch`. *(diverifikasi di emulator dengan server uji lokal:
+      memakai Clock 30 detik → event `package_name=com.google.android.deskclock`,
+      `action="session"`, `duration_ms=29677` sampai ke server dalam < 1 menit;
+      `daily_usage` lokal terisi 4 baris dan antrian `sent=1`)*
+- [ ] Dashboard dasar menampilkan durasi *(tertahan di server: `usage_daily` diisi
+      cron hanya untuk **hari kemarin**, sedangkan Beranda meminta **hari ini** —
+      lihat celah 9)*
 - [x] Layar Beranda orang tua (kerangka + data `/reports/daily` & `/access-requests`)
 - [x] Launcher anak: grid ikon asli + saringan allowlist (`PolicyEngine`)
-- [x] Pemakaian harian lokal (`daily_usage`) + kartu "Sisa waktu bermain"
+- [x] Pemakaian harian lokal (`daily_usage`) + kartu "Sisa waktu bermain" *(kini
+      diisi pemakaian nyata dari UsageStats, bukan lagi hanya ketukan ikon;
+      diverifikasi di emulator: "2 menit / 1 jam" setelah Clock + Settings dipakai)*
 - [x] Tombol minta tambahan waktu → `POST /access-requests`
 
 > Yang sudah tercentang adalah **kerangka nyata dengan data asli**, bukan fitur penuh:
-> allowlist awal masih `STARTER_ALLOWLIST` (onboarding belum ada), batas harian masih
-> nilai bawaan, dan pemakaian baru dihitung dari laporan manual — belum dari UsageStats.
+> allowlist awal masih `STARTER_ALLOWLIST` untuk perangkat yang belum punya aturan,
+> batas harian masih nilai bawaan (belum dapat diatur orang tua), dan layar
+> onboarding izin sudah ada tetapi izin Aksesibilitas/Admin baru diminta di Fase 4–5.
 >
-> **Status ringkas (per commit `06a6b07`):** Fase 0 ~90%, Fase 1 selesai, Fase 2
-> hampir selesai (sisa: QR pairing, persetujuan privasi di server, deploy Supabase
-> nyata). Fase 3 sebagian: permintaan izin + reset harian sudah jalan; grant
-> kedaluwarsa, jadwal, dan batas harian yang dapat diatur belum. Fase 4–8 belum.
-> 268 unit test hijau, `automasi/check.sh` LULUS, CI GitHub Actions hijau.
+> **Status ringkas (setelah Paket A — UsageStats, layanan, event, onboarding,
+> grant kedaluwarsa):** Fase 0 ~90%, Fase 1 hampir selesai (sisa: laporan harian
+> hari berjalan di server, lihat celah 9), Fase 2 hampir selesai (sisa: QR pairing,
+> persetujuan privasi di server, deploy Supabase nyata). Fase 3 sebagian:
+> permintaan izin, reset harian, dan grant kedaluwarsa sudah jalan; jadwal
+> lintas tengah malam dan batas harian yang dapat diatur belum. Fase 4–8 belum.
+> 287 unit test hijau, `automasi/check.sh` LULUS.
 
 ### Fase 2 — Kontrol Aplikasi
 - [x] PolicyEngine + unit test ≥ 90% *(22 test, cakupan 93,2%)*
@@ -139,11 +159,20 @@
 >    jadi merah), `CODEOWNERS`, dan aturan di `KOLABORASI.md`. Kontributor dengan
 >    hak `write` secara teknis masih bisa push ke `main` — dilarang aturan, bukan
 >    mesin.
+> 9. **Laporan harian orang tua belum memuat hari berjalan.** `job_aggregate_usage_daily`
+>    hanya meringkas event **hari kemarin** (dijalankan 01:00 WIB), sedangkan
+>    `HomeViewModel` meminta `GET /reports/daily` untuk **hari ini**. Akibatnya
+>    "Aktivitas hari ini" di HP orang tua tetap kosong sepanjang hari meskipun
+>    event sudah masuk `app_events` (FR-04 AC1/AC2). Ini wilayah server
+>    (`supabase/`), jadi belum diubah di paket ini.
 
 ### Fase 3 — Izin & Jadwal
 - [x] Permintaan izin end-to-end *(dipindah ke Fase 2 — sudah jalan)*
-- [ ] Grant kedaluwarsa otomatis *(grant dihapus saat aturan dimuat ulang, tetapi
-      belum ada yang mengunci aplikasi tepat saat grant habis di tengah sesi)*
+- [x] Grant kedaluwarsa otomatis — `LauncherViewModel` memakai satu sumber waktu
+      (`UsageClock`) untuk semua evaluasi dan menjadwalkan penyaringan ulang tepat
+      saat grant terdekat habis, tanpa menunggu `/policy` berikutnya; penegakan
+      tetap terjadi saat ikon ditekan sehingga daftar ikon basi pun tidak membuka
+      aplikasi. *(5 unit test dengan waktu virtual)*
 - [ ] Jadwal lintas tengah malam benar
 - [x] Reset hitungan harian pada tengah malam (zona waktu perangkat) — FR-09 AC2
 - [ ] Batas harian yang **dapat diatur orang tua** (`daily_limit_min` masih

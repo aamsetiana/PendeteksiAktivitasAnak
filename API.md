@@ -242,7 +242,7 @@ Aturan:
   "device_id": "uuid",
   "policy_version": 42,
   "events": [
-    { "event_id": "uuid", "ts": "2026-12-01T09:00:00Z", "type": "app", "package": "com.game.x", "duration_ms": 120000 },
+    { "event_id": "uuid", "ts": "2026-12-01T09:00:00Z", "type": "app", "package_name": "com.game.x", "action": "session", "duration_ms": 120000 },
     { "event_id": "uuid", "ts": "2026-12-01T09:05:00Z", "type": "web", "domain": "contoh.com", "action": "block" }
   ]
 }
@@ -251,7 +251,16 @@ Aturan:
 ```json
 { "accepted": 2, "duplicates": 0, "policy_version": 42 }
 ```
-**aturan:** dedup via `event_id` (`on conflict do nothing`). Jika `policy_version` respons > milik agent → tarik `/policy`.
+**aturan:**
+- dedup via `event_id` (`on conflict do nothing`). Jika `policy_version` respons > milik agent → tarik `/policy`.
+- Identitas perangkat diambil dari **token**, bukan dari `device_id` di body.
+- Nama paket memakai field `package_name` (bukan `package`) — sama dengan kolom
+  `app_events.package_name` yang dibaca `events-batch`.
+- Untuk `type = "app"`, `action` berisi `"session"`: satu baris mewakili **satu
+  sesi** dengan durasinya, dan `job_aggregate_usage_daily` menjumlahkan
+  `duration_ms` per paket. Nilai `"open"`/`"close"` akan membuat pembaca laporan
+  mengira itu hitungan pembukaan aplikasi.
+- `duration_ms` wajib untuk `type = "app"`; bila tidak ada, server menyimpan `0`.
 
 ### POST `/heartbeat`
 ```json

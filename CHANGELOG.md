@@ -5,6 +5,51 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Pencatatan pemakaian nyata lewat `UsageStatsManager` (FR-04)** — sebelumnya
+  satu-satunya sumber pemakaian adalah ketukan ikon di launcher, sehingga waktu
+  anak di dalam aplikasi lain tidak pernah terhitung: "waktu bermain terpakai"
+  selalu jauh di bawah kenyataan dan batas waktu tidak pernah tercapai.
+  - `UsageSessionMath` (murni, 13 test) mengubah event foreground/background
+    menjadi sesi lalu memotongnya per jendela polling dan per hari lokal. Sesi
+    yang masih berjalan dihitung sampai waktu pembacaan; event background tanpa
+    pasangan foreground diabaikan karena durasinya tidak bisa diketahui (Larangan
+    L8). Sesi yang menyeberang tengah malam dipecah ke dua hari.
+  - `DefaultUsageStatsCollector` membaca `UsageStatsManager` sejak titik akhir
+    pembacaan terakhir (`UsageCursorStore`, SharedPreferences) dan menulis ke
+    `daily_usage` + antrian `app_events` sekaligus. Titik akhir baru maju setelah
+    pencatatan berhasil, jadi proses yang mati di tengah jalan tidak menghilangkan
+    pemakaian. Tanpa izin Akses penggunaan, kolektor mengembalikan
+    `CollectResult.NoPermission` — bukan `0 menit` (Larangan L8).
+  - Waktu memakai launcher sendiri tidak dihitung sebagai waktu bermain.
+- **Layanan latar depan + pemulihan setelah reboot** — launcher hanya hidup saat
+  anak di layar utama, sedangkan pemakaian sebenarnya terjadi di aplikasi lain.
+  `MonitorService` (foreground service, tipe `specialUse`) membaca pemakaian dan
+  mengirim antrian event tiap 60 detik; `BootReceiver` menjalankannya kembali
+  setelah `BOOT_COMPLETED`/`MY_PACKAGE_REPLACED` supaya mematikan HP bukan jalan
+  pintas menghentikan pencatatan. Notifikasi tetap ada sesuai RANCANGAN §1.3
+  (transparansi) dan menyebut "izin belum diberikan" apa adanya bila memang belum.
+- **Pengiriman event ke `POST /events/batch`** — `EventUploader`
+  (`DefaultEventUploader`) mengirim batch maksimal 200 event, hanya menandai
+  terkirim setelah server menjawab 2xx (at-least-once; server dedup lewat
+  `event_id`), menyegarkan token perangkat lebih dulu, dan membaca
+  `applied_policy_version` dari `policy_snapshot`. Dipanggil dari
+  `MonitorService` (tiap 60 detik, memenuhi FR-04 AC2 "< 5 menit") dan dari
+  `EventUploadWorker` sebagai jaring pengaman bila layanan dimatikan sistem.
+- **Layar onboarding izin (FR-03)** — meminta izin yang **benar-benar dipakai**
+  saat ini: Akses penggunaan (wajib — tanpa itu durasi tidak bisa diukur),
+  Notifikasi, dan Optimasi baterai (keduanya opsional). Aksesibilitas dan
+  Administrator perangkat sengaja belum dicantumkan: meminta izin sensitif
+  sebelum fiturnya ada melanggar Larangan L8 dan prinsip hak akses minimal.
+  Keadaan izin dibaca ulang saat layar kembali aktif, jadi centangnya langsung
+  berubah setelah orang tua kembali dari Pengaturan sistem. "Lanjut tanpa izin"
+  disimpan (`OnboardingStore`) agar layar tidak muncul terus-menerus.
+- **Grant izin sementara berakhir tepat waktu (FR-07 AC3)** — sebelumnya grant
+  baru disaring saat `/policy` dijawab server, sehingga bila jaringan putus
+  aplikasi yang izinnya sudah habis tetap bisa dibuka melewati batas yang
+  diberikan orang tua. `LauncherViewModel` kini memakai satu sumber waktu
+  (`UsageClock`) untuk semua evaluasi aturan dan menjadwalkan penyaringan ulang
+  tepat saat grant terdekat habis — tanpa menunggu polling. Penegakan tetap
+  terjadi saat ikon ditekan, jadi daftar ikon yang basi pun tidak membuka aplikasi.
 - **Alur kerja 2 orang dengan gerbang konfirmasi** — `KOLABORASI.md` menetapkan
   kepemilikan file (bukan fase), paket kerja kontributor (agen anak) dan pemilik
   (orang tua + server), serta definisi "disetujui". Ditambah pengganti mekanis
@@ -75,6 +120,19 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   *(diverifikasi di emulator: `PUT /policy/app-rules` → ikon hilang dalam 6,2 detik)*
 
 ### Fixed
+- **Event aplikasi tidak pernah sampai ke server karena nama field salah** —
+  `EventItem.packageName` terserialisasi sebagai `packageName`, sedangkan Edge
+  Function `events-batch` membaca `package_name` dan kolomnya bernama
+  `package_name`. Server menerima `undefined` dan insert gagal. Kini memakai
+  `@SerialName("package_name")`, dan `API.md` §3 diperbaiki (dokumen sebelumnya
+  menulis `"package"`). Dijaga oleh `EventsBatchSerializationTest` yang memeriksa
+  JSON sungguhan — bukan field Kotlin, karena di memori bug ini tidak terlihat.
+- **Potongan pemakaian kemarin tercatat di hari ini** — `UsageTracker.recordUsage`
+  menurunkan hari dari waktu akhir potongan, padahal sesi yang menyeberang tengah
+  malam sudah dipecah dua oleh `UsageSessionMath`. Potongan kemarin berakhir tepat
+  di tengah malam (= awal hari ini), sehingga 30 detik milik kemarin muncul sebagai
+  pemakaian hari ini dan "waktu bermain" langsung terpakai padahal harinya baru
+  mulai. `recordUsage` kini menerima `day` dari pemanggil.
 - **Kartu Beranda tetap hijau "Anak Anda terlindungi" padahal HP anak berhenti
   melapor** — `LastSeenFormat.isStale()` sudah ditulis (ambang 45 menit, sama
   dengan cron server) tetapi tidak pernah dipakai. Perangkat yang mati atau
