@@ -1,5 +1,6 @@
 package id.penjagaanak.child.launcher
 
+import id.penjagaanak.child.FakeUsageClock
 import id.penjagaanak.core.data.heartbeat.DeviceHeartbeat
 import id.penjagaanak.core.data.heartbeat.HeartbeatResult
 import id.penjagaanak.core.data.home.ChildRequestRepository
@@ -53,6 +54,12 @@ class LauncherHeartbeatTest {
         override fun todayTotal(): Flow<Long> = flowOf(0L)
         override fun todayByApp(): Flow<List<AppUsageToday>> = flowOf(emptyList())
         override suspend fun reportForeground(packageName: String, nowMs: Long) = Unit
+        override suspend fun recordUsage(
+            packageName: String,
+            day: String,
+            durationMs: Long,
+            nowMs: Long,
+        ) = Unit
     }
 
     private class FakeProfile : ProfileStore {
@@ -124,6 +131,7 @@ class LauncherHeartbeatTest {
         policyRepository = policy,
         pairingRepository = FakePairing(),
         heartbeat = heartbeat,
+        clock = FakeUsageClock(),
     )
 
     @Test

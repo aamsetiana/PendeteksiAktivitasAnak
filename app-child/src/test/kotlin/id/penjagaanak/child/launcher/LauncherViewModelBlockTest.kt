@@ -1,5 +1,6 @@
 package id.penjagaanak.child.launcher
 
+import id.penjagaanak.child.FakeUsageClock
 import id.penjagaanak.core.data.heartbeat.DeviceHeartbeat
 import id.penjagaanak.core.data.heartbeat.HeartbeatResult
 import id.penjagaanak.core.data.home.ChildRequestRepository
@@ -60,6 +61,12 @@ class LauncherViewModelBlockTest {
         override fun todayTotal(): Flow<Long> = flowOf(0L)
         override fun todayByApp(): Flow<List<AppUsageToday>> = flowOf(emptyList())
         override suspend fun reportForeground(packageName: String, nowMs: Long) = Unit
+        override suspend fun recordUsage(
+            packageName: String,
+            day: String,
+            durationMs: Long,
+            nowMs: Long,
+        ) = Unit
     }
 
     private class FakeProfile : ProfileStore {
@@ -115,15 +122,17 @@ class LauncherViewModelBlockTest {
         override suspend fun send(): HeartbeatResult = HeartbeatResult.Throttled
     }
 
-    private fun buatViewModel(policy: FakePolicy) = LauncherViewModel(
-        appsReader = FakeApps(),
-        usageTracker = FakeUsage(),
-        profileStore = FakeProfile(),
-        requestRepository = FakeRequests(),
-        policyRepository = policy,
-        pairingRepository = FakePairing(),
-        heartbeat = FakeHeartbeat(),
-    )
+    private fun buatViewModel(policy: FakePolicy, clock: FakeUsageClock = FakeUsageClock()) =
+        LauncherViewModel(
+            appsReader = FakeApps(),
+            usageTracker = FakeUsage(),
+            profileStore = FakeProfile(),
+            requestRepository = FakeRequests(),
+            policyRepository = policy,
+            pairingRepository = FakePairing(),
+            heartbeat = FakeHeartbeat(),
+            clock = clock,
+        )
 
     @Test
     fun `aplikasi terkunci menampilkan layar blokir dengan sebab sebenarnya`() = runTest {
