@@ -160,11 +160,14 @@
 >    notifikasi. Kartu Beranda berubah menjadi "HP anak belum melapor lagi"
 >    setelah 45 menit tanpa laporan, tetapi belum ada alert/push ke HP orang tua
 >    (FR-12 AC2) — itu butuh FCM yang belum ada.
-> 8. **Gerbang konfirmasi belum terkunci mesin.** Branch protection butuh GitHub
->    Pro atau repo publik; keduanya belum. Yang ada: `pr-only.yml` (pelanggaran
->    jadi merah), `CODEOWNERS`, dan aturan di `KOLABORASI.md`. Kontributor dengan
->    hak `write` secara teknis masih bisa push ke `main` — dilarang aturan, bukan
->    mesin.
+> 8. **Gerbang konfirmasi belum terkunci mesin.** Repo kini **publik**, sehingga
+>    branch protection sudah tersedia di paket gratis GitHub — tetapi belum
+>    dipasang (diverifikasi: `GET /branches/main/protection` → 404 "Branch not
+>    protected"). Yang berjalan sekarang: `pr-only.yml` (pelanggaran jadi merah),
+>    `CODEOWNERS`, dan aturan di `KOLABORASI.md`. Kontributor dengan hak `write`
+>    secara teknis masih bisa push ke `main` — dilarang aturan, bukan mesin.
+>    *Catatan: beberapa dokumen lain masih menyebut "repo private"; itu keadaan
+>    saat ditulis.*
 > 9. **Laporan harian kini memuat hari berjalan, tetapi hitung ulang dibatasi
 >    retensi event mentah.** `events-batch` memanggil `aggregate_usage_range`
 >    untuk rentang hari di batch (maksimal 7 hari ke belakang), dan cron
