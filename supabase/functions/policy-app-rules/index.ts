@@ -8,6 +8,11 @@ import { getClaims, serviceClient } from "../_shared/auth.ts";
 
 const VALID_STATUS = new Set(["allowed", "blocked", "pending", "limited"]);
 
+// Batas atas 24 jam. Nilai di luar itu pasti salah ketik (mis. 600 menit
+// dimaksudkan 60) dan akan mengunci aplikasi sepanjang hari tanpa orang tua
+// sadar — lebih baik ditolak dengan pesan yang jelas.
+const MAX_LIMIT_MIN = 1440;
+
 type RuleUpdate = {
   package_name?: string;
   status?: string;
@@ -47,10 +52,18 @@ Deno.serve(async (req) => {
     if (!rule.status || !VALID_STATUS.has(rule.status)) {
       return error(400, "bad_request", `status tidak dikenal: ${rule.status}`);
     }
-    // Batas menit belum dapat diatur dari aplikasi; tolak agar tidak ada
-    // anggapan fitur yang belum ada.
-    if (rule.daily_limit_min !== undefined && rule.daily_limit_min !== null) {
-      return error(400, "not_implemented", "Batas menit per aplikasi belum didukung");
+
+    const batas = rule.daily_limit_min;
+    // Batas hanya bermakna untuk status `limited`. `allowed` + batas tidak akan
+    // pernah ditegakkan (`PolicyEngine` langsung ALLOW), dan `blocked` sudah
+    // tertutup tanpa perlu angka. Menyimpannya berarti menjanjikan fitur yang
+    // tidak berjalan (Larangan L8).
+    if (rule.status === "limited") {
+      if (typeof batas !== "number" || !Number.isInteger(batas) || batas < 1 || batas > MAX_LIMIT_MIN) {
+        return error(400, "bad_request", `daily_limit_min harus bilangan bulat 1..${MAX_LIMIT_MIN}`);
+      }
+    } else if (batas !== undefined && batas !== null) {
+      return error(400, "bad_request", "daily_limit_min hanya untuk status limited");
     }
   }
 
@@ -70,7 +83,10 @@ Deno.serve(async (req) => {
     child_id: childId,
     package_name: r.package_name!,
     status: r.status!,
-    daily_limit_min: null,
+    // Batas yang tersimpan ditulis apa adanya. `null` = tanpa batas; nilai
+    // `daily_limit_min` yang tidak dikirim berarti orang tua menghapus batasnya
+    // (mis. mengubah "dibatasi" menjadi "diizinkan"), bukan mempertahankannya.
+    daily_limit_min: r.daily_limit_min ?? null,
   }));
 
   const { error: upsertError } = await db

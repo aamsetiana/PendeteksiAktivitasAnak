@@ -81,7 +81,7 @@ ternyata butuh, ajukan ke Pemilik (§3).
 |---|---|---|
 | B1 | Edge function `schedules` + `ScheduleRepository` | `supabase/functions/schedules/` (baru), `core-data/.../schedule/` (baru) |
 | B2 | Tab Jadwal (sekarang masih `Placeholder`) | `app-parent/.../jadwal/` (baru), `MainActivity.kt` |
-| B3 | `daily_limit_min` diterima server (sekarang `not_implemented`) | `supabase/functions/policy-app-rules/index.ts`, UI tab Aplikasi |
+| B3 | ~~`daily_limit_min` diterima server~~ — **selesai**: batas per aplikasi diterima server (1..1440, hanya untuk `limited`) + dialog batas di tab Aplikasi | `supabase/functions/policy-app-rules/index.ts`, UI tab Aplikasi |
 | B4 | QR pairing | `app-parent/.../pairing/`, `core-data/.../pairing/` |
 | B5 | Persetujuan privasi dicatat di server (FR-01 AC2) | migrasi + `supabase/functions/` |
 | B6 | Perbarui `API.md`/`DATABASE.md`/`ROADMAP.md` | dokumen |

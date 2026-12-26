@@ -1,5 +1,6 @@
 package id.penjagaanak.core.ui.component
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,9 +24,14 @@ import id.penjagaanak.core.ui.theme.statusColors
  * Satu baris aturan aplikasi di tab Aplikasi.
  *
  * Memakai **sakelar**, bukan menu status, karena keputusan yang paling sering
- * diambil orang tua hanya dua: boleh atau tidak. Status `Dibatasi` tetap
- * ditampilkan sebagai keterangan — bukan sebagai pilihan yang belum bisa
- * diatur (`AppRuleStatus.Dibatasi` belum punya layar batas menit).
+ * diambil orang tua hanya dua: boleh atau tidak. Batas harian (`Dibatasi`)
+ * ditampilkan sebagai keterangan di bawah nama aplikasi; mengetuk keterangan
+ * itu membuka pengaturan batasnya.
+ *
+ * @param onClick aksi saat baris diketuk (mis. membuka dialog batas harian);
+ *   `null` = baris tidak bisa diketuk.
+ * @param noteEmphasis `true` untuk keterangan yang perlu perhatian (mis. aturan
+ *   yang belum pernah diatur), bukan sekadar informasi biasa.
  */
 @Composable
 fun AppRuleRow(
@@ -35,6 +41,8 @@ fun AppRuleRow(
     modifier: Modifier = Modifier,
     note: String? = null,
     enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    noteEmphasis: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -44,7 +52,25 @@ fun AppRuleRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppAvatar(label = appName, modifier = Modifier.size(40.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    if (onClick != null) {
+                        Modifier
+                            .clickable(enabled = enabled, onClick = onClick)
+                            .semantics {
+                                contentDescription = if (note != null) {
+                                    "$appName, $note. Ketuk untuk mengatur batas waktu."
+                                } else {
+                                    "$appName. Ketuk untuk mengatur batas waktu."
+                                }
+                            }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
             Text(
                 text = appName,
                 style = MaterialTheme.typography.titleSmall,
@@ -55,7 +81,7 @@ fun AppRuleRow(
             Text(
                 text = note ?: if (allowed) "Diizinkan" else "Diblokir",
                 style = MaterialTheme.typography.bodySmall,
-                color = if (note != null) {
+                color = if (noteEmphasis) {
                     statusColors.warning
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant

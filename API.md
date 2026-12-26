@@ -214,7 +214,8 @@ Mengubah aturan satu atau beberapa aplikasi. Dipakai tab **Aplikasi** di app ora
 ```json
 // Request — hanya aplikasi yang berubah (bukan seluruh daftar)
 [
-  { "package_name": "com.instagram.android", "status": "allowed", "daily_limit_min": null }
+  { "package_name": "com.instagram.android", "status": "allowed" },
+  { "package_name": "com.google.android.youtube", "status": "limited", "daily_limit_min": 60 }
 ]
 ```
 **Response 200** `{ "policy_version": 43 }`
@@ -222,7 +223,11 @@ Mengubah aturan satu atau beberapa aplikasi. Dipakai tab **Aplikasi** di app ora
 Aturan:
 - `status` ∈ `allowed` | `blocked` | `pending` | `limited`. `pending` = "belum diatur".
 - Mengirim sebagian mencegah perubahan saling menimpa bila dua orang tua membuka layar bersamaan.
-- `daily_limit_min` **belum dapat diatur** dari aplikasi (layar batas menit menyusul di Fase 3); nilai `null` berarti tidak berubah.
+- **`daily_limit_min` adalah keadaan lengkap aturan satu paket**, bukan tambalan:
+  - wajib untuk `status = "limited"` — bilangan bulat 1..1440 (24 jam). `limited` tanpa angka, atau angka di luar rentang, ditolak `400 bad_request`;
+  - **dilarang** untuk `status` lain (`allowed`/`blocked`/`pending`) — membawanya ditolak `400 bad_request`. Alasannya: `allowed` langsung menghasilkan ALLOW di `PolicyEngine` sehingga batasnya tidak akan pernah ditegakkan, dan `blocked` sudah tertutup tanpa perlu angka;
+  - karena itu field yang **tidak dikirim** = tanpa batas (`null` di DB). Menghapus batas dilakukan dengan mengirim `status = "allowed"` tanpa `daily_limit_min` — bukan dengan mengirim `null` (klien memakai `explicitNulls = false`, jadi `null` tidak pernah sampai ke kabel).
+- Klien tidak boleh memakai jalur ini untuk "mengubah status tanpa menyentuh batas": setiap permintaan menetapkan keadaan lengkap paket itu (`app_rules.daily_limit_min` ditulis apa adanya).
 - Menaikkan `policy_version` anak sehingga perangkat menarik aturan baru (API.md §2).
 - Hanya pemilik keluarga; `403` bila bukan.
 

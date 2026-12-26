@@ -5,6 +5,28 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Batas harian per aplikasi kini dapat diatur orang tua (FR-09)** —
+  `daily_limit_min` sebelumnya ditolak server (`not_implemented`) dan launcher
+  memakai batas bawaan yang tidak pernah ditegakkan. Sekarang:
+  - `PUT /policy/app-rules` menerima `daily_limit_min` **hanya** untuk
+    `status = "limited"`, bilangan bulat 1..1440. Status lain yang membawanya
+    ditolak `400` karena `allowed` langsung menghasilkan ALLOW di `PolicyEngine`
+    (batasnya tidak akan pernah ditegakkan) dan `blocked` sudah tertutup tanpa
+    angka — menyimpannya berarti menjanjikan fitur yang tidak berjalan (Larangan
+    L8). `limited` tanpa angka juga ditolak.
+  - Karena klien memakai `explicitNulls = false`, payload diperlakukan sebagai
+    **keadaan lengkap satu paket**: field yang tidak dikirim = tanpa batas.
+    Menghapus batas = kirim `status = "allowed"` tanpa `daily_limit_min`.
+  - Tab **Aplikasi** mendapat dialog batas harian (pilihan cepat 15/30/60/120
+    menit + isian bebas), keterangan baris mengikuti desain ("Diizinkan · 1
+    jam/hari", "Diizinkan · tanpa batas", "Belum diatur"), dan batas dihapus saat
+    sakelar dimatikan. Perubahan optimistis: baris dikembalikan dan dialog tetap
+    terbuka bila server menolak, jadi daftar tidak pernah menampilkan batas yang
+    tidak tersimpan.
+  - `AppRulesRepository.setLimit` memvalidasi rentang sebelum memanggil server;
+    `setStatus(Dibatasi)` ditolak karena server menolak `limited` tanpa angka.
+  - 23 unit test baru (`AppRulesRepositoryTest` 8, `AppRuleUpdateSerializationTest`
+    2, `AppRuleNoteTest` 7, `AppsLimitViewModelTest` 6).
 - **Pencatatan pemakaian nyata lewat `UsageStatsManager` (FR-04)** — sebelumnya
   satu-satunya sumber pemakaian adalah ketukan ikon di launcher, sehingga waktu
   anak di dalam aplikasi lain tidak pernah terhitung: "waktu bermain terpakai"
