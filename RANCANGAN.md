@@ -415,7 +415,7 @@ create table alerts (
 | Job | Fungsi |
 |---|---|
 | Triger aturan | Setiap perubahan `app_rules`, `category_rules`, `web_rules`, `web_category_policy`, `schedules` → `policy_meta.version++` |
-| Agregasi harian | Ringkas event → `usage_daily` (tiap 01.00 lokal) |
+| Agregasi harian | Ringkas event → `usage_daily` (lihat `DATABASE.md` §6: langsung saat event masuk + tiap 15 menit, bukan lagi sekali sehari) |
 | Retensi | Hapus event > 7–30 hari, alert > 90 hari |
 | Heartbeat | Tandai device offline jika `last_seen` > ambang (mis. 45 menit) → buat alert |
 | Expiry | Tutup `access_requests` pending yang lewat TTL; hapus `time_grants` kedaluwarsa |

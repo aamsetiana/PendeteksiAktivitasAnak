@@ -71,6 +71,7 @@ class EventUploaderTest {
             action: String,
             durationMs: Long,
             tsEpochMs: Long,
+            localDay: String?,
         ) = Unit
 
         override suspend fun enqueueWeb(domain: String, action: String, tsEpochMs: Long) = Unit
@@ -149,6 +150,7 @@ class EventUploaderTest {
         action: String = "open",
         durationMs: Long = 120_000,
         ts: Long = 1_700_000_000_000L,
+        localDay: String? = null,
     ) = EventQueueEntity(
         eventId = id,
         tsEpochMs = ts,
@@ -156,6 +158,7 @@ class EventUploaderTest {
         target = target,
         action = action,
         durationMs = durationMs,
+        localDay = localDay,
     )
 
     private suspend fun uploader(
@@ -214,6 +217,32 @@ class EventUploaderTest {
         assertNull(item.domain)
         // timestamptz: harus ISO-8601, bukan angka epoch.
         assertTrue("ts harus ISO-8601, dapat: ${item.ts}", item.ts.startsWith("2023-11-14T"))
+    }
+
+    @Test
+    fun `tanggal lokal dari antrian diteruskan ke permintaan`() = runTest {
+        val api = FakeApi()
+        val queue = FakeQueue(listOf(event(id = "ev-1", localDay = "2026-12-26")))
+
+        uploader(queue, api, pairedStore()).uploadPending()
+
+        val item = requireNotNull(api.sent).events.single()
+        // Tanpa penerusan ini tanggal lokal hilang di lapisan uploader dan
+        // server kembali menebak hari memakai tanggal UTC.
+        assertEquals("2026-12-26", item.localDay)
+    }
+
+    @Test
+    fun `baris antrian lama tanpa tanggal lokal tetap terkirim`() = runTest {
+        val api = FakeApi()
+        val queue = FakeQueue(listOf(event(id = "ev-lama", localDay = null)))
+
+        val hasil = uploader(queue, api, pairedStore()).uploadPending()
+
+        // Baris dari versi sebelum kolom ini ada tidak boleh menghambat antrian:
+        // server memakai tanggal UTC sebagai perkiraan.
+        assertEquals(EventUploadResult.Sent(accepted = 1, duplicates = 0, policyVersion = 7), hasil)
+        assertNull(requireNotNull(api.sent).events.single().localDay)
     }
 
     @Test

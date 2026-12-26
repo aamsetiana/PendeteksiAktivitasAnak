@@ -10,7 +10,23 @@ import kotlinx.coroutines.flow.Flow
 /** Menyimpan event ke antrian lokal secara aman (dengan event_id unik). */
 interface EventRepository {
     fun pendingCount(): Flow<Int>
-    suspend fun enqueueApp(packageName: String, action: String, durationMs: Long, tsEpochMs: Long)
+
+    /**
+     * Antrikan satu sesi pemakaian aplikasi.
+     *
+     * @param localDay tanggal lokal perangkat (`YYYY-MM-DD`) saat pemakaian
+     *   terjadi. Diteruskan ke server agar laporan dikelompokkan memakai hari
+     *   **anak**, bukan tanggal UTC. `null` = tidak diketahui (server memakai
+     *   perkiraan UTC).
+     */
+    suspend fun enqueueApp(
+        packageName: String,
+        action: String,
+        durationMs: Long,
+        tsEpochMs: Long,
+        localDay: String? = null,
+    )
+
     suspend fun enqueueWeb(domain: String, action: String, tsEpochMs: Long)
     suspend fun pendingBatch(limit: Int = 200): List<EventQueueEntity>
     suspend fun markSent(ids: List<String>)
@@ -23,7 +39,13 @@ class RoomEventRepository @Inject constructor(
 
     override fun pendingCount(): Flow<Int> = dao.pendingCount()
 
-    override suspend fun enqueueApp(packageName: String, action: String, durationMs: Long, tsEpochMs: Long) {
+    override suspend fun enqueueApp(
+        packageName: String,
+        action: String,
+        durationMs: Long,
+        tsEpochMs: Long,
+        localDay: String?,
+    ) {
         dao.enqueue(
             EventQueueEntity(
                 eventId = UUID.randomUUID().toString(),
@@ -32,6 +54,7 @@ class RoomEventRepository @Inject constructor(
                 target = packageName,
                 action = action,
                 durationMs = durationMs,
+                localDay = localDay,
             ),
         )
     }

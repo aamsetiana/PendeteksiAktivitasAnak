@@ -59,9 +59,15 @@
       memakai Clock 30 detik → event `package_name=com.google.android.deskclock`,
       `action="session"`, `duration_ms=29677` sampai ke server dalam < 1 menit;
       `daily_usage` lokal terisi 4 baris dan antrian `sent=1`)*
-- [ ] Dashboard dasar menampilkan durasi *(tertahan di server: `usage_daily` diisi
-      cron hanya untuk **hari kemarin**, sedangkan Beranda meminta **hari ini** —
-      lihat celah 9)*
+- [x] Dashboard dasar menampilkan durasi — celah 9 ditutup: `events-batch` langsung
+      memanggil `aggregate_usage_range` setelah event tersimpan (jadi
+      `GET /reports/daily` untuk **hari berjalan** terisi dalam hitungan detik),
+      dan hari dikelompokkan memakai `app_events.local_day` yang dikirim perangkat
+      — bukan tanggal UTC. Cron `aggregate_usage_daily` (tiap 15 menit) +
+      `repair_usage_daily` (harian, 7 hari) menjadi jaring pengaman. *(diverifikasi
+      di Postgres lokal: event 02:00 WIB masuk ke tanggal lokal yang benar, baris
+      klien lama jatuh ke tanggal UTC, hitung ulang idempoten; belum diuji
+      end-to-end di Supabase nyata — lihat celah 1)*
 - [x] Layar Beranda orang tua (kerangka + data `/reports/daily` & `/access-requests`)
 - [x] Launcher anak: grid ikon asli + saringan allowlist (`PolicyEngine`)
 - [x] Pemakaian harian lokal (`daily_usage`) + kartu "Sisa waktu bermain" *(kini
@@ -75,12 +81,12 @@
 > onboarding izin sudah ada tetapi izin Aksesibilitas/Admin baru diminta di Fase 4–5.
 >
 > **Status ringkas (setelah Paket A — UsageStats, layanan, event, onboarding,
-> grant kedaluwarsa):** Fase 0 ~90%, Fase 1 hampir selesai (sisa: laporan harian
-> hari berjalan di server, lihat celah 9), Fase 2 hampir selesai (sisa: QR pairing,
+> grant kedaluwarsa — dan celah 9):** Fase 0 ~90%, Fase 1 selesai (termasuk
+> laporan harian hari berjalan), Fase 2 hampir selesai (sisa: QR pairing,
 > persetujuan privasi di server, deploy Supabase nyata). Fase 3 sebagian:
 > permintaan izin, reset harian, dan grant kedaluwarsa sudah jalan; jadwal
 > lintas tengah malam dan batas harian yang dapat diatur belum. Fase 4–8 belum.
-> 287 unit test hijau, `automasi/check.sh` LULUS.
+> 296 unit test hijau, `automasi/check.sh` LULUS.
 
 ### Fase 2 — Kontrol Aplikasi
 - [x] PolicyEngine + unit test ≥ 90% *(22 test, cakupan 93,2%)*
@@ -159,12 +165,14 @@
 >    jadi merah), `CODEOWNERS`, dan aturan di `KOLABORASI.md`. Kontributor dengan
 >    hak `write` secara teknis masih bisa push ke `main` — dilarang aturan, bukan
 >    mesin.
-> 9. **Laporan harian orang tua belum memuat hari berjalan.** `job_aggregate_usage_daily`
->    hanya meringkas event **hari kemarin** (dijalankan 01:00 WIB), sedangkan
->    `HomeViewModel` meminta `GET /reports/daily` untuk **hari ini**. Akibatnya
->    "Aktivitas hari ini" di HP orang tua tetap kosong sepanjang hari meskipun
->    event sudah masuk `app_events` (FR-04 AC1/AC2). Ini wilayah server
->    (`supabase/`), jadi belum diubah di paket ini.
+> 9. **Laporan harian kini memuat hari berjalan, tetapi hitung ulang dibatasi
+>    retensi event mentah.** `events-batch` memanggil `aggregate_usage_range`
+>    untuk rentang hari di batch (maksimal 7 hari ke belakang), dan cron
+>    `aggregate_usage_daily`/`repair_usage_daily` menjadi jaring pengaman. Bila
+>    kelak `prune_events` diaktifkan lebih pendek dari 7 hari, hitung ulang bisa
+>    **menurunkan** angka `usage_daily` yang dulu benar — job pembersih belum ada,
+>    jadi batas itu belum teruji di produksi. Perangkat klien lama yang belum
+>    mengirim `local_day` juga masih dikelompokkan memakai tanggal UTC.
 
 ### Fase 3 — Izin & Jadwal
 - [x] Permintaan izin end-to-end *(dipindah ke Fase 2 — sudah jalan)*

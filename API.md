@@ -261,6 +261,18 @@ Aturan:
   `duration_ms` per paket. Nilai `"open"`/`"close"` akan membuat pembaca laporan
   mengira itu hitungan pembukaan aplikasi.
 - `duration_ms` wajib untuk `type = "app"`; bila tidak ada, server menyimpan `0`.
+- `local_day` (opsional, `YYYY-MM-DD`) = **tanggal lokal perangkat** saat
+  pemakaian terjadi. Dikirim karena hanya perangkat yang tahu zona waktunya:
+  tanpa ini server mengelompokkan `usage_daily` memakai tanggal **UTC**, sehingga
+  pemakaian 00:00–07:00 WIB tampil sebagai hari kemarin di Beranda orang tua.
+  Nilai yang tidak valid atau tidak dikirim disimpan `NULL` dan agregasi memakai
+  tanggal UTC sebagai perkiraan — batch tidak ditolak karena satu field rusak.
+  Event `type = "web"` tidak memakai field ini.
+- Setelah event `app` tersimpan, server langsung menjalankan
+  `aggregate_usage_range` untuk anak pemilik token pada rentang hari di batch
+  itu (dibatasi 7 hari terakhir), sehingga `GET /reports/daily` untuk **hari
+  berjalan** sudah berisi dalam hitungan detik. Bila agregasi gagal, event tetap
+  diterima dan cron `aggregate_usage_daily` (tiap 15 menit) menghitungnya ulang.
 
 ### POST `/heartbeat`
 ```json

@@ -75,6 +75,58 @@ class EventsBatchSerializationTest {
     }
 
     @Test
+    fun `tanggal lokal perangkat dikirim sebagai local_day`() {
+        val body = EventsBatchRequest(
+            deviceId = "device-1",
+            policyVersion = 7,
+            events = listOf(
+                EventItem(
+                    eventId = "ev-3",
+                    ts = "2026-12-25T19:00:00Z",
+                    type = "app",
+                    packageName = "com.game.x",
+                    action = "session",
+                    durationMs = 60_000,
+                    localDay = "2026-12-26",
+                ),
+            ),
+        )
+
+        val raw = json.encodeToString(body)
+
+        // Server mengelompokkan laporan memakai field ini. Bila namanya salah di
+        // kabel (`localDay`), server membacanya `undefined`, kolom
+        // `app_events.local_day` tetap NULL, dan pemakaian 00:00–07:00 WIB
+        // kembali tercatat di hari kemarin tanpa ada yang gagal.
+        assertTrue("kabel harus memuat local_day, dapat: $raw", raw.contains("\"local_day\":\"2026-12-26\""))
+        assertFalse("localDay camelCase diabaikan server: $raw", raw.contains("\"localDay\""))
+    }
+
+    @Test
+    fun `event tanpa tanggal lokal tidak mengirim local_day`() {
+        val body = EventsBatchRequest(
+            deviceId = "device-1",
+            policyVersion = 7,
+            events = listOf(
+                EventItem(
+                    eventId = "ev-4",
+                    ts = "2026-12-25T19:00:00Z",
+                    type = "app",
+                    packageName = "com.game.x",
+                    action = "session",
+                    durationMs = 60_000,
+                ),
+            ),
+        )
+
+        val raw = json.encodeToString(body)
+
+        // `explicitNulls = false`: perangkat lama tidak mengirim field ini dan
+        // server memakai tanggal UTC sebagai perkiraan — bukan nilai kosong.
+        assertFalse("local_day null tidak boleh dikirim: $raw", raw.contains("local_day"))
+    }
+
+    @Test
     fun `policy_version dan device_id memakai nama snake_case`() {
         val body = EventsBatchRequest(
             deviceId = "device-1",

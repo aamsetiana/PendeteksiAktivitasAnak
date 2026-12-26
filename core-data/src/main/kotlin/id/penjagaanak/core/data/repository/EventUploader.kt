@@ -138,6 +138,7 @@ class DefaultEventUploader @Inject constructor(
         domain = if (type == TYPE_WEB) target else null,
         action = action,
         durationMs = if (type == TYPE_APP) durationMs else null,
+        localDay = localDay,
     )
 
     private companion object {

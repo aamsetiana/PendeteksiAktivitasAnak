@@ -10,6 +10,7 @@ import dagger.hilt.components.SingletonComponent
 import id.penjagaanak.core.data.local.DailyUsageDao
 import id.penjagaanak.core.data.local.EventQueueDao
 import id.penjagaanak.core.data.local.PenjagaDatabase
+import id.penjagaanak.core.data.local.PenjagaMigrations
 import id.penjagaanak.core.data.local.PolicySnapshotDao
 import id.penjagaanak.core.data.local.DataStoreProfileStore
 import id.penjagaanak.core.data.local.DeviceSessionStore
@@ -27,7 +28,7 @@ object DatabaseModule {
     @Provides
     fun provideDatabase(@ApplicationContext context: Context): PenjagaDatabase =
         Room.databaseBuilder(context, PenjagaDatabase::class.java, "penjaga.db")
-            .fallbackToDestructiveMigration()
+            .addMigrations(*PenjagaMigrations.ALL)
             .build()
 
     @Provides fun providePolicySnapshotDao(db: PenjagaDatabase): PolicySnapshotDao = db.policySnapshotDao()

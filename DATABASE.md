@@ -55,6 +55,12 @@ alter table app_events add column event_id uuid;
 alter table web_events add column event_id uuid;
 create unique index app_events_event_id_ts on app_events (event_id, ts);
 create unique index web_events_event_id_ts on web_events (event_id, ts);
+
+-- app_events: tanggal lokal perangkat (migrasi 0006).
+-- Diisi klien karena hanya perangkat yang tahu zona waktunya; NULL = klien lama
+-- dan agregasi memakai tanggal UTC sebagai perkiraan.
+alter table app_events add column local_day date;
+create index idx_app_events_local_day on app_events (local_day);
 ```
 
 ### 3.2 Tabel baru
@@ -165,7 +171,7 @@ create policy app_events_owner_read on app_events
 | access_requests | select/update (keluarga) | insert (anaknya), select miliknya | all |
 | time_grants | all (keluarga) | select (anaknya) | all |
 | app_events / web_events | select (keluarga) | insert barisnya, select miliknya | all |
-| usage_daily | select (keluarga) | — | write (cron) |
+| usage_daily | select (keluarga) | — | write (cron + `events-batch`) |
 | alerts | select/update (keluarga) | — | write (job) |
 | device_tokens | — | — | all (Edge) |
 | audit_log | select (keluarga) | — | write |
@@ -215,7 +221,8 @@ $$;
 
 | Job | Jadwal | Aksi |
 |---|---|---|
-| `aggregate_usage_daily` | Harian 01:00 lokal | Ringkas `app_events`/`web_events` → `usage_daily` |
+| `aggregate_usage_daily` | Tiap 15 menit | Ringkas `app_events` → `usage_daily` untuk 3 hari terakhir (jaring pengaman; jalur utama adalah panggilan dari `events-batch`) |
+| `repair_usage_daily` | Harian 03:00 WIB | Ringkas ulang 7 hari terakhir untuk event yang telat sinkron (perangkat offline) |
 | `prune_events` | Harian 03:00 | Hapus event > 30 hari (default; konfigurabel 7–30) |
 | `flag_offline_devices` | Tiap 15 menit | Set `protection_ok=false` + buat `alerts` bila `last_seen` > 45 menit |
 | `expire_access_requests` | Tiap 30 menit | Tutup pending > TTL |

@@ -144,6 +144,11 @@ class DefaultUsageStatsCollector @Inject constructor(
                 action = ACTION_SESSION,
                 durationMs = slice.durationMs,
                 tsEpochMs = slice.endMs,
+                // Tanggal lokal ikut dikirim: hanya perangkat yang tahu zona
+                // waktunya. Tanpa ini server mengelompokkan laporan dengan
+                // tanggal UTC dan pemakaian pagi hari (WIB) tampil di hari
+                // kemarin.
+                localDay = slice.day,
             )
         }
 

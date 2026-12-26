@@ -51,6 +51,15 @@ data class EventItem(
     val domain: String? = null,
     val action: String? = null,
     @SerialName("duration_ms") val durationMs: Long? = null,
+    /**
+     * Tanggal lokal perangkat (`YYYY-MM-DD`) saat event terjadi.
+     *
+     * Dikirim agar server mengelompokkan laporan memakai hari **anak**, bukan
+     * tanggal UTC. Tanpa ini pemakaian 00:00–07:00 WIB tercatat di hari kemarin.
+     * `null` untuk event lama yang belum punya tanggal lokal; server memakai
+     * perkiraan tanggal UTC.
+     */
+    @SerialName("local_day") val localDay: String? = null,
 )
 
 @Serializable

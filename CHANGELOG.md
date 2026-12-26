@@ -120,6 +120,31 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   *(diverifikasi di emulator: `PUT /policy/app-rules` → ikon hilang dalam 6,2 detik)*
 
 ### Fixed
+- **Laporan harian orang tua tidak pernah memuat hari berjalan (celah 9)** —
+  Beranda meminta `GET /reports/daily` untuk **hari ini**, sedangkan
+  `job_aggregate_usage_daily` hanya meringkas event **hari kemarin** sekali sehari
+  (01:00 WIB). "Aktivitas hari ini" karena itu selalu kosong sepanjang hari
+  meskipun event sudah masuk `app_events` (FR-04 AC1/AC2). Tiga perubahan:
+  - `events-batch` langsung memanggil `aggregate_usage_range` untuk anak pemilik
+    token pada rentang hari di batch itu (dibatasi 7 hari terakhir) setelah event
+    tersimpan, sehingga laporan hari berjalan terisi dalam hitungan detik.
+    Kegagalan agregasi tidak menggagalkan penerimaan event — cron
+    `aggregate_usage_daily` (kini tiap 15 menit) menghitungnya ulang.
+  - `app_events.local_day` (kolom baru, migrasi `0006`) diisi tanggal lokal
+    perangkat yang dikirim klien sebagai `local_day`; agregasi mengelompokkan
+    hari dengan `coalesce(local_day, tanggal UTC)`. Sebelumnya pengelompokan
+    memakai tanggal UTC, jadi pemakaian 00:00–07:00 WIB tampil sebagai hari
+    kemarin. Perangkat/klien lama yang tidak mengirim `local_day` tetap dilayani
+    dengan perkiraan tanggal UTC.
+  - Cron harian baru `repair_usage_daily` (03:00 WIB, 7 hari) memperbaiki hari
+    lama saat HP anak offline beberapa hari lalu mengirim antriannya (FR-04 AC4).
+- **Antrian event hilang saat skema Room naik versi** — `DatabaseModule` memakai
+  `fallbackToDestructiveMigration()`, sehingga kenaikan versi menghapus seluruh
+  database termasuk `event_queue` yang **belum terkirim** — bertentangan dengan
+  prinsip at-least-once `EventUploader`. Diganti migrasi eksplisit
+  `PenjagaMigrations.MIGRATION_2_3` (`ALTER TABLE event_queue ADD COLUMN localDay
+  TEXT`), dan `PenjagaMigrationsTest` menjaga agar setiap kenaikan versi punya
+  migrasi yang cocok dengan skema ekspor Room.
 - **Event aplikasi tidak pernah sampai ke server karena nama field salah** —
   `EventItem.packageName` terserialisasi sebagai `packageName`, sedangkan Edge
   Function `events-batch` membaca `package_name` dan kolomnya bernama

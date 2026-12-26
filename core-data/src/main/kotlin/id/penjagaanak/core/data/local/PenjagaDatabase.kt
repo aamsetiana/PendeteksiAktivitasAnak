@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [PolicySnapshotEntity::class, EventQueueEntity::class, DailyUsageEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class PenjagaDatabase : RoomDatabase() {

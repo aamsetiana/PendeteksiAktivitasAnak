@@ -77,6 +77,7 @@ class UsageStatsCollectorTest {
             action: String,
             durationMs: Long,
             tsEpochMs: Long,
+            localDay: String?,
         ) {
             enqueued += EventQueueEntity(
                 eventId = "e-${enqueued.size}",
@@ -85,6 +86,7 @@ class UsageStatsCollectorTest {
                 target = packageName,
                 action = action,
                 durationMs = durationMs,
+                localDay = localDay,
             )
         }
 
@@ -290,5 +292,32 @@ class UsageStatsCollectorTest {
             ),
             perHari,
         )
+    }
+
+    @Test
+    fun `event membawa tanggal lokal yang sama dengan hari pencatatan`() = runTest {
+        val queue = FakeEvents()
+        val awalHariIni = UsageSessionMath.dayStartMs(now, zone)
+        val cursor = FakeCursor(value = awalHariIni - 60_000)
+
+        collector(
+            events = listOf(
+                // 30 detik sebelum tengah malam + 90 detik sesudahnya.
+                ForegroundEvent("com.a", awalHariIni - 30_000, true),
+                ForegroundEvent("com.a", awalHariIni + 90_000, false),
+            ),
+            cursor = cursor,
+            queue = queue,
+        ).collect(now)
+
+        // **Mengapa ini penting:** server tidak tahu zona waktu HP anak. Tanpa
+        // `local_day`, ia mengelompokkan laporan dengan tanggal UTC — pemakaian
+        // 00:00–07:00 WIB akan tampil di hari kemarin. Tanggal lokal yang sudah
+        // dihitung di sini harus ikut ke antrian event, bukan hanya ke
+        // `daily_usage` lokal.
+        val kemarin = UsageSessionMath.dayKey(awalHariIni - 1, zone)
+        val hariIni = UsageSessionMath.dayKey(awalHariIni, zone)
+        assertEquals(listOf(kemarin, hariIni), queue.enqueued.map { it.localDay })
+        assertEquals(listOf(30_000L, 90_000L), queue.enqueued.map { it.durationMs })
     }
 }
