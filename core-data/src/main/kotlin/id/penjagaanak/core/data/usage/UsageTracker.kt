@@ -61,6 +61,25 @@ interface UsageTracker {
      * yang sama pada hari yang sama.
      */
     suspend fun reportForeground(packageName: String, nowMs: Long)
+
+    /**
+     * Tambahkan durasi pemakaian yang **sudah terukur** (mis. sesi nyata dari
+     * `UsageStatsManager`), bukan ditebak dari selisih dua ketukan ikon.
+     *
+     * **Mengapa perlu metode terpisah:** [reportForeground] hanya bisa mengukur
+     * waktu di antara dua laporan untuk aplikasi yang sama, sehingga durasi
+     * sebenarnya di dalam aplikasi lain tidak pernah terhitung. Sesi dari
+     * UsageStats punya awal dan akhir yang jelas; menambahkannya langsung
+     * membuat angka "waktu bermain" mencerminkan pemakaian nyata.
+     *
+     * [day] wajib disebut pemanggil karena sesi yang menyeberang tengah malam
+     * dipecah menjadi dua potongan dengan hari berbeda. Menurunkannya dari
+     * [nowMs] akan menaruh potongan **kemarin** pada hari ini — waktunya
+     * terlihat terpakai padahal harinya baru mulai.
+     *
+     * Durasi nol/negatif diabaikan: tidak ada pemakaian yang bisa dicatat.
+     */
+    suspend fun recordUsage(packageName: String, day: String, durationMs: Long, nowMs: Long)
 }
 
 @Singleton
@@ -114,6 +133,42 @@ class RoomUsageTracker @Inject constructor(
             ),
         )
 
+        purgeOld(nowMs)
+    }
+
+    /**
+     * Tambahkan durasi yang sudah terukur (sesi `UsageStatsManager`).
+     *
+     * **Mengapa tidak lewat [reportForeground]:** metode itu hanya bisa menghitung
+     * selisih antara dua laporan untuk aplikasi yang sama, sehingga waktu di dalam
+     * aplikasi lain tidak pernah terhitung dan sesi panjang terpotong batas
+     * [UsageMath.MAX_SESSION_MS]. Sesi UsageStats punya awal dan akhir yang jelas.
+     *
+     * [day] dipakai apa adanya (bukan diturunkan dari [nowMs]): pemanggil sudah
+     * memecah sesi lintas tengah malam, dan potongan kemarin harus tetap tercatat
+     * di hari kemarin.
+     */
+    override suspend fun recordUsage(packageName: String, day: String, durationMs: Long, nowMs: Long) {
+        if (durationMs <= 0) return
+
+        val existing = dao.get(day, packageName)
+
+        dao.upsert(
+            DailyUsageEntity(
+                day = day,
+                packageName = packageName,
+                totalMs = (existing?.totalMs ?: 0) + durationMs,
+                // Titik acuan `reportForeground` ikut dimajukan: bila izin Usage
+                // Access dicabut nanti, laporan ketukan ikon tidak menghitung
+                // selisih dari waktu yang sudah lama (lonjakan 30 menit palsu).
+                lastForegroundMs = nowMs,
+            ),
+        )
+
+        purgeOld(nowMs)
+    }
+
+    private suspend fun purgeOld(nowMs: Long) {
         // Buang riwayat lama. Tanpa ini tabel tumbuh selamanya: satu baris per
         // aplikasi per hari, tanpa batas. Dijalankan di sini karena laporan
         // pemakaian adalah satu-satunya titik tulis.

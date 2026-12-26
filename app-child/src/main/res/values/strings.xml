@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Penjaga Anak</string>
+
+    <!-- Layanan pemantau (RANCANGAN §3.1): transparan, anak berhak tahu HP-nya dijaga. -->
+    <string name="monitor_channel_name">Pemantauan pemakaian</string>
+    <string name="monitor_channel_description">Memberi tahu bahwa aplikasi ini mencatat pemakaian HP agar batas waktu berjalan.</string>
+    <string name="monitor_notification_title">Penjaga Anak sedang berjalan</string>
+    <string name="monitor_notification_text">Mencatat pemakaian aplikasi agar batas waktu berjalan.</string>
+    <string name="monitor_notification_no_permission">Izin Akses penggunaan belum diberikan — pemakaian belum bisa dicatat.</string>
 </resources>

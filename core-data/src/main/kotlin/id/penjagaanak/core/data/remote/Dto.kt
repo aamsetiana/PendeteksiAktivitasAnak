@@ -39,10 +39,27 @@ data class EventItem(
     @SerialName("event_id") val eventId: String,
     val ts: String,
     val type: String,
-    val packageName: String? = null,
+    /**
+     * Nama paket untuk `type = "app"`.
+     *
+     * Dikirim sebagai `package_name` karena itulah nama yang dibaca Edge Function
+     * `events-batch` dan kolom `app_events.package_name`. Sebelumnya field ini
+     * terserialisasi sebagai `packageName` sehingga server menerima `undefined`
+     * dan insert gagal — event tidak pernah sampai.
+     */
+    @SerialName("package_name") val packageName: String? = null,
     val domain: String? = null,
     val action: String? = null,
     @SerialName("duration_ms") val durationMs: Long? = null,
+    /**
+     * Tanggal lokal perangkat (`YYYY-MM-DD`) saat event terjadi.
+     *
+     * Dikirim agar server mengelompokkan laporan memakai hari **anak**, bukan
+     * tanggal UTC. Tanpa ini pemakaian 00:00–07:00 WIB tercatat di hari kemarin.
+     * `null` untuk event lama yang belum punya tanggal lokal; server memakai
+     * perkiraan tanggal UTC.
+     */
+    @SerialName("local_day") val localDay: String? = null,
 )
 
 @Serializable

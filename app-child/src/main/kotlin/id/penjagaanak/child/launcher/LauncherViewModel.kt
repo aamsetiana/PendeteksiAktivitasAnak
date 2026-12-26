@@ -12,11 +12,12 @@ import id.penjagaanak.core.data.local.ProfileStore
 import id.penjagaanak.core.data.pairing.ChildPairingRepository
 import id.penjagaanak.core.data.policy.ChildPolicyRepository
 import id.penjagaanak.core.data.policy.strictestRules
+import id.penjagaanak.core.data.usage.UsageClock
 import id.penjagaanak.core.data.usage.UsageTracker
 import id.penjagaanak.core.policy.PolicyRules
 import id.penjagaanak.core.policy.ReasonCode
 import id.penjagaanak.core.policy.TimeGrant
-import java.time.LocalDate
+import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
@@ -139,6 +140,7 @@ class LauncherViewModel @Inject constructor(
     private val policyRepository: ChildPolicyRepository,
     private val pairingRepository: ChildPairingRepository,
     private val heartbeat: DeviceHeartbeat,
+    private val clock: UsageClock,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LauncherUiState(dateLabel = todayLabel()))
@@ -166,6 +168,15 @@ class LauncherViewModel @Inject constructor(
 
     /** Tugas polling aturan; `null` = tidak sedang berjalan. */
     private var pollJob: Job? = null
+
+    /**
+     * Tugas yang menunggu saat grant terdekat habis.
+     *
+     * Dipisah dari [pollJob] karena artinya berbeda: polling menarik aturan dari
+     * server (bisa gagal karena jaringan), sedangkan ini murni soal waktu dan
+     * harus tetap berjalan walau jaringan sedang putus.
+     */
+    private var grantExpiryJob: Job? = null
 
     /**
      * Pengunci satu putaran muat aturan.
@@ -243,9 +254,46 @@ class LauncherViewModel @Inject constructor(
                 }
             }
         }
+        scheduleGrantExpiry()
         loadApps()
         refreshBlockedApp()
     }
+
+    /**
+     * Saring ulang ikon tepat saat grant terdekat habis.
+     *
+     * **Mengapa perlu timer, bukan hanya menunggu polling:** polling aturan
+     * berjeda 5 detik dan bisa gagal saat jaringan putus, sedangkan grant punya
+     * batas waktu mutlak. Tanpa timer ini, ikon yang izinnya sudah habis masih
+     * tampak bisa dibuka sampai polling berikutnya berhasil (FR-07 AC3).
+     *
+     * Timer ini hanya menyegarkan tampilan; penegakan sebenarnya ada di
+     * [openApp], yang mengevaluasi grant pada saat ikon ditekan.
+     *
+     * Satu kali jalan, bukan loop: bila jam perangkat dimundurkan sehingga grant
+     * ternyata masih berlaku, pemuatan aturan berikutnya (tiap 5 detik) akan
+     * menjadwalkan ulang timer ini dengan sisa waktu yang benar.
+     */
+    private fun scheduleGrantExpiry() {
+        grantExpiryJob?.cancel()
+        val nowMs = clock.nowMs()
+        val nextExpiryMs = grants
+            .map { it.expiresAt.toEpochMilli() }
+            .filter { it > nowMs }
+            .minOrNull()
+            ?: return
+
+        grantExpiryJob = viewModelScope.launch {
+            // Minimal 1 ms: `delay(0)` akan langsung bangun tanpa jeda bila jam
+            // perangkat tepat di detik kedaluwarsa.
+            delay((nextExpiryMs - nowMs).coerceAtLeast(1L))
+            loadApps()
+            refreshBlockedApp()
+        }
+    }
+
+    /** Waktu sekarang menurut [clock]; satu-satunya sumber waktu di kelas ini. */
+    private fun now(): Instant = Instant.ofEpochMilli(clock.nowMs())
 
     /**
      * Lapor diri ke server bahwa perangkat ini masih hidup.
@@ -294,6 +342,8 @@ class LauncherViewModel @Inject constructor(
             rules = rules,
             grants = grants,
             usageTodayMs = usageByPackage[blocked.packageName] ?: 0L,
+            now = now(),
+            zone = clock.zone(),
         )
 
         if (result.decision == id.penjagaanak.core.policy.Decision.BLOCK) {
@@ -337,6 +387,8 @@ class LauncherViewModel @Inject constructor(
             rules = rules,
             grants = grants,
             usageByPackage = usageByPackage,
+            now = now(),
+            zone = clock.zone(),
         )
         _state.update {
             it.copy(
@@ -366,6 +418,8 @@ class LauncherViewModel @Inject constructor(
             rules = rules,
             grants = grants,
             usageTodayMs = usageByPackage[packageName] ?: 0L,
+            now = now(),
+            zone = clock.zone(),
         )
 
         if (result.decision == id.penjagaanak.core.policy.Decision.BLOCK) {
@@ -534,7 +588,8 @@ class LauncherViewModel @Inject constructor(
     }
 
     private fun todayLabel(): String =
-        LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("id", "ID")))
+        now().atZone(clock.zone()).toLocalDate()
+            .format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("id", "ID")))
 
     companion object {
         /**
