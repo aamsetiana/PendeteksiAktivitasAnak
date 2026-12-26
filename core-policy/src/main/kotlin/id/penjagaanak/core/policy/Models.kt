@@ -30,21 +30,39 @@ data class Schedule(
     val mode: ScheduleMode,
     val allowedPackages: Set<String> = emptySet(),
 ) {
-    /** Apakah jadwal aktif pada [now] di zona [zone]? Mendukung rentang lintas tengah malam. */
+    /**
+     * Apakah jadwal aktif pada [now] di zona [zone]? Mendukung rentang lintas
+     * tengah malam.
+     *
+     * Rentang lintas tengah malam (mis. Selasa 21:00–06:00) terdiri dari **dua**
+     * bagian yang harinya berbeda:
+     * - malam hari mulainya (Selasa ≥ 21:00), dan
+     * - pagi **setelah** hari mulainya (Rabu < 06:00).
+     *
+     * Keduanya harus diperiksa terpisah. Memeriksa `dayOfWeek in days` sekali di
+     * awal lalu menerima `t >= startTime` untuk hari apa pun membuat jadwal
+     * Selasa malam mengunci HP anak setiap malam sepanjang minggu — jadwal yang
+     * hanya diminta untuk satu malam.
+     */
     fun isActiveAt(now: Instant, zone: ZoneId): Boolean {
         val zoned = now.atZone(zone)
-        if (zoned.dayOfWeek !in days) {
-            // Untuk rentang lintas tengah malam, hari "awal" bisa kemarin.
-            val isOvernight = endTime <= startTime
-            if (!isOvernight || zoned.minusDays(1).dayOfWeek !in days) return false
-        }
         val t = zoned.toLocalTime()
-        return if (endTime > startTime) {
-            t >= startTime && t < endTime
-        } else {
-            // Lintas tengah malam: aktif jika t >= start ATAU t < end.
-            t >= startTime || t < endTime
+        val hariIni = zoned.dayOfWeek
+        val kemarin = hariIni.minus(1)
+
+        // Rentang tanpa lintas tengah malam: hari dan jam harus cocok keduanya.
+        if (endTime > startTime) {
+            return hariIni in days && t >= startTime && t < endTime
         }
+
+        // `startTime == endTime`: jadwal sepanjang hari, hanya pada hari jadwal.
+        // Tanpa cabang ini, `t >= start || t < end` selalu benar untuk hari apa pun.
+        if (startTime == endTime) return hariIni in days
+
+        // Lintas tengah malam: malam hari mulainya, atau pagi setelahnya.
+        val malamHariMulai = hariIni in days && t >= startTime
+        val pagiSetelahHariMulai = kemarin in days && t < endTime
+        return malamHariMulai || pagiSetelahHariMulai
     }
 }
 
