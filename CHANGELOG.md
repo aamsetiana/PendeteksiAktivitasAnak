@@ -120,6 +120,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   *(diverifikasi di emulator: `PUT /policy/app-rules` → ikon hilang dalam 6,2 detik)*
 
 ### Fixed
+- **Test batas hari lolos di laptop WIB tetapi gagal di CI (UTC)** —
+  `DefaultUsageStatsCollector` memakai `ZoneId.systemDefault()` alih-alih zona
+  dari `UsageClock` yang disuntik, sehingga test yang menganggap
+  `Asia/Jakarta` hanya lulus bila zona mesin kebetulan WIB. Tiga test
+  `UsageStatsCollectorTest` merah di runner GitHub (UTC). Kini zona diambil dari
+  `clock.zone()` — sumber yang sama dengan `RoomUsageTracker` — dan ada test
+  khusus yang menyuntik zona `America/Los_Angeles` sehingga kegagalan ini
+  tertangkap di mesin zona mana pun. Seluruh suite dijalankan di 5 zona
+  (UTC, WIB, Los Angeles, Kiritimati, Kathmandu) dan hijau.
 - **Laporan harian orang tua tidak pernah memuat hari berjalan (celah 9)** —
   Beranda meminta `GET /reports/daily` untuk **hari ini**, sedangkan
   `job_aggregate_usage_daily` hanya meringkas event **hari kemarin** sekali sehari

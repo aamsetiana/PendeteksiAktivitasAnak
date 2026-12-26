@@ -3,8 +3,8 @@ package id.penjagaanak.child.usage
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import id.penjagaanak.core.data.repository.EventRepository
+import id.penjagaanak.core.data.usage.UsageClock
 import id.penjagaanak.core.data.usage.UsageTracker
-import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.sync.Mutex
@@ -92,6 +92,7 @@ class DefaultUsageStatsCollector @Inject constructor(
     private val cursorStore: UsageCursorStore,
     private val usageTracker: UsageTracker,
     private val eventRepository: EventRepository,
+    private val clock: UsageClock,
     @SelfPackageName private val selfPackageName: String,
 ) : UsageStatsCollector {
 
@@ -106,7 +107,13 @@ class DefaultUsageStatsCollector @Inject constructor(
     override suspend fun collect(nowMs: Long): CollectResult = mutex.withLock {
         if (!usageAccess.isGranted()) return CollectResult.NoPermission
 
-        val zone = ZoneId.systemDefault()
+        // Zona waktu diambil dari `UsageClock` (sumber yang sama dengan
+        // `RoomUsageTracker`), bukan `ZoneId.systemDefault()` di sini. Dulu
+        // memakai zona sistem langsung: di perangkat keduanya sama, tetapi di
+        // test zona sistem mengikuti mesin — test yang lolos di laptop WIB
+        // gagal di runner CI yang UTC, dan yang gagal justru batas hari
+        // (FR-09 AC2) yang paling mudah salah.
+        val zone = clock.zone()
         val fromMs = cursorStore.lastPollMs()
 
         // Pembacaan pertama: mulai dari awal hari ini, bukan dari nol epoch.

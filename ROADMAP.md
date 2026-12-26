@@ -86,7 +86,7 @@
 > persetujuan privasi di server, deploy Supabase nyata). Fase 3 sebagian:
 > permintaan izin, reset harian, dan grant kedaluwarsa sudah jalan; jadwal
 > lintas tengah malam dan batas harian yang dapat diatur belum. Fase 4–8 belum.
-> 296 unit test hijau, `automasi/check.sh` LULUS.
+> 297 unit test hijau, `automasi/check.sh` LULUS.
 
 ### Fase 2 — Kontrol Aplikasi
 - [x] PolicyEngine + unit test ≥ 90% *(22 test, cakupan 93,2%)*

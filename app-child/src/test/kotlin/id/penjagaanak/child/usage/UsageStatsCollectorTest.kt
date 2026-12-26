@@ -1,5 +1,6 @@
 package id.penjagaanak.child.usage
 
+import id.penjagaanak.child.FakeUsageClock
 import id.penjagaanak.core.data.local.EventQueueEntity
 import id.penjagaanak.core.data.repository.EventRepository
 import id.penjagaanak.core.data.usage.AppUsageToday
@@ -23,7 +24,7 @@ import org.junit.Test
 class UsageStatsCollectorTest {
 
     private val zone = ZoneId.of("Asia/Jakarta")
-    private val now = 1_796_436_000_000L // 5 Des 2026 10:00 WIB
+    private val now = 1_796_436_000_000L // 5 Des 2026 09:00 WIB (02:00 UTC)
 
     private class FakeAccess(var granted: Boolean = true) : UsageAccess {
         override fun isGranted(): Boolean = granted
@@ -102,12 +103,14 @@ class UsageStatsCollectorTest {
         usage: FakeUsage = FakeUsage(),
         queue: FakeEvents = FakeEvents(),
         appPackage: String = "id.penjagaanak.child",
+        clock: FakeUsageClock = FakeUsageClock(nowMs = now, zoneId = zone),
     ) = DefaultUsageStatsCollector(
         reader = FakeReader(events),
         usageAccess = access,
         cursorStore = cursor,
         usageTracker = usage,
         eventRepository = queue,
+        clock = clock,
         selfPackageName = appPackage,
     )
 
@@ -292,6 +295,35 @@ class UsageStatsCollectorTest {
             ),
             perHari,
         )
+    }
+
+    @Test
+    fun `zona waktu diambil dari jam yang disuntik, bukan zona mesin`() = runTest {
+        // `now` = 02:00 UTC tanggal 5 Des. Di Los Angeles itu masih **tanggal 4**
+        // pukul 18:00, jadi awal hari lokal = 4 Des 08:00 UTC.
+        val usage = FakeUsage()
+        val zonaMesinLain = ZoneId.of("America/Los_Angeles")
+        val awalHariLokal = UsageSessionMath.dayStartMs(now, zonaMesinLain)
+        val cursor = FakeCursor(value = 0L)
+
+        collector(
+            events = listOf(
+                ForegroundEvent("com.a", awalHariLokal + 60_000, true),
+                ForegroundEvent("com.a", awalHariLokal + 120_000, false),
+            ),
+            cursor = cursor,
+            usage = usage,
+            clock = FakeUsageClock(nowMs = now, zoneId = zonaMesinLain),
+        ).collect(now)
+
+        // **Bug yang dijaga:** kolektor dulu memakai `ZoneId.systemDefault()`.
+        // Di perangkat keduanya sama, tetapi di test zona sistem mengikuti mesin:
+        // test batas hari lolos di laptop WIB dan gagal di runner CI yang UTC
+        // (persis yang terjadi pada PR ini). Yang diuji di sini: zona yang
+        // dipakai adalah zona yang disuntik, bukan zona mesin yang kebetulan
+        // sedang berjalan.
+        assertEquals(60_000L, usage.recorded.single().durationMs)
+        assertEquals("2026-12-04", usage.recorded.single().day)
     }
 
     @Test
