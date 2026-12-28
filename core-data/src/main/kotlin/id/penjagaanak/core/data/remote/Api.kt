@@ -1,6 +1,7 @@
 package id.penjagaanak.core.data.remote
 
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -113,7 +114,60 @@ interface ParentApi {
         @Query("child_id") childId: String,
         @Body body: DailyLimitUpdate,
     ): PolicyVersionResponse
+
+    /**
+     * Buat jadwal baru (API.md §2, `POST /schedules?child_id=`).
+     *
+     * Mengembalikan `id` jadwal yang dibuat supaya klien bisa langsung
+     * menyalakan/mematikan atau menghapusnya tanpa memuat ulang seluruh aturan.
+     */
+    @POST("schedules")
+    suspend fun createSchedule(
+        @Query("child_id") childId: String,
+        @Body body: ScheduleUpdate,
+    ): ScheduleWriteResponse
+
+    /**
+     * Ganti seluruh isi satu jadwal (API.md §2, `PUT /schedules/{id}`).
+     *
+     * Keadaan lengkap, termasuk `enabled` — mengirim sebagian membuat dua orang
+     * tua yang membuka layar bersamaan bisa saling menimpa isi jadwal.
+     */
+    @PUT("schedules/{id}")
+    suspend fun updateSchedule(
+        @retrofit2.http.Path("id") id: String,
+        @Body body: ScheduleUpdate,
+    ): ScheduleWriteResponse
+
+    /** Hapus satu jadwal (API.md §2, `DELETE /schedules/{id}`). */
+    @DELETE("schedules/{id}")
+    suspend fun deleteSchedule(
+        @retrofit2.http.Path("id") id: String,
+    ): ScheduleWriteResponse
 }
+
+/** Payload tulis jadwal (API.md §2). Keadaan lengkap, bukan tambalan. */
+@kotlinx.serialization.Serializable
+data class ScheduleUpdate(
+    val name: String,
+    /** Hari ISO 1..7 (Senin = 1); server membuang duplikat dan mengurutkannya. */
+    val days: List<Int>,
+    @kotlinx.serialization.SerialName("start_time") val startTime: String,
+    @kotlinx.serialization.SerialName("end_time") val endTime: String,
+    /** `lock_all` | `allow_only`. */
+    val mode: String,
+    /** Hanya bermakna untuk `allow_only`; untuk `lock_all` wajib kosong. */
+    @kotlinx.serialization.SerialName("allowed_packages") val allowedPackages: List<String> = emptyList(),
+    /** `false` = jadwal disimpan tetapi tidak ditegakkan. */
+    val enabled: Boolean = true,
+)
+
+/** Respons tulis jadwal: `id` jadwal + versi kebijakan setelah perubahan. */
+@kotlinx.serialization.Serializable
+data class ScheduleWriteResponse(
+    val id: String,
+    @kotlinx.serialization.SerialName("policy_version") val policyVersion: Int,
+)
 
 /** Payload `PUT /policy/daily-limit` (API.md §2). */
 @kotlinx.serialization.Serializable
@@ -263,6 +317,13 @@ data class ScheduleDto(
     /** `lock_all` | `allow_only`. */
     val mode: String? = null,
     @kotlinx.serialization.SerialName("allowed_packages") val allowedPackages: List<String>? = null,
+    /**
+     * `false` = jadwal disimpan tetapi tidak ditegakkan.
+     *
+     * Bawaannya `null` (bukan `true`) supaya server versi lama yang belum
+     * mengirim field ini dibedakan dari "orang tua menyalakan jadwal".
+     */
+    val enabled: Boolean? = null,
 )
 
 @kotlinx.serialization.Serializable

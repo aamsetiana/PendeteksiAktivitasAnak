@@ -132,6 +132,9 @@ object PolicyMapper {
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
                 .toSet(),
+            // Server versi lama tidak mengirim `enabled`; jadwal yang sudah ada
+            // saat itu memang berlaku, jadi `null` dibaca sebagai `true`.
+            enabled = this.enabled ?: true,
         )
     }
 

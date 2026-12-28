@@ -204,6 +204,46 @@ class PolicyMapperTest {
     }
 
     @Test
+    fun `jadwal nonaktif dipetakan dengan enabled false`() {
+        val rules = PolicyMapper.toRules(
+            response(
+                schedules = listOf(
+                    ScheduleDto(
+                        id = "s1",
+                        days = listOf(1),
+                        startTime = "18:00",
+                        endTime = "20:00",
+                        mode = "lock_all",
+                        enabled = false,
+                    ),
+                ),
+            ),
+        )
+
+        assertEquals(false, rules.schedules.single().enabled)
+    }
+
+    @Test
+    fun `jadwal dari server lama tanpa enabled dianggap aktif`() {
+        // `null` = server belum mengenal field ini; jadwal itu memang berlaku.
+        val rules = PolicyMapper.toRules(
+            response(
+                schedules = listOf(
+                    ScheduleDto(
+                        id = "s1",
+                        days = listOf(1),
+                        startTime = "18:00",
+                        endTime = "20:00",
+                        mode = "lock_all",
+                    ),
+                ),
+            ),
+        )
+
+        assertEquals(true, rules.schedules.single().enabled)
+    }
+
+    @Test
     fun `hari di luar rentang 1 sampai 7 dibuang`() {
         val rules = PolicyMapper.toRules(
             response(

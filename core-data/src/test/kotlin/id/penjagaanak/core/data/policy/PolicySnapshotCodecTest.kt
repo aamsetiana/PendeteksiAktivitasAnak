@@ -131,4 +131,40 @@ class PolicySnapshotCodecTest {
         val json = """{"age_profile":"SD_AWAL","daily_limit_ms":0}"""
         assertNull(PolicySnapshotCodec.decode(json)?.dailyLimitMs)
     }
+
+    @Test
+    fun `jadwal nonaktif tetap nonaktif setelah disimpan ke snapshot`() {
+        // Sakelar nonaktif harus bertahan saat HP anak offline: tanpa ini, jadwal
+        // yang sengaja dimatikan orang tua kembali mengunci HP di luar jaringan.
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AWAL,
+            schedules = listOf(
+                Schedule(
+                    id = "s1",
+                    name = "Jam tidur",
+                    days = setOf(DayOfWeek.MONDAY),
+                    startTime = LocalTime.of(21, 0),
+                    endTime = LocalTime.of(6, 0),
+                    mode = ScheduleMode.LOCK_ALL,
+                    enabled = false,
+                ),
+            ),
+        )
+
+        val hasil = PolicySnapshotCodec.decode(PolicySnapshotCodec.encode(rules))
+
+        assertEquals(false, hasil?.schedules?.single()?.enabled)
+    }
+
+    @Test
+    fun `snapshot lama tanpa field enabled dibaca sebagai jadwal aktif`() {
+        // Snapshot dari versi aplikasi sebelum sakelar ada: jadwal di dalamnya
+        // memang berlaku saat disimpan. Membacanya sebagai nonaktif akan
+        // membebaskan anak dari jadwal yang masih diinginkan orang tua.
+        val json = """{"age_profile":"SD_AWAL","schedules":[
+            {"id":"s1","name":"Jam belajar","days":[1],"start_time":"18:00","end_time":"20:00","mode":"LOCK_ALL"}
+        ]}"""
+
+        assertEquals(true, PolicySnapshotCodec.decode(json)?.schedules?.single()?.enabled)
+    }
 }

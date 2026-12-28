@@ -29,6 +29,12 @@ data class Schedule(
     val endTime: LocalTime,
     val mode: ScheduleMode,
     val allowedPackages: Set<String> = emptySet(),
+    /**
+     * `false` = jadwal disimpan tetapi **tidak ditegakkan** (sakelar di tab
+     * Jadwal). Bawaannya `true` supaya snapshot lama yang belum punya field ini
+     * tetap berlaku seperti sebelumnya.
+     */
+    val enabled: Boolean = true,
 ) {
     /**
      * Apakah jadwal aktif pada [now] di zona [zone]? Mendukung rentang lintas
@@ -45,6 +51,12 @@ data class Schedule(
      * hanya diminta untuk satu malam.
      */
     fun isActiveAt(now: Instant, zone: ZoneId): Boolean {
+        // Jadwal yang dimatikan orang tua tidak pernah aktif. Diperiksa di sini,
+        // bukan hanya di server: snapshot offline di HP anak masih memuat jadwal
+        // itu, dan tanpa pemeriksaan ini sakelar "nonaktif" tidak berpengaruh
+        // apa pun saat HP kehilangan internet.
+        if (!enabled) return false
+
         val zoned = now.atZone(zone)
         val t = zoned.toLocalTime()
         val hariIni = zoned.dayOfWeek

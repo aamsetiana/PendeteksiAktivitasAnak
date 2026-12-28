@@ -18,6 +18,8 @@ import id.penjagaanak.core.data.remote.PairCreateResponse
 import id.penjagaanak.core.data.remote.ParentApi
 import id.penjagaanak.core.data.remote.PolicyResponse
 import id.penjagaanak.core.data.remote.PolicyVersionResponse
+import id.penjagaanak.core.data.remote.ScheduleUpdate
+import id.penjagaanak.core.data.remote.ScheduleWriteResponse
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -84,6 +86,19 @@ class AppRulesRepositoryTest {
             childId: String,
             body: DailyLimitUpdate,
         ): PolicyVersionResponse = throw UnsupportedOperationException()
+
+        override suspend fun createSchedule(
+            childId: String,
+            body: ScheduleUpdate,
+        ): ScheduleWriteResponse = throw UnsupportedOperationException()
+
+        override suspend fun updateSchedule(
+            id: String,
+            body: ScheduleUpdate,
+        ): ScheduleWriteResponse = throw UnsupportedOperationException()
+
+        override suspend fun deleteSchedule(id: String): ScheduleWriteResponse =
+            throw UnsupportedOperationException()
     }
 
     private fun repo(api: FakeApi, token: String? = "token-orangtua") =
