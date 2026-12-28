@@ -5,6 +5,38 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Orang tua dapat membuat, mengubah, dan menghapus jadwal dari aplikasi
+  (FR-08)** — sebelumnya tab Jadwal hanya menampilkan jadwal yang tersimpan di
+  server; jam belajar/tidur harus disisipkan langsung ke database. Sekarang:
+  - Edge Function baru `schedules` (migrasi `0008`): `POST /schedules?child_id=`
+    (buat), `PUT /schedules/{id}` (keadaan lengkap), `DELETE /schedules/{id}`
+    (hapus). Validasi: `name` 1..60, `days` himpunan tak kosong 1..7 (dedup +
+    diurutkan), `start_time`/`end_time` `HH:MM`, `mode` ∈
+    `lock_all|allow_only`, `allowed_packages` **dilarang** untuk `lock_all` dan
+    **wajib** minimal satu untuk `allow_only` (400), maksimal 20 jadwal per
+    anak. Kepemilikan diperiksa lewat baris jadwal itu sendiri
+    (`children → families → owner_id`); `PUT`/`DELETE` tidak menerima `child_id`
+    dari klien. Versi kebijakan dibaca setelah menulis karena trigger 0003 sudah
+    menaikkannya.
+  - **Sakelar aktif/nonaktif per jadwal**: kolom `schedules.enabled` (bawaan
+    `true`) dan `Schedule.enabled` di `core-policy`. `isActiveAt` mengembalikan
+    `false` lebih awal bila jadwal nonaktif — diperiksa di engine, bukan hanya
+    server, agar snapshot offline ikut menghormati sakelar. Snapshot dan klien
+    lama tanpa field ini dibaca `true` (lebih baik mengunci daripada membebaskan
+    anak dari jadwal yang tidak pernah dimatikan orang tua).
+  - `PUT` memakai `enabled` yang tersimpan bila klien tidak mengirimnya, jadi
+    aplikasi versi lama tidak menyalakan jadwal yang sengaja dimatikan.
+  - Tab **Jadwal** app orang tua: tombol `+`, sakelar per baris (optimistis +
+    dikembalikan bila server menolak), chip hari, ringkasan hari + rentang jam,
+    dialog jadwal (nama, hari, jam mulai/selesai, mode, pemilih aplikasi yang
+    diizinkan, tombol Hapus saat menyunting). Pemilih aplikasi hanya memuat app
+    berstatus `allowed` karena jadwal diperiksa **sebelum** aturan per-aplikasi
+    di `PolicyEngine` — paket yang diblokir di allowlist jadwal akan terbuka
+    selama jadwal berlaku.
+  - 35 unit test baru (total: `ScheduleRepositoryTest` 22,
+    `ScheduleViewModelTest` 19, `ScheduleDaysLabelTest` 9,
+    `PolicyMapperTest` 18, `PolicySnapshotCodecTest` 12,
+    `PolicyEngineTest` 38).
 - **`protection_ok` kini memeriksa izin, bukan hanya "aturan tersimpan"** —
   sebelumnya heartbeat mengirim `protection_ok = true` begitu snapshot aturan ada.
   Anak yang mencabut izin Akses penggunaan tetap terlapor "terlindungi" padahal

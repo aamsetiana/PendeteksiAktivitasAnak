@@ -79,8 +79,8 @@ ternyata butuh, ajukan ke Pemilik (§3).
 
 | # | Tugas | File utama |
 |---|---|---|
-| B1 | Edge function `schedules` (tulis jadwal) + `ScheduleRepository` — **sebagian**: `ScheduleRepository` sudah ada (baca batas total + jadwal dari `/policy`, tulis batas total lewat `PUT /policy/daily-limit`); endpoint **tulis** jadwal belum | `supabase/functions/schedules/` (baru), `core-data/.../schedule/` |
-| B2 | ~~Tab Jadwal (sekarang masih `Placeholder`)~~ — **selesai**: `ScheduleScreen` (kartu batas total harian + dialog, daftar jadwal read-only) | `app-parent/.../jadwal/`, `MainActivity.kt` |
+| B1 | ~~Edge function `schedules` (tulis jadwal) + `ScheduleRepository`~~ — **selesai**: Edge Function `schedules` (`POST /schedules?child_id=`, `PUT /schedules/{id}`, `DELETE /schedules/{id}`) + migrasi `0008` (`schedules.enabled`) + `ScheduleRepository.createSchedule/updateSchedule/deleteSchedule` + `ScheduleDraft` | `supabase/functions/schedules/`, `supabase/migrations/0008_schedules_enabled.sql`, `core-data/.../schedule/` |
+| B2 | ~~Tab Jadwal (sekarang masih `Placeholder`)~~ — **selesai**: `ScheduleScreen` (kartu batas total harian + dialog, daftar jadwal dengan sakelar aktif/nonaktif + dialog tambah/sunting/hapus + pemilih aplikasi yang diizinkan) | `app-parent/.../jadwal/`, `MainActivity.kt` |
 | B3 | ~~`daily_limit_min` diterima server~~ — **selesai**: batas per aplikasi (1..1440, hanya untuk `limited`) + dialog batas di tab Aplikasi; **batas total** semua aplikasi lewat `PUT /policy/daily-limit` + tabel `daily_limits` | `supabase/functions/policy-app-rules/index.ts`, `supabase/functions/policy-daily-limit/`, UI tab Aplikasi & Jadwal |
 | B4 | QR pairing | `app-parent/.../pairing/`, `core-data/.../pairing/` |
 | B5 | Persetujuan privasi dicatat di server (FR-01 AC2) | migrasi + `supabase/functions/` |

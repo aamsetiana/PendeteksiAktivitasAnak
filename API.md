@@ -211,7 +211,7 @@ Mengambil snapshot aturan. **Dua jenis pemanggil** dilayani endpoint yang sama:
   "web_category_policy": [ { "category": "adult", "action": "block" } ],
   "schedules": [
     { "id": "uuid", "name": "Jam Belajar", "days": [1,2,3,4,5], "start_time": "18:00", "end_time": "20:00",
-      "mode": "allow_only", "allowed_packages": ["com.duolingo"] }
+      "mode": "allow_only", "allowed_packages": ["com.duolingo"], "enabled": true }
   ],
   "emergency_allowlist": ["com.android.dialer", "com.android.mms", "<parent_app_package>"],
   "time_grants": [ { "target": "com.game.x", "expires_at": "2026-12-01T10:30:00Z" } ]
@@ -224,6 +224,11 @@ Mengambil snapshot aturan. **Dua jenis pemanggil** dilayani endpoint yang sama:
   **tidak boleh** menggantinya dengan angka bawaan (Larangan L8). Nilai ini
   dibandingkan dengan jumlah pemakaian seluruh aplikasi hari itu oleh
   `PolicyEngine` (langkah 7), sehingga berlaku juga untuk aplikasi `allowed`.
+- `schedules[].enabled` = sakelar aktif/nonaktif di tab Jadwal. `false` berarti
+  jadwal **disimpan tetapi tidak ditegakkan**; `PolicyEngine` mengabaikannya dan
+  tidak ada aplikasi yang dikunci karenanya. Klien lama yang tidak mengenal field
+  ini membacanya `true` (jadwal tetap ditegakkan) — lebih baik mengunci daripada
+  membebaskan anak dari jadwal yang tidak pernah dimatikan orang tua.
 
 ### PUT `/policy/app-rules` (orang tua)
 Mengubah aturan satu atau beberapa aplikasi. Dipakai tab **Aplikasi** di app orang tua.
@@ -273,6 +278,70 @@ Aturan:
   (`daily_limit_min` pada status `limited`).
 - Tambahan waktu (`target = "waktu-bermain"`) melonggarkan batas ini sampai
   kedaluwarsa, tetapi tidak membuka aplikasi berstatus `blocked`.
+
+### POST `/schedules?child_id=<uuid>` (orang tua)
+### PUT `/schedules/{id}` (orang tua)
+### DELETE `/schedules/{id}` (orang tua)
+
+Membuat, mengganti, dan menghapus jadwal jam belajar/tidur anak (FR-08). Dipakai
+dialog jadwal di tab **Jadwal** app orang tua. Ketiganya ditangani satu Edge
+Function `schedules`.
+
+```json
+// POST — buat jadwal baru
+{
+  "name": "Jam Belajar",
+  "days": [1, 2, 3, 4, 5],
+  "start_time": "18:00",
+  "end_time": "20:00",
+  "mode": "allow_only",
+  "allowed_packages": ["com.duolingo"]
+}
+
+// PUT — ganti seluruh isi jadwal
+{ "name": "Jam Belajar", "days": [1,2,3,4,5], "start_time": "19:00", "end_time": "20:30",
+  "mode": "lock_all", "enabled": false }
+
+// DELETE — tanpa body
+```
+**Response 200** (POST, PUT, DELETE)
+```json
+{ "id": "uuid", "policy_version": 43 }
+```
+
+Aturan:
+- `name` 1..60 karakter (setelah dipangkas spasi).
+- `days` himpunan bagian tak kosong dari `1..7` (Senin = 1). Duplikat dibuang dan
+  diurutkan server; `[]` ditolak `400`. `days` adalah himpunan hari, bukan daftar
+  — `[1,1,2]` sama dengan `[1,2]`.
+- `start_time` dan `end_time` berformat `HH:MM` (detik opsional, `HH:MM:SS`).
+  Rentang lintas tengah malam (mis. `21:00`–`06:00`) sah dan ditafsirkan
+  `PolicyEngine` sebagai malam hari mulainya + pagi setelahnya.
+- `mode` ∈ `lock_all` (kunci semua aplikasi) | `allow_only` (hanya
+  `allowed_packages`).
+- **`allowed_packages` dilarang untuk `lock_all`** — `400 bad_request`.
+  `PolicyEngine` tidak membacanya pada mode itu, jadi menyimpannya berarti
+  menjanjikan aturan yang tidak pernah ditegakkan (Larangan L8). **Wajib minimal
+  satu paket untuk `allow_only`** — `allow_only` tanpa paket berarti mengunci
+  semua aplikasi dengan nama yang menjanjikan sebaliknya.
+- `enabled` (opsional, boolean, bawaan `true`) = sakelar aktif/nonaktif. Pada
+  **PUT**, field yang tidak dikirim berarti **nilai yang tersimpan** — klien yang
+  belum mengenal sakelar ini tidak menyalakan jadwal yang sengaja dimatikan
+  orang tua.
+- **PUT adalah keadaan lengkap**, bukan tambalan: seluruh isi jadwal dikirim.
+  Bila PUT hanya menambal field yang dikirim, dua orang tua yang membuka layar
+  bersamaan bisa menghasilkan jadwal yang tidak pernah dipilih siapa pun (nama
+  baru dengan jam lama, atau sebaliknya).
+- Maksimal 20 jadwal per anak (`400` bila lewat) — penjaga salah pakai, bukan
+  aturan keamanan.
+- Kepemilikan diperiksa lewat baris jadwal itu sendiri (`children → families →
+  owner_id`); `PUT`/`DELETE` tidak menerima `child_id` dari klien. Bukan milik
+  akun ini → `403`; id tidak ada → `404`.
+- Versi kebijakan dibaca setelah menulis: trigger `trg_schedules_ver` sudah
+  menaikkan `policy_meta.version` dan `trg_schedules_audit` mencatat perubahan di
+  `audit_log`, jadi respons mengembalikan versi yang sudah naik itu.
+- Hanya sesi orang tua; perangkat anak tidak boleh melonggarkan jadwalnya
+  sendiri (`401`).
 
 ### POST `/policy/ack` (perangkat anak)
 ```json
@@ -437,6 +506,8 @@ Aturan:
 | `/policy` | ✔ (baca anak sendiri) | ✔ (anak sendiri) | ✔ |
 | `/policy/app-rules` (PUT) | ✔ | — | ✔ |
 | `/policy/daily-limit` (PUT) | ✔ | — | ✔ |
+| `/schedules` (POST) | ✔ | — | ✔ |
+| `/schedules/{id}` (PUT/DELETE) | ✔ | — | ✔ |
 | `/policy/ack` | — | ✔ | ✔ |
 | `/events/batch` | — | ✔ (device_id sendiri) | ✔ |
 | `/heartbeat` | — | ✔ | ✔ |
