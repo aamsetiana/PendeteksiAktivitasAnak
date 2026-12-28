@@ -37,6 +37,7 @@ import id.penjagaanak.core.ui.component.PenjagaChip
 import id.penjagaanak.core.ui.component.PenjagaTextButton
 import id.penjagaanak.core.ui.component.PermissionRequestRow
 import id.penjagaanak.core.ui.component.ProtectionStatusCard
+import id.penjagaanak.core.ui.component.SectionNote
 import id.penjagaanak.core.ui.component.UsageRow
 import id.penjagaanak.core.policy.format.AppNameFormat
 import id.penjagaanak.core.policy.format.AppTargetFormat
@@ -141,24 +142,11 @@ private fun ProtectionSection(state: HomeUiState, onRetry: () -> Unit) {
         else -> null
     }
     ProtectionStatusCard(
-        // Tiga keadaan dibedakan dengan jujur: belum ada profil, profil ada tetapi
-        // HP anak belum terhubung, dan perlindungan benar-benar berjalan.
-        title = when {
-            !state.isPaired -> "Belum terhubung"
-            state.isProtectionActive -> "Anak Anda terlindungi"
-            state.pairedDeviceCount == null -> "Status perangkat belum diketahui"
-            // HP sudah terhubung tetapi berhenti melapor: aturan mungkin masih
-            // tersimpan, tetapi tidak ada bukti perangkatnya hidup.
-            state.lastSeenIsStale -> "HP anak belum melapor lagi"
-            else -> "HP anak belum terhubung"
-        },
-        statusLabel = when {
-            !state.isPaired -> "Belum aktif"
-            state.isProtectionActive -> "Aktif"
-            state.pairedDeviceCount == null -> "Belum diketahui"
-            state.lastSeenIsStale -> "Perlu diperiksa"
-            else -> "Menunggu HP anak"
-        },
+        // Keadaan dibedakan dengan jujur: belum ada profil, profil ada tetapi HP
+        // anak belum terhubung, HP anak melaporkan izinnya dicabut, HP berhenti
+        // melapor, dan perlindungan yang benar-benar berjalan.
+        title = state.protectionTitle,
+        statusLabel = state.protectionStatusLabel,
         protected = state.isProtectionActive,
         metrics = listOf(
             // Waktu layar & aplikasi aktif berasal dari laporan harian (Fase 2).
@@ -172,6 +160,9 @@ private fun ProtectionSection(state: HomeUiState, onRetry: () -> Unit) {
         footnote = LastSeenFormat.relativeLabel(state.lastSeenAt)
             ?.let { "Terakhir melapor: $it" },
     )
+    state.protectionNote?.let { catatan ->
+        SectionNote(text = catatan)
+    }
     when (val activity = state.activity) {
         is Section.Failed -> RetryNotice(message = activity.message, onRetry = onRetry)
         else -> Unit

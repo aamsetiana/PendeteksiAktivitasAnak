@@ -204,6 +204,15 @@ data class ChildDto(
      * di aplikasi ini (`ADR-008`).
      */
     @kotlinx.serialization.SerialName("last_seen_at") val lastSeenAt: String? = null,
+    /**
+     * Klaim **perangkat** bahwa perlindungan masih utuh: aturan orang tua sudah
+     * diterapkan dan izin Akses penggunaan + notifikasi masih ada.
+     *
+     * `null` = belum ada perangkat yang pernah melapor (server versi lama atau
+     * belum pairing). Dibedakan dari `false` supaya layar tidak menyimpulkan
+     * "tidak terlindungi" dari ketiadaan data.
+     */
+    @kotlinx.serialization.SerialName("protection_ok") val protectionOk: Boolean? = null,
 )
 
 @kotlinx.serialization.Serializable

@@ -81,7 +81,8 @@ Daftar profil anak milik akun ini. Kosong bila belum ada.
       "age_profile": "sd_awal",
       "created_at": "2026-01-05T02:00:00Z",
       "device_count": 1,
-      "last_seen_at": "2026-01-05T09:00:00Z"
+      "last_seen_at": "2026-01-05T09:00:00Z",
+      "protection_ok": true
     }
   ]
 }
@@ -92,6 +93,15 @@ profil ini; `last_seen_at` = waktu terakhir perangkat tercatat aktif.
 Keduanya **bukan** hiasan: kartu status di Beranda hanya boleh menyebut
 "Anak Anda terlindungi" bila `device_count > 0`. Profil anak yang ada tanpa
 perangkat berarti tidak ada aturan yang ditegakkan di mana pun (Larangan L8).
+
+`protection_ok` = klaim **perangkat** (dari `POST /heartbeat`) bahwa aturan orang
+tua sudah diterapkan **dan** izin Akses penggunaan + notifikasi masih ada.
+`true` hanya bila **semua** perangkat anak itu melapor `true` — satu HP yang bocor
+sudah cukup membuat perlindungan tidak utuh. `null` = belum ada perangkat yang
+pernah melapor (bukan `false`): "belum tahu" dan "tidak terlindungi" berbeda.
+Catatan: cron `flag_offline_devices` (`0004_cron_jobs.sql`) juga menyetel
+`protection_ok = false` saat perangkat berhenti melapor > 45 menit, jadi klien
+harus memeriksa `last_seen_at` lebih dulu sebelum menyimpulkan izin dicabut.
 
 `last_seen_at` diperbarui oleh `POST /heartbeat` dari HP anak (tiap 15 menit lewat
 `HeartbeatWorker`, dan tiap 10 menit saat launcher terbuka). Aplikasi
@@ -326,7 +336,11 @@ Aturan:
   perangkat (`policy_snapshot`), bukan yang diminta. `0` = belum pernah menerima
   aturan dari server.
 - `protection_ok` hanya `true` bila perangkat terhubung **dan** aturan orang tua
-  sudah diterapkan. Pemeriksaan izin/tamper menyusul di Fase 4–5.
+  sudah diterapkan **dan** izin yang dibutuhkan masih ada: Akses penggunaan
+  (`AppOpsManager` `OPSTR_GET_USAGE_STATS`) dan notifikasi (layanan latar depan
+  adalah janji transparansi, RANCANGAN §1.4 no. 3). Tanpa Akses penggunaan durasi
+  pemakaian tidak bisa dibaca sehingga batas waktu tidak pernah tercapai. Semua
+  syarat diperiksa di perangkat; "tidak bisa ditanya" dilaporkan `false`.
 - Perangkat mengirim laporan tiap 15 menit lewat `HeartbeatWorker`, ditambah tiap
   10 menit selama launcher terbuka. Cron server menandai perangkat offline bila
   `last_seen` lebih dari 45 menit (`DATABASE.md`), jadi jeda ini memberi margin

@@ -71,9 +71,13 @@ class DeviceHeartbeatTest {
     private class FakeStatus(
         private val battery: Int? = 82,
         private val version: String = "0.1.0",
+        private val usageAccess: Boolean = true,
+        private val notifications: Boolean = true,
     ) : DeviceStatusSource {
         override fun batteryPercent(): Int? = battery
         override fun agentVersion(): String = version
+        override fun usageAccessGranted(): Boolean = usageAccess
+        override fun notificationsEnabled(): Boolean = notifications
     }
 
     private class FakeRefresher(private val ok: Boolean = true) : DeviceTokenRefresher {
@@ -178,6 +182,63 @@ class DeviceHeartbeatTest {
         assertEquals(false, api.sent?.protectionOk)
         assertEquals(0, api.sent?.appliedPolicyVersion)
     }
+
+    @Test
+    fun `izin akses penggunaan dicabut membuat perlindungan tidak ok`() = runTest {
+        // Bug nyata: perangkat tetap melapor `protection_ok = true` walau izin
+        // Akses penggunaan dicabut. Aturannya tersimpan, tetapi durasi pemakaian
+        // tidak bisa diukur — batas waktu tidak akan pernah tercapai dan anak
+        // bebas memakai HP. Orang tua mengira anaknya terlindungi (Larangan L8).
+        val api = FakeApi()
+
+        heartbeat(
+            api,
+            storePaired(),
+            dao = FakeDao(snapshotAda()),
+            status = FakeStatus(usageAccess = false),
+        ).send()
+
+        assertEquals(false, api.sent?.protectionOk)
+        // Aturan tetap dilaporkan apa adanya: versi 42 memang tersimpan.
+        assertEquals(42, api.sent?.appliedPolicyVersion)
+    }
+
+    @Test
+    fun `notifikasi dimatikan membuat perlindungan tidak ok`() = runTest {
+        // Notifikasi layanan latar depan adalah janji transparansi (RANCANGAN
+        // §1.4 no. 3): tanpa itu anak tidak bisa tahu HP-nya sedang dijaga.
+        val api = FakeApi()
+
+        heartbeat(
+            api,
+            storePaired(),
+            dao = FakeDao(snapshotAda()),
+            status = FakeStatus(notifications = false),
+        ).send()
+
+        assertEquals(false, api.sent?.protectionOk)
+    }
+
+    @Test
+    fun `aturan tersimpan dan semua izin utuh berarti perlindungan ok`() = runTest {
+        val api = FakeApi()
+
+        heartbeat(
+            api,
+            storePaired(),
+            dao = FakeDao(snapshotAda()),
+            status = FakeStatus(usageAccess = true, notifications = true),
+        ).send()
+
+        assertEquals(true, api.sent?.protectionOk)
+    }
+
+    private fun snapshotAda() = PolicySnapshotEntity(
+        childId = "child-1",
+        version = 42,
+        rulesJson = "{}",
+        updatedAtEpochMs = 1L,
+    )
 
     @Test
     fun `belum pairing tidak menghubungi server`() = runTest {

@@ -63,6 +63,14 @@ data class ChildDeviceStatus(
      * ini tidak memantau layar anak (`ADR-008`).
      */
     val lastSeenAt: String?,
+    /**
+     * Klaim perangkat bahwa perlindungan masih utuh (aturan diterapkan + izin
+     * Akses penggunaan & notifikasi masih ada).
+     *
+     * `null` = belum diketahui (belum ada perangkat melapor / server versi lama).
+     * **Jangan** dianggap `true`: klaim kosong adalah Larangan L8.
+     */
+    val protectionOk: Boolean? = null,
 )
 
 /** Ringkasan aktivitas anak hari ini. `null` = belum ada data. */
@@ -137,6 +145,7 @@ class DefaultHomeRepository @Inject constructor(
                             ChildDeviceStatus(
                                 deviceCount = it.deviceCount,
                                 lastSeenAt = it.lastSeenAt,
+                                protectionOk = it.protectionOk,
                             )
                         },
                     )

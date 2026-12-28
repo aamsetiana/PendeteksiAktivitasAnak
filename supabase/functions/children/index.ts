@@ -60,7 +60,17 @@ Deno.serve(async (req) => {
     // diteruskan apa adanya — `null` bila perangkat belum pernah melapor — dan
     // aplikasi menampilkannya sebagai "terakhir melapor", bukan "terakhir
     // terlihat": tidak ada pemantauan layar (ADR-008).
-    let devices: Array<{ child_id: string; last_seen: string | null; protection_ok: boolean }> = [];
+    //
+    // `protection_ok` adalah klaim **perangkat** (aturan diterapkan + izin Akses
+    // penggunaan & notifikasi masih ada), bukan kesimpulan server. Beberapa
+    // perangkat bisa melapor berbeda; `protection_ok` hanya `true` bila **semua**
+    // perangkat anak itu melapor `true` — satu HP yang bocor sudah cukup membuat
+    // perlindungan tidak utuh.
+    let devices: Array<{
+      child_id: string;
+      last_seen: string | null;
+      protection_ok: boolean;
+    }> = [];
     if (daftar.length > 0) {
       const { data: deviceRows } = await db
         .from("devices")
@@ -80,6 +90,11 @@ Deno.serve(async (req) => {
             .filter((v): v is string => typeof v === "string")
             .sort()
             .at(-1) ?? null,
+          // `null` = belum ada perangkat yang pernah melapor, bukan `false`:
+          // "belum tahu" dan "tidak terlindungi" adalah dua keadaan berbeda.
+          protection_ok: milikAnak.length === 0
+            ? null
+            : milikAnak.every((d) => d.protection_ok === true),
         };
       }),
     });

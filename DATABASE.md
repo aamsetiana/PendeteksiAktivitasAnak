@@ -266,7 +266,7 @@ Pengisinya `POST /heartbeat`:
 |---|---|---|
 | `last_seen`, `heartbeat_at` | waktu server saat laporan diterima | Bukan jam perangkat — jam anak bisa diubah |
 | `battery_pct` | `battery_pct` body | `null` bila perangkat tidak melaporkannya; **jangan** kirim `0` sebagai pengganti |
-| `protection_ok` | `protection_ok` body | `false` bila field tidak dikirim — jangan mengklaim terlindungi tanpa bukti |
+| `protection_ok` | `protection_ok` body | `false` bila field tidak dikirim — jangan mengklaim terlindungi tanpa bukti. Perangkat mengirim `true` hanya bila aturan sudah diterapkan **dan** izin Akses penggunaan + notifikasi masih ada |
 | `policy_version_applied` | `applied_policy_version` body | Versi aturan yang **benar-benar tersimpan** di `policy_snapshot`, bukan yang diminta |
 | `agent_version` | `agent_version` body | |
 

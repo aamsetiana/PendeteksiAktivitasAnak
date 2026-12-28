@@ -43,6 +43,7 @@ class HomeViewModelTest {
         private val lastSeenAt: String? = null,
         /** `true` = server tidak mengenal profil anak ini. */
         private val childUnknown: Boolean = false,
+        private val protectionOk: Boolean? = null,
     ) : HomeRepository {
         val profileFlow = MutableStateFlow(profile)
         override val profile: Flow<ParentProfile> = profileFlow
@@ -65,7 +66,11 @@ class HomeViewModelTest {
             deviceCountCalls++
             if (childUnknown) return LoadResult.Success(null)
             return LoadResult.Success(
-                ChildDeviceStatus(deviceCount = deviceCount, lastSeenAt = lastSeenAt),
+                ChildDeviceStatus(
+                    deviceCount = deviceCount,
+                    lastSeenAt = lastSeenAt,
+                    protectionOk = protectionOk,
+                ),
             )
         }
 
@@ -231,6 +236,27 @@ class HomeViewModelTest {
         // `null` = belum diketahui; kartu memakai kalimat yang tidak mengklaim apa pun.
         assertNull(vm.state.value.pairedDeviceCount)
         assertFalse(vm.state.value.isProtectionActive)
+    }
+
+    @Test
+    fun `klaim perangkat tentang izinnya ikut dimuat ke state`() = runTest {
+        val baru = java.time.Instant.now().minusSeconds(60).toString()
+        val repo = FakeHomeRepository(
+            profile = ParentProfile(childId = "child-1", childName = "Aisyah"),
+            deviceCount = 1,
+            lastSeenAt = baru,
+            protectionOk = false,
+        )
+        val vm = HomeViewModel(repo)
+        advanceUntilIdle()
+        vm.refresh()
+        advanceUntilIdle()
+
+        // Server meneruskan klaim perangkat apa adanya; ViewModel tidak boleh
+        // menebaknya sendiri.
+        assertEquals(false, vm.state.value.protectionOk)
+        assertFalse(vm.state.value.isProtectionActive)
+        assertEquals("Izin di HP anak perlu diperiksa", vm.state.value.protectionTitle)
     }
 
     @Test

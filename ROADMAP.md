@@ -152,11 +152,15 @@
 >    ada pustaka pembuat QR di aplikasi. Kode 6 angka sudah cukup untuk pairing.
 > 5. Persetujuan privasi baru **dicatat di perangkat** sebagai syarat memakai
 >    aplikasi, belum tersimpan di server.
-> 6. **Heartbeat berjalan, tetapi belum ada pemeriksaan tamper.** `protection_ok`
->    masih berarti "perangkat terhubung dan aturan sudah diterapkan", belum
->    "semua izin masih utuh" — pemeriksaan `Settings.Secure`/`AppOpsManager` dan
->    sinyal `protection_ok=false` menyusul di Fase 4–5. Karena itu Beranda belum
->    menampilkan peringatan tamper.
+> 6. **Heartbeat kini memeriksa izin, tetapi belum semua jalur tamper.** `protection_ok`
+>    = aturan orang tua sudah diterapkan **dan** izin Akses penggunaan +
+>    notifikasi masih ada (diperiksa di perangkat lewat `AppOpsManager` /
+>    `NotificationManager`, dikirim jujur — "tidak bisa ditanya" = `false`).
+>    Beranda memakai klaim itu: `protection_ok=false` dari perangkat yang masih
+>    melapor membuat kartu berhenti menyebut "terlindungi" dan menampilkan
+>    "Izin di HP anak perlu diperiksa". Yang belum: deteksi VPN dicabut (Fase 4),
+>    Device Admin dicabut (Fase 5), `AccessibilityService` belum ada, dan belum
+>    ada alert/push ke HP orang tua saat tamper terdeteksi (butuh FCM).
 > 7. **Perangkat yang berhenti melapor hanya memakai ambang waktu**, bukan
 >    notifikasi. Kartu Beranda berubah menjadi "HP anak belum melapor lagi"
 >    setelah 45 menit tanpa laporan, tetapi belum ada alert/push ke HP orang tua
@@ -214,7 +218,12 @@
 - [ ] Device Admin + layar PIN + lockout
 - [ ] Semua jalur tamper memicu alert
 - [x] Heartbeat perangkat *(dipindah ke Fase 2 — sudah jalan)*
-- [ ] Pemeriksaan tamper yang mengisi `protection_ok=false`
+- [x] Pemeriksaan izin yang mengisi `protection_ok=false` — `DeviceStatusSource`
+      memeriksa Akses penggunaan (`AppOpsManager`) dan notifikasi; heartbeat
+      mengirim `protection_ok` jujur, `GET /children` meneruskannya
+      (`true` hanya bila semua perangkat melapor `true`), dan Beranda berhenti
+      menyebut "terlindungi" saat perangkat melaporkan izinnya dicabut. Sisa:
+      deteksi VPN/Device Admin dicabut + alert/push (Fase 4–5)
 
 ### Fase 6 — Launcher & Device Owner
 - [ ] Kid Launcher

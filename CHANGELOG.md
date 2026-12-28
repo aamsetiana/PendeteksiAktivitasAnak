@@ -5,6 +5,25 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **`protection_ok` kini memeriksa izin, bukan hanya "aturan tersimpan"** —
+  sebelumnya heartbeat mengirim `protection_ok = true` begitu snapshot aturan ada.
+  Anak yang mencabut izin Akses penggunaan tetap terlapor "terlindungi" padahal
+  durasi pemakaian tidak bisa dibaca dan batas waktu tidak pernah tercapai.
+  Sekarang:
+  - `DeviceStatusSource` mendapat `usageAccessGranted()` (lewat `AppOpsManager`
+    `OPSTR_GET_USAGE_STATS`, sama dengan layar onboarding) dan
+    `notificationsEnabled()`; `protection_ok = appliedVersion > 0 && keduanya`.
+    "Tidak bisa ditanya" dilaporkan `false`, bukan `true`.
+  - `GET /children` meneruskan `protection_ok` per anak: `true` hanya bila
+    **semua** perangkat anak itu melapor `true`, `null` bila belum ada perangkat
+    yang pernah melapor (bukan `false` — "belum tahu" ≠ "tidak terlindungi").
+  - Beranda berhenti menyebut "Anak Anda terlindungi" saat perangkat yang masih
+    melapor mengirim `protection_ok = false`: judul menjadi "Izin di HP anak
+    perlu diperiksa" plus catatan cara memperbaikinya. Perhenti laporan diperiksa
+    lebih dulu karena cron `flag_offline_devices` juga menyetel
+    `protection_ok = false` untuk HP yang mati — menyebut izin dicabut di situ
+    adalah sebab yang salah (Larangan L8).
+  - 8 unit test baru (`DeviceHeartbeatTest` 4, `HomeUiStateTest` 4).
 - **Batas pemakaian total semua aplikasi per hari (FR-09)** — batas harian
   sebelumnya hanya ada per aplikasi, sehingga anak yang berpindah-pindah aplikasi
   bisa memakai HP sepanjang hari tanpa satu pun batas tercapai. Sekarang:
