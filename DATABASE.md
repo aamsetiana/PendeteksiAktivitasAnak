@@ -62,6 +62,13 @@ create unique index web_events_event_id_ts on web_events (event_id, ts);
 -- dan agregasi memakai tanggal UTC sebagai perkiraan.
 alter table app_events add column local_day date;
 create index idx_app_events_local_day on app_events (local_day);
+
+-- schedules: sakelar aktif/nonaktif per jadwal (migrasi 0008).
+-- FALSE = jadwal disimpan tetapi tidak ditegakkan (sakelar di tab Jadwal).
+-- Kolom, bukan menghapus baris: orang tua mematikan jadwal saat libur tanpa
+-- harus mengetik ulang hari dan jamnya. Trigger 0003 yang sudah terpasang ikut
+-- menaikkan policy_meta.version dan mencatat perubahan di audit_log.
+alter table schedules add column enabled boolean not null default true;
 ```
 
 ### 3.2 Tabel baru

@@ -58,6 +58,7 @@ object PolicySnapshotCodec {
                 endTime = s.endTime.toString(),
                 mode = s.mode.name,
                 allowedPackages = s.allowedPackages.sorted(),
+                enabled = s.enabled,
             )
         },
         // Disimpan agar batas total tetap ditegakkan saat offline. Tanpa ini,
@@ -94,6 +95,7 @@ object PolicySnapshotCodec {
             endTime = end,
             mode = mode,
             allowedPackages = allowedPackages.toSet(),
+            enabled = enabled,
         )
     }
 
@@ -122,5 +124,11 @@ object PolicySnapshotCodec {
         @SerialName("end_time") val endTime: String,
         val mode: String,
         @SerialName("allowed_packages") val allowedPackages: List<String> = emptyList(),
+        /**
+         * Bawaannya `true`: snapshot lama (sebelum field ini ada) berisi jadwal
+         * yang saat itu memang berlaku — membacanya sebagai `false` akan
+         * membebaskan anak dari jadwal yang masih diinginkan orang tua.
+         */
+        val enabled: Boolean = true,
     )
 }

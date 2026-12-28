@@ -81,13 +81,13 @@
 > di Fase 4–5.
 >
 > **Status ringkas (setelah Paket A — UsageStats, layanan, event, onboarding,
-> grant kedaluwarsa —, celah 9, jadwal lintas tengah malam, dan batas harian dua
-> tingkat):** Fase 0 ~90%, Fase 1 selesai (termasuk laporan harian hari berjalan),
-> Fase 2 hampir selesai (sisa: QR pairing, persetujuan privasi di server, deploy
-> Supabase nyata). Fase 3 hampir selesai: permintaan izin, reset harian, grant
-> kedaluwarsa, jadwal lintas tengah malam, dan batas harian (per aplikasi + total
-> semua aplikasi) sudah jalan; sisa: endpoint **tulis** jadwal sehingga orang tua
-> bisa membuat jam belajar/tidur dari aplikasi. Fase 4–8 belum.
+> grant kedaluwarsa —, celah 9, jadwal lintas tengah malam, batas harian dua
+> tingkat, dan endpoint tulis jadwal):** Fase 0 ~90%, Fase 1 selesai (termasuk
+> laporan harian hari berjalan), Fase 2 hampir selesai (sisa: QR pairing,
+> persetujuan privasi di server, deploy Supabase nyata). Fase 3 selesai:
+> permintaan izin, reset harian, grant kedaluwarsa, jadwal lintas tengah malam,
+> jadwal yang dapat dibuat/diubah/dimatikan/dihapus orang tua, dan batas harian
+> (per aplikasi + total semua aplikasi). Fase 4–8 belum.
 
 ### Fase 2 — Kontrol Aplikasi
 - [x] PolicyEngine + unit test ≥ 90% *(22 test, cakupan 93,2%)*
@@ -204,9 +204,14 @@
       aplikasi `allowed` ikut terkunci (`TOTAL_DAILY_LIMIT_REACHED`), dan launcher
       tidak lagi memakai batas bawaan 1 jam — `dailyLimitMs = null` berarti "orang
       tua belum menetapkan" (Larangan L8).
-- [ ] Endpoint **tulis** jadwal (`schedules`): tab Jadwal baru menampilkan jadwal
-      yang tersimpan di server; membuat jadwal jam belajar/tidur dari aplikasi
-      belum ada
+- [x] Endpoint **tulis** jadwal (`schedules`) — Edge Function `schedules`
+      (`POST /schedules?child_id=`, `PUT /schedules/{id}`, `DELETE
+      /schedules/{id}`) + kolom `schedules.enabled` (migrasi `0008`) sebagai
+      sakelar aktif/nonaktif. Tab Jadwal kini bisa membuat, menyunting,
+      mematikan, dan menghapus jadwal jam belajar/tidur; pemilih aplikasi hanya
+      memuat app berstatus `allowed` karena jadwal diperiksa sebelum aturan
+      per-aplikasi. *(35 unit test baru; Edge Function diverifikasi sintaks lewat
+      esbuild, belum diuji terhadap Supabase nyata)*
 
 ### Fase 4 — Filter Web
 - [ ] VPN DNS lokal + blocklist

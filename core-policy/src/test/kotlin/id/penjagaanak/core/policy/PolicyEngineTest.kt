@@ -99,6 +99,33 @@ class PolicyEngineTest {
         assertEquals(ReasonCode.SCHEDULE_BLOCK, r.reason)
     }
 
+    @Test fun `jadwal yang dimatikan orang tua tidak ditegakkan`() {
+        // Sakelar di tab Jadwal menyimpan jadwal tetapi tidak menegakkannya.
+        // Bila engine tetap memakainya, mematikan jadwal tidak berpengaruh apa
+        // pun — orang tua mengira anak bebas memakai HP padahal masih terkunci.
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.duolingo" to RuleStatus.ALLOWED),
+            schedules = listOf(activeSchedule().copy(enabled = false)),
+        )
+        val r = engine.evaluate(input(target = "com.duolingo", rules = rules))
+        assertEquals(Decision.ALLOW, r.decision)
+        assertEquals(ReasonCode.APP_RULE_ALLOW, r.reason)
+    }
+
+    @Test fun `jadwal nonaktif tidak menutup aplikasi yang diblokir`() {
+        // Jalur sebaliknya: mematikan jadwal tidak boleh membuka aplikasi yang
+        // diblokir orang tua — itu akan menjadikan sakelar sebagai celah.
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.BLOCKED),
+            schedules = listOf(activeSchedule().copy(enabled = false)),
+        )
+        val r = engine.evaluate(input(target = "com.game.x", rules = rules))
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.APP_RULE_BLOCK, r.reason)
+    }
+
     @Test fun `jadwal lintas tengah malam aktif pada pagi dini hari`() {
         val sleep = Schedule(
             id = "s2",
