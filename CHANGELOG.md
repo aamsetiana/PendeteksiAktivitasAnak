@@ -5,6 +5,38 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Batas pemakaian total semua aplikasi per hari (FR-09)** — batas harian
+  sebelumnya hanya ada per aplikasi, sehingga anak yang berpindah-pindah aplikasi
+  bisa memakai HP sepanjang hari tanpa satu pun batas tercapai. Sekarang:
+  - Tabel baru `daily_limits` (migrasi `0007`) — satu baris per anak, kolom
+    `daily_limit_min` 1..1440 atau `NULL` (belum ditetapkan). Tabel sendiri, bukan
+    kolom `children`, supaya perubahan batas naik `policy_meta.version` dan
+    tercatat di `audit_log` lewat `trg_daily_limits_ver`/`trg_daily_limits_audit`
+    seperti aturan lain; RLS owner + device_read.
+  - `PUT /policy/daily-limit?child_id=<uuid>` (Edge Function
+    `policy-daily-limit`) — body `{ "daily_limit_min": 120 }` atau `null` untuk
+    menghapus. Nilai di luar 1..1440 ditolak `400`. Field yang tidak dikirim =
+    hapus batas (`explicitNulls = false` di klien). `GET /policy` mengembalikan
+    `daily_limit_min` (null = belum ditetapkan).
+  - `PolicyEngine` langkah 7: batas total diperiksa **sebelum** aturan
+    per-aplikasi, jadi aplikasi berstatus `allowed` ikut terkunci saat jatah total
+    habis (`ReasonCode.TOTAL_DAILY_LIMIT_REACHED`). Diblokir orang tua tetap
+    diperiksa lebih dulu agar sebabnya tidak tertukar. Tambahan waktu
+    (`EXTRA_TIME_TARGET = "waktu-bermain"`) melonggarkan batas total dan batas
+    `limited`, tetapi tidak membuka aplikasi yang diblokir orang tua.
+    `PolicyInput.dailyLimitMs` dihapus; batas per aplikasi selalu dari
+    `rules.appLimitsMs`/`categoryLimitsMs`, batas total dari `rules.dailyLimitMs`
+    dengan `totalUsageTodayMs`.
+  - Tab **Jadwal** orang tua kini layar sungguhan (`ScheduleScreen`), bukan
+    placeholder: kartu "Batas waktu harian — Total semua aplikasi" dengan dialog
+    30/60/120/240 menit + isian bebas, dan daftar jadwal yang dibaca dari `/policy`
+    yang sama dengan HP anak (`ScheduleRepository`). Perubahan optimistis
+    dikembalikan dan dialog tetap terbuka bila server menolak.
+  - Launcher tidak lagi memakai batas total bawaan: `LauncherUiState.dailyLimitMs`
+    = `null` bila orang tua belum menetapkannya, dan kartu sisa waktu menyebut
+    "Orang tua belum menetapkan batas waktu harian." (Larangan L8). Layar blokir
+    menyebut "Batas semua aplikasi" untuk blokir total (`blockedTimeFacts`),
+    bukan batas aplikasi yang tidak ada hubungannya dengan sebab blokir.
 - **Batas harian per aplikasi kini dapat diatur orang tua (FR-09)** —
   `daily_limit_min` sebelumnya ditolak server (`not_implemented`) dan launcher
   memakai batas bawaan yang tidak pernah ditegakkan. Sekarang:
@@ -142,6 +174,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   *(diverifikasi di emulator: `PUT /policy/app-rules` → ikon hilang dalam 6,2 detik)*
 
 ### Fixed
+- **Jadwal lintas tengah malam bocor ke malam berikutnya** — `Schedule.isActiveAt`
+  memeriksa `dayOfWeek in days` sekali di awal lalu menerima `t >= startTime`
+  untuk hari apa pun. Jadwal Selasa 21:00–06:00 karena itu mengunci HP anak
+  **setiap malam sepanjang minggu**, bukan hanya Selasa malam. Kini rentang
+  lintas tengah malam dipecah menjadi dua bagian yang harinya berbeda (malam
+  hari mulainya + pagi setelahnya), dan `startTime == endTime` punya cabang
+  sendiri (sebelumnya `t >= start || t < end` selalu benar untuk hari apa pun).
 - **Test batas hari lolos di laptop WIB tetapi gagal di CI (UTC)** —
   `DefaultUsageStatsCollector` memakai `ZoneId.systemDefault()` alih-alih zona
   dari `UsageClock` yang disuntik, sehingga test yang menganggap

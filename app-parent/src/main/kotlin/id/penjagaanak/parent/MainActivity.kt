@@ -15,19 +15,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dagger.hilt.android.AndroidEntryPoint
 import id.penjagaanak.core.data.auth.AuthRepository
-import id.penjagaanak.core.ui.component.EmptyState
 import id.penjagaanak.core.ui.component.PenjagaNavBar
 import id.penjagaanak.core.ui.gallery.ParentNavDestinations
 import id.penjagaanak.core.ui.theme.PenjagaTheme
 import id.penjagaanak.parent.apps.AppsScreen
 import id.penjagaanak.parent.auth.SignInScreen
 import id.penjagaanak.parent.home.HomeScreen
+import id.penjagaanak.parent.jadwal.ScheduleScreen
 import id.penjagaanak.parent.pairing.PairingScreen
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -81,9 +79,9 @@ class MainActivity : ComponentActivity() {
  * Nav bar ditempatkan lewat `bottomBar` agar selalu menempel di dasar layar
  * (`DESIGN.md` §5.1).
  *
- * Tab **Beranda**, **Aplikasi**, dan **Perangkat** sudah layar sungguhan. Tab
- * lain masih placeholder yang jujur: menampilkan "belum tersedia", bukan data
- * contoh (Larangan L8).
+ * Tab **Beranda**, **Aplikasi**, **Jadwal**, dan **Lainnya** sudah layar sungguhan.
+ * Placeholder yang tersisa hanya dipakai bila suatu saat ada tab baru yang belum
+ * dibangun — menampilkan "belum tersedia", bukan data contoh (Larangan L8).
  */
 @Composable
 private fun ParentScaffold(onSignedOut: () -> Unit) {
@@ -104,22 +102,12 @@ private fun ParentScaffold(onSignedOut: () -> Unit) {
             when (currentTab) {
                 "beranda" -> HomeScreen()
                 "aplikasi" -> AppsScreen()
-                "jadwal" -> Placeholder("Jadwal", "Pengaturan jam belajar & waktu tidur akan tersedia di Fase 3.")
+                "jadwal" -> ScheduleScreen()
                 // "Lainnya" memuat pengaturan perangkat. Pairing diletakkan di sini
                 // karena desain menetapkan empat tab tetap dan pairing bukan
                 // pekerjaan sehari-hari — cukup dibuka sekali saat menyiapkan HP anak.
                 else -> PairingScreen(onSignedOut = onSignedOut)
             }
         }
-    }
-}
-
-@Composable
-private fun Placeholder(title: String, message: String) {
-    Box(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-        EmptyState(
-            title = "$title belum tersedia",
-            message = message,
-        )
     }
 }

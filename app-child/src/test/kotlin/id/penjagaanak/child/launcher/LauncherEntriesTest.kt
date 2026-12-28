@@ -1,9 +1,12 @@
 package id.penjagaanak.child.launcher
 
 import id.penjagaanak.core.policy.AgeProfile
+import id.penjagaanak.core.policy.Decision
+import id.penjagaanak.core.policy.EXTRA_TIME_TARGET
 import id.penjagaanak.core.policy.PolicyRules
 import id.penjagaanak.core.policy.ReasonCode
 import id.penjagaanak.core.policy.RuleStatus
+import id.penjagaanak.core.policy.TimeGrant
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -107,7 +110,7 @@ class LauncherEntriesTest {
             zone = zone,
         )
 
-        assertEquals(id.penjagaanak.core.policy.Decision.BLOCK, hasil.decision)
+        assertEquals(Decision.BLOCK, hasil.decision)
     }
 
     @Test
@@ -119,7 +122,6 @@ class LauncherEntriesTest {
         val state = LauncherUiState(
             usageTodayMs = 70 * 60_000L,
             dailyLimitMs = 60 * 60_000L,
-            dailyLimitIsDefault = true,
             blocked = BlockedApp(
                 packageName = "com.google.android.youtube",
                 label = "YouTube",
@@ -138,6 +140,117 @@ class LauncherEntriesTest {
         assertEquals("1 menit 15 detik", fakta["Terpakai hari ini"])
         // Batas harian perangkat tidak boleh ikut tampil: itu bukan sebab blokir.
         assertNull(fakta["Batas hari ini"])
+    }
+
+    @Test
+    fun `aplikasi diizinkan ikut terkunci saat batas total harian tercapai`() {
+        // Batas total ("2 jam semua aplikasi") berlaku untuk SEMUA aplikasi. Bila
+        // hanya diperiksa setelah aturan per-aplikasi, aplikasi ALLOWED langsung
+        // mengembalikan ALLOW dan batas total tidak pernah ditegakkan — persis
+        // bug yang membuat angka batas total dulu hanya hiasan (Larangan L8).
+        val rules = aturan(
+            "com.whatsapp" to RuleStatus.ALLOWED,
+        ).copy(dailyLimitMs = 120 * 60_000L)
+
+        val entries = LauncherFilter.entries(
+            installed = semua,
+            rules = rules,
+            totalUsageTodayMs = 120 * 60_000L,
+            now = now,
+            zone = zone,
+        )
+
+        val whatsappEntry = entries.single()
+        assertFalse(whatsappEntry.isOpenable)
+        assertEquals(ReasonCode.TOTAL_DAILY_LIMIT_REACHED, whatsappEntry.result.reason)
+    }
+
+    @Test
+    fun `sebelum batas total tercapai aplikasi diizinkan tetap bisa dibuka`() {
+        val rules = aturan(
+            "com.whatsapp" to RuleStatus.ALLOWED,
+        ).copy(dailyLimitMs = 120 * 60_000L)
+
+        val entries = LauncherFilter.entries(
+            installed = semua,
+            rules = rules,
+            totalUsageTodayMs = 119 * 60_000L,
+            now = now,
+            zone = zone,
+        )
+
+        assertTrue(entries.single().isOpenable)
+    }
+
+    @Test
+    fun `tambahan waktu dari orang tua melonggarkan batas total`() {
+        // Orang tua yang menyetujui "tambahan waktu" jelas menghendaki anaknya
+        // bisa bermain lagi — termasuk melewati batas total.
+        val rules = aturan(
+            "com.whatsapp" to RuleStatus.ALLOWED,
+        ).copy(dailyLimitMs = 120 * 60_000L)
+        val grant = TimeGrant(
+            target = EXTRA_TIME_TARGET,
+            expiresAt = now.plusSeconds(600),
+        )
+
+        val entries = LauncherFilter.entries(
+            installed = semua,
+            rules = rules,
+            grants = listOf(grant),
+            totalUsageTodayMs = 130 * 60_000L,
+            now = now,
+            zone = zone,
+        )
+
+        assertTrue(entries.single().isOpenable)
+    }
+
+    @Test
+    fun `tambahan waktu tidak membuka aplikasi yang diblokir orang tua`() {
+        val rules = aturan(
+            "com.whatsapp" to RuleStatus.BLOCKED,
+        )
+        val grant = TimeGrant(
+            target = EXTRA_TIME_TARGET,
+            expiresAt = now.plusSeconds(600),
+        )
+
+        val hasil = LauncherFilter.evaluate(
+            packageName = "com.whatsapp",
+            rules = rules,
+            grants = listOf(grant),
+            now = now,
+            zone = zone,
+        )
+
+        assertEquals(Decision.BLOCK, hasil.decision)
+        assertEquals(ReasonCode.APP_RULE_BLOCK, hasil.reason)
+    }
+
+    @Test
+    fun `fakta layar blokir menyebut batas semua aplikasi untuk blokir total`() {
+        val state = LauncherUiState(
+            usageTodayMs = 130 * 60_000L,
+            dailyLimitMs = 120 * 60_000L,
+            blocked = BlockedApp(
+                packageName = "com.whatsapp",
+                label = "WhatsApp",
+                title = "Waktu bermain hari ini habis",
+                reason = "Waktu bermainmu untuk hari ini sudah habis.",
+                limitMs = 120 * 60_000L,
+                usageMs = 130 * 60_000L,
+                limitIsTotal = true,
+            ),
+        )
+
+        val fakta = blockFacts(state).toMap()
+
+        // Bukan "Batas WhatsApp": WhatsApp tidak punya batas sendiri — yang habis
+        // adalah jatah total semua aplikasi.
+        assertEquals("2 jam", fakta["Batas semua aplikasi"])
+        assertNull(fakta["Batas WhatsApp"])
+        assertEquals("2 jam 10 menit", fakta["Terpakai hari ini"])
     }
 
     @Test

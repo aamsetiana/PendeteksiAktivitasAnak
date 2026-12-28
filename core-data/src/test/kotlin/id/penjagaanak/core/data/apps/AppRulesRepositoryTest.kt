@@ -9,6 +9,7 @@ import id.penjagaanak.core.data.remote.AppRuleUpdate
 import id.penjagaanak.core.data.remote.ChildDto
 import id.penjagaanak.core.data.remote.ChildrenResponse
 import id.penjagaanak.core.data.remote.CreateChildRequest
+import id.penjagaanak.core.data.remote.DailyLimitUpdate
 import id.penjagaanak.core.data.remote.DailyReportResponse
 import id.penjagaanak.core.data.remote.DecisionRequest
 import id.penjagaanak.core.data.remote.DecisionResponse
@@ -78,6 +79,11 @@ class AppRulesRepositoryTest {
             dikirim += childId to rules
             return PolicyVersionResponse(policyVersion = 2)
         }
+
+        override suspend fun setDailyLimit(
+            childId: String,
+            body: DailyLimitUpdate,
+        ): PolicyVersionResponse = throw UnsupportedOperationException()
     }
 
     private fun repo(api: FakeApi, token: String? = "token-orangtua") =

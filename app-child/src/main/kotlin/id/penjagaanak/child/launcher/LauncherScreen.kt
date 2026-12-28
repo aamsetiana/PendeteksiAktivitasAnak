@@ -192,15 +192,24 @@ internal fun LauncherContent(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            val limit = state.dailyLimitMs
             PenjagaProgressBar(
-                value = if (state.dailyLimitMs > 0) {
-                    (state.usageTodayMs.toFloat() / state.dailyLimitMs).coerceIn(0f, 1f)
+                value = if (limit != null && limit > 0) {
+                    (state.usageTodayMs.toFloat() / limit).coerceIn(0f, 1f)
                 } else {
                     1f
                 },
                 label = "Waktu bermain terpakai",
-                valueText = "${DurationFormat.spoken(state.usageTodayMs)} / ${DurationFormat.spoken(state.dailyLimitMs)}",
-                description = "Terpakai ${DurationFormat.spoken(state.usageTodayMs)} dari ${DurationFormat.spoken(state.dailyLimitMs)}",
+                valueText = if (limit != null) {
+                    "${DurationFormat.spoken(state.usageTodayMs)} / ${DurationFormat.spoken(limit)}"
+                } else {
+                    DurationFormat.spoken(state.usageTodayMs)
+                },
+                description = if (limit != null) {
+                    "Terpakai ${DurationFormat.spoken(state.usageTodayMs)} dari ${DurationFormat.spoken(limit)}"
+                } else {
+                    "Terpakai ${DurationFormat.spoken(state.usageTodayMs)} hari ini"
+                },
             )
         }
 
@@ -210,15 +219,15 @@ internal fun LauncherContent(
             onRequestMore = onRequestMore,
             requestEnabled = state.requestState != RequestState.SENDING,
             requestStatus = requestStatusText(state.requestState),
-            limitIsDefault = state.dailyLimitIsDefault,
         )
 
         Text(
-            text = if (state.dailyLimitIsDefault) {
-                // Jangan menjanjikan yang belum ada: batas harian belum bisa
-                // diatur orang tua, jadi kalimatnya tidak boleh menyiratkan itu.
-                "Aplikasi yang boleh dibuka ditentukan orang tua. Batas waktu bermain " +
-                    "masih bawaan aplikasi dan belum bisa diatur."
+            text = if (state.dailyLimitMs == null) {
+                // Jangan menjanjikan batas yang belum ada: orang tua belum
+                // menetapkan batas total, jadi kalimatnya tidak boleh menyiratkan
+                // seolah ada angka yang ditegakkan.
+                "Aplikasi yang boleh dibuka ditentukan orang tua. Batas waktu harian " +
+                    "belum ditetapkan."
             } else {
                 "Waktu bermainmu dibuat oleh orang tua. Kalau butuh lebih, minta izin dulu, ya."
             },
@@ -255,16 +264,18 @@ private fun loadIcon(context: android.content.Context, packageName: String): Ima
 internal fun blockFacts(state: LauncherUiState): List<Pair<String, String>> {
     val blocked = state.blocked ?: return emptyList()
 
-    // Hanya batas **aplikasi ini** yang boleh ditampilkan. Batas harian perangkat
-    // dan total pemakaian semua aplikasi tidak menjelaskan mengapa ikon ini
-    // terkunci: aplikasi dengan batas 1 menit akan tampil "1 jam 10 menit / 1 jam",
-    // angka yang tidak ada hubungannya dengan blokirnya (Larangan L8).
+    // Hanya batas yang **benar-benar membuat ikon ini terkunci** yang boleh
+    // ditampilkan. Aplikasi dengan batas 1 menit yang diblokir tidak boleh
+    // menampilkan "1 jam 10 menit / 1 jam" — total semua aplikasi dibanding batas
+    // harian perangkat, angka yang tidak ada hubungannya dengan blokirnya
+    // (Larangan L8).
     val limit = blocked.limitMs?.takeIf { it > 0 } ?: return emptyList()
 
     return listOf(
         // Presisi detik: batas 1 menit yang terpakai 75 detik harus terlihat
         // melewati batas, bukan tampil "1 menit / 1 menit".
-        "Batas ${blocked.label}" to DurationFormat.precise(limit),
+        (if (blocked.limitIsTotal) "Batas semua aplikasi" else "Batas ${blocked.label}") to
+            DurationFormat.precise(limit),
         "Terpakai hari ini" to DurationFormat.precise(blocked.usageMs),
     )
 }

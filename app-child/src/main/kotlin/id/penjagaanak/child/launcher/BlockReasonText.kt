@@ -28,6 +28,14 @@ fun blockReasonText(reason: ReasonCode): BlockReasonText = when (reason) {
         reason = "Waktu bermainmu untuk hari ini sudah habis.",
     )
 
+    // Batas **total** semua aplikasi, bukan batas aplikasi ini. Disebut apa
+    // adanya supaya anak tidak mengira aplikasi ini punya batas sendiri.
+    ReasonCode.TOTAL_DAILY_LIMIT_REACHED -> BlockReasonText(
+        title = "Waktu bermain hari ini habis",
+        reason = "Total waktu bermainmu hari ini sudah habis. Besok bisa dipakai lagi, " +
+            "atau minta tambahan waktu ke orang tua.",
+    )
+
     ReasonCode.SCHEDULE_BLOCK -> BlockReasonText(
         title = "Sekarang jam belajar",
         reason = "Jadwal dari orang tua sedang berlaku, jadi aplikasi ini belum bisa dibuka.",

@@ -192,6 +192,7 @@ Mengambil snapshot aturan. **Dua jenis pemanggil** dilayani endpoint yang sama:
   "policy_version": 42,
   "age_profile": "sd_akhir",
   "generated_at": "2026-12-01T09:00:00Z",
+  "daily_limit_min": 120,
   "app_rules": [
     { "package_name": "com.game.x", "category": "games", "status": "limited", "daily_limit_min": 60 }
   ],
@@ -207,6 +208,12 @@ Mengambil snapshot aturan. **Dua jenis pemanggil** dilayani endpoint yang sama:
 }
 ```
 **Response 304 Not Modified** bila `since == current version` (atau `200` dengan `policy_version` saja — pilih satu dan konsisten).
+
+- `daily_limit_min` = batas pemakaian **total semua aplikasi** per hari, ditetapkan
+  orang tua lewat `PUT /policy/daily-limit`. `null` = belum ditetapkan; klien
+  **tidak boleh** menggantinya dengan angka bawaan (Larangan L8). Nilai ini
+  dibandingkan dengan jumlah pemakaian seluruh aplikasi hari itu oleh
+  `PolicyEngine` (langkah 7), sehingga berlaku juga untuk aplikasi `allowed`.
 
 ### PUT `/policy/app-rules` (orang tua)
 Mengubah aturan satu atau beberapa aplikasi. Dipakai tab **Aplikasi** di app orang tua.
@@ -230,6 +237,32 @@ Aturan:
 - Klien tidak boleh memakai jalur ini untuk "mengubah status tanpa menyentuh batas": setiap permintaan menetapkan keadaan lengkap paket itu (`app_rules.daily_limit_min` ditulis apa adanya).
 - Menaikkan `policy_version` anak sehingga perangkat menarik aturan baru (API.md §2).
 - Hanya pemilik keluarga; `403` bila bukan.
+
+### PUT `/policy/daily-limit?child_id=<uuid>` (orang tua)
+Mengatur **batas pemakaian total semua aplikasi** per hari. Dipakai kartu
+"Batas waktu harian" di tab **Jadwal** app orang tua.
+
+```json
+// Request
+{ "daily_limit_min": 120 }   // 1..1440 menit
+{ "daily_limit_min": null }  // hapus batas total
+```
+**Response 200** `{ "policy_version": 43 }`
+
+Aturan:
+- `daily_limit_min` wajib ada di body. `null` = hapus batas (baris dihapus dari
+  `daily_limits`); bilangan bulat 1..1440 = tetapkan. Di luar itu ditolak
+  `400 bad_request`.
+- Field yang **tidak dikirim** juga berarti hapus batas — klien memakai
+  `explicitNulls = false`, jadi `null` tidak pernah sampai ke kabel; server
+  memperlakukan body tanpa `daily_limit_min` sebagai penghapusan.
+- Hanya pemilik keluarga; `403` bila bukan. `child_id` wajib (`400` bila tidak ada).
+- Menaikkan `policy_version` anak sehingga perangkat menarik aturan baru.
+- Batas ini dibandingkan dengan **jumlah seluruh aplikasi** hari itu, bukan per
+  aplikasi. Batas per aplikasi diatur lewat `PUT /policy/app-rules`
+  (`daily_limit_min` pada status `limited`).
+- Tambahan waktu (`target = "waktu-bermain"`) melonggarkan batas ini sampai
+  kedaluwarsa, tetapi tidak membuka aplikasi berstatus `blocked`.
 
 ### POST `/policy/ack` (perangkat anak)
 ```json
@@ -389,6 +422,7 @@ Aturan:
 | `/pair/redeem` | — | ✔ (kode) | ✔ |
 | `/policy` | ✔ (baca anak sendiri) | ✔ (anak sendiri) | ✔ |
 | `/policy/app-rules` (PUT) | ✔ | — | ✔ |
+| `/policy/daily-limit` (PUT) | ✔ | — | ✔ |
 | `/policy/ack` | — | ✔ | ✔ |
 | `/events/batch` | — | ✔ (device_id sendiri) | ✔ |
 | `/heartbeat` | — | ✔ | ✔ |

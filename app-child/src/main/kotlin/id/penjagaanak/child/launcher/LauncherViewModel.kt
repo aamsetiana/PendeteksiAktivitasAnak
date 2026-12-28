@@ -71,8 +71,14 @@ data class BlockedApp(
      * angka yang menentukan aplikasi ini terkunci.
      */
     val limitMs: Long? = null,
-    /** Pemakaian aplikasi ini hari ini; hanya bermakna bila [limitMs] ada. */
+    /** Pemakaian yang dibandingkan dengan [limitMs]; hanya bermakna bila [limitMs] ada. */
     val usageMs: Long = 0L,
+    /**
+     * `true` bila [limitMs] adalah batas **total semua aplikasi** (bukan batas
+     * aplikasi ini). Layar blokir menyebut "Batas semua aplikasi" agar anak dan
+     * orang tua tidak mengira aplikasi ini punya batas sendiri.
+     */
+    val limitIsTotal: Boolean = false,
 )
 
 data class LauncherUiState(
@@ -95,7 +101,16 @@ data class LauncherUiState(
      */
     val openRequested: String? = null,
     val usageTodayMs: Long = 0,
-    val dailyLimitMs: Long = DEFAULT_DAILY_LIMIT_MS,
+    /**
+     * Batas pemakaian **total semua aplikasi** per hari dari orang tua; `null` =
+     * orang tua belum menetapkannya.
+     *
+     * **Mengapa boleh `null`:** angka bawaan di sisi klien berarti launcher
+     * menampilkan "1 jam tersisa" untuk batas yang tidak pernah dipilih orang tua
+     * — dan angka itu tidak pernah ditegakkan (Larangan L8). Tanpa batas, layar
+     * hanya menyebut pemakaian apa adanya.
+     */
+    val dailyLimitMs: Long? = null,
     val requestState: RequestState = RequestState.IDLE,
     /** Terisi bila aplikasi belum pernah memuat daftar (mis. izin tidak ada). */
     val appsLoadFailed: Boolean = false,
@@ -106,21 +121,10 @@ data class LauncherUiState(
     val policySource: PolicySource = PolicySource.Unknown,
     /** Versi aturan dari server; 0 = belum pernah menerima. */
     val policyVersion: Int = 0,
-    /**
-     * `true` bila [dailyLimitMs] adalah nilai bawaan aplikasi.
-     *
-     * Batas harian belum bisa diatur orang tua (Fase 3). Tanpa penanda ini, layar
-     * anak menampilkan "1 jam tersisa" seolah itu keputusan orang tua — klaim yang
-     * belum benar (Larangan L8).
-     */
-    val dailyLimitIsDefault: Boolean = true,
 ) {
-    val remainingMs: Long get() = (dailyLimitMs - usageTodayMs).coerceAtLeast(0)
-
-    companion object {
-        /** Batas harian sementara sampai kebijakan dari orang tua tersedia (Fase 3). */
-        const val DEFAULT_DAILY_LIMIT_MS: Long = 60 * 60_000L
-    }
+    /** Sisa waktu bermain; `null` bila orang tua belum menetapkan batas total. */
+    val remainingMs: Long?
+        get() = dailyLimitMs?.let { (it - usageTodayMs).coerceAtLeast(0) }
 }
 
 /**
@@ -233,6 +237,10 @@ class LauncherViewModel @Inject constructor(
                             PolicySource.OfflineCache
                         },
                         policyVersion = result.data.version,
+                        // Batas total berasal dari aturan orang tua — bukan angka
+                        // bawaan. `null` berarti belum ditetapkan dan ditampilkan
+                        // apa adanya.
+                        dailyLimitMs = result.data.rules.dailyLimitMs,
                     )
                 }
             }
@@ -243,14 +251,25 @@ class LauncherViewModel @Inject constructor(
                     // terhubung: pakai daftar awal, dan katakan terus terang
                     // bahwa sumbernya bukan dari orang tua.
                     rules = LauncherFilter.defaultRules()
-                    _state.update { it.copy(policySource = PolicySource.LocalDefault) }
+                    _state.update {
+                        it.copy(
+                            policySource = PolicySource.LocalDefault,
+                            // Daftar awal tidak memuat batas total: jangan mengarang.
+                            dailyLimitMs = null,
+                        )
+                    }
                 } else {
                     // Token perangkat ditolak server. Memakai daftar awal bawaan
                     // di sini akan membuka aplikasi yang mungkin sudah diblokir
                     // orang tua — jadi tidak ada yang dibuka sampai HP ini
                     // dihubungkan ulang.
                     rules = strictestRules()
-                    _state.update { it.copy(policySource = PolicySource.PairingExpired) }
+                    _state.update {
+                        it.copy(
+                            policySource = PolicySource.PairingExpired,
+                            dailyLimitMs = null,
+                        )
+                    }
                 }
             }
         }
@@ -342,6 +361,7 @@ class LauncherViewModel @Inject constructor(
             rules = rules,
             grants = grants,
             usageTodayMs = usageByPackage[blocked.packageName] ?: 0L,
+            totalUsageTodayMs = _state.value.usageTodayMs,
             now = now(),
             zone = clock.zone(),
         )
@@ -351,10 +371,22 @@ class LauncherViewModel @Inject constructor(
             // kedaluwarsa lalu menjadi "waktu bermain habis"). Judul yang basi
             // membuat anak salah paham.
             val text = blockReasonText(result.reason)
-            if (text.title != blocked.title || text.reason != blocked.reason) {
-                _state.update {
-                    it.copy(blocked = blocked.copy(title = text.title, reason = text.reason))
-                }
+            val waktu = blockedTimeFacts(
+                reason = result.reason,
+                packageName = blocked.packageName,
+                rules = rules,
+                usageByPackage = usageByPackage,
+                totalUsageTodayMs = _state.value.usageTodayMs,
+            )
+            val baru = blocked.copy(
+                title = text.title,
+                reason = text.reason,
+                limitMs = waktu.limitMs,
+                usageMs = waktu.usageMs,
+                limitIsTotal = waktu.limitIsTotal,
+            )
+            if (baru != blocked) {
+                _state.update { it.copy(blocked = baru) }
             }
             return
         }
@@ -387,6 +419,7 @@ class LauncherViewModel @Inject constructor(
             rules = rules,
             grants = grants,
             usageByPackage = usageByPackage,
+            totalUsageTodayMs = _state.value.usageTodayMs,
             now = now(),
             zone = clock.zone(),
         )
@@ -418,12 +451,20 @@ class LauncherViewModel @Inject constructor(
             rules = rules,
             grants = grants,
             usageTodayMs = usageByPackage[packageName] ?: 0L,
+            totalUsageTodayMs = _state.value.usageTodayMs,
             now = now(),
             zone = clock.zone(),
         )
 
         if (result.decision == id.penjagaanak.core.policy.Decision.BLOCK) {
             val text = blockReasonText(result.reason)
+            val waktu = blockedTimeFacts(
+                reason = result.reason,
+                packageName = packageName,
+                rules = rules,
+                usageByPackage = usageByPackage,
+                totalUsageTodayMs = _state.value.usageTodayMs,
+            )
             _state.update {
                 it.copy(
                     blocked = BlockedApp(
@@ -432,8 +473,9 @@ class LauncherViewModel @Inject constructor(
                         title = text.title,
                         reason = text.reason,
                         // Angka yang benar-benar membuat ikon ini terkunci.
-                        limitMs = LauncherFilter.appLimitMs(packageName, rules),
-                        usageMs = usageByPackage[packageName] ?: 0L,
+                        limitMs = waktu.limitMs,
+                        usageMs = waktu.usageMs,
+                        limitIsTotal = waktu.limitIsTotal,
                     ),
                     // Kabar permintaan milik aplikasi sebelumnya tidak boleh ikut
                     // tampil: anak akan membaca "sudah terkirim" untuk aplikasi

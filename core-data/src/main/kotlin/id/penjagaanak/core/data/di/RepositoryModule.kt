@@ -28,6 +28,8 @@ import id.penjagaanak.core.data.repository.DefaultEventUploader
 import id.penjagaanak.core.data.repository.EventRepository
 import id.penjagaanak.core.data.repository.EventUploader
 import id.penjagaanak.core.data.repository.RoomEventRepository
+import id.penjagaanak.core.data.schedule.DefaultScheduleRepository
+import id.penjagaanak.core.data.schedule.ScheduleRepository
 import id.penjagaanak.core.data.usage.RoomUsageTracker
 import id.penjagaanak.core.data.usage.SystemUsageClock
 import id.penjagaanak.core.data.usage.UsageClock
@@ -98,4 +100,10 @@ abstract class RepositoryModule {
     abstract fun bindChildPairingRepository(
         impl: DefaultChildPairingRepository,
     ): ChildPairingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindScheduleRepository(
+        impl: DefaultScheduleRepository,
+    ): ScheduleRepository
 }

@@ -66,6 +66,16 @@ data class Schedule(
     }
 }
 
+/**
+ * Target untuk "tambahan waktu bermain" — bukan aplikasi tertentu.
+ *
+ * Dipakai di dua tempat yang harus sepakat: permintaan izin yang dikirim HP anak
+ * (`target_type = "time"`) dan pemeriksaan izin di [PolicyEngine]. Nilai ini
+ * pernah berbeda sehingga izin tambahan waktu yang disetujui orang tua tidak
+ * pernah membuka apa pun.
+ */
+const val EXTRA_TIME_TARGET = "waktu-bermain"
+
 /** Snapshot aturan (versi terkini) untuk dievaluasi offline. */
 data class PolicyRules(
     val ageProfile: AgeProfile = AgeProfile.SD_AWAL,
@@ -78,6 +88,15 @@ data class PolicyRules(
     val webCategoryRules: Map<String, RuleStatus> = emptyMap(),
     val schedules: List<Schedule> = emptyList(),
     val emergencyAllowlist: Set<String> = emptySet(),
+    /**
+     * Batas pemakaian **total semua aplikasi** per hari, ditetapkan orang tua.
+     *
+     * `null` = orang tua belum menetapkan batas total. Dibedakan dari angka
+     * bawaan: menampilkan "1 jam tersisa" untuk batas yang tidak pernah dipilih
+     * orang tua adalah data karangan (Larangan L8) — dan, lebih buruk, angka itu
+     * tidak pernah ditegakkan.
+     */
+    val dailyLimitMs: Long? = null,
 )
 
 /** Input tunggal untuk PolicyEngine. */
@@ -90,8 +109,17 @@ data class PolicyInput(
     val tamperLocked: Boolean,
     val grants: List<TimeGrant>,
     val rules: PolicyRules,
+    /** Pemakaian **target ini** hari ini (dipakai aturan `LIMITED`). */
     val usageTodayMs: Long,
-    val dailyLimitMs: Long?,
+    /**
+     * Pemakaian **semua aplikasi** hari ini, untuk dibandingkan dengan
+     * [PolicyRules.dailyLimitMs] (batas harian total perangkat).
+     *
+     * Dipisah dari [usageTodayMs] karena dua angka itu berbeda: batas aplikasi
+     * dibandingkan dengan pemakaian aplikasi itu, sedangkan batas total
+     * dibandingkan dengan total seluruh aplikasi.
+     */
+    val totalUsageTodayMs: Long = 0L,
     /** Domain yang diizinkan/ diblokir dari aturan web (pakai target yang sama). */
     val isEmergencyTarget: Boolean = false,
 )

@@ -77,16 +77,17 @@
 
 > Yang sudah tercentang adalah **kerangka nyata dengan data asli**, bukan fitur penuh:
 > allowlist awal masih `STARTER_ALLOWLIST` untuk perangkat yang belum punya aturan,
-> batas harian masih nilai bawaan (belum dapat diatur orang tua), dan layar
-> onboarding izin sudah ada tetapi izin Aksesibilitas/Admin baru diminta di Fase 4–5.
+> dan layar onboarding izin sudah ada tetapi izin Aksesibilitas/Admin baru diminta
+> di Fase 4–5.
 >
 > **Status ringkas (setelah Paket A — UsageStats, layanan, event, onboarding,
-> grant kedaluwarsa — dan celah 9):** Fase 0 ~90%, Fase 1 selesai (termasuk
-> laporan harian hari berjalan), Fase 2 hampir selesai (sisa: QR pairing,
-> persetujuan privasi di server, deploy Supabase nyata). Fase 3 sebagian:
-> permintaan izin, reset harian, dan grant kedaluwarsa sudah jalan; jadwal
-> lintas tengah malam dan batas harian yang dapat diatur belum. Fase 4–8 belum.
-> 297 unit test hijau, `automasi/check.sh` LULUS.
+> grant kedaluwarsa —, celah 9, jadwal lintas tengah malam, dan batas harian dua
+> tingkat):** Fase 0 ~90%, Fase 1 selesai (termasuk laporan harian hari berjalan),
+> Fase 2 hampir selesai (sisa: QR pairing, persetujuan privasi di server, deploy
+> Supabase nyata). Fase 3 hampir selesai: permintaan izin, reset harian, grant
+> kedaluwarsa, jadwal lintas tengah malam, dan batas harian (per aplikasi + total
+> semua aplikasi) sudah jalan; sisa: endpoint **tulis** jadwal sehingga orang tua
+> bisa membuat jam belajar/tidur dari aplikasi. Fase 4–8 belum.
 
 ### Fase 2 — Kontrol Aplikasi
 - [x] PolicyEngine + unit test ≥ 90% *(22 test, cakupan 93,2%)*
@@ -184,10 +185,24 @@
       saat grant terdekat habis, tanpa menunggu `/policy` berikutnya; penegakan
       tetap terjadi saat ikon ditekan sehingga daftar ikon basi pun tidak membuka
       aplikasi. *(5 unit test dengan waktu virtual)*
-- [ ] Jadwal lintas tengah malam benar
+- [x] Jadwal lintas tengah malam benar — `Schedule.isActiveAt` memecah rentang
+      lintas tengah malam menjadi dua bagian (malam hari mulainya + pagi
+      setelahnya) dan punya cabang sendiri untuk `startTime == endTime`.
+      Sebelumnya jadwal Selasa 21:00–06:00 mengunci HP setiap malam sepanjang
+      minggu. *(12 unit test dengan zona disuntik)*
 - [x] Reset hitungan harian pada tengah malam (zona waktu perangkat) — FR-09 AC2
-- [ ] Batas harian yang **dapat diatur orang tua** (`daily_limit_min` masih
-      ditolak server; launcher memakai batas bawaan 1 jam)
+- [x] Batas harian yang **dapat diatur orang tua** — dua tingkat:
+      - **per aplikasi** lewat `PUT /policy/app-rules` (`daily_limit_min` hanya
+        untuk `status = "limited"`, 1..1440) + dialog batas di tab Aplikasi;
+      - **total semua aplikasi** lewat `PUT /policy/daily-limit` + tabel
+        `daily_limits` (migrasi `0007`) + kartu di tab Jadwal.
+      `PolicyEngine` memeriksa batas total sebelum aturan per-aplikasi sehingga
+      aplikasi `allowed` ikut terkunci (`TOTAL_DAILY_LIMIT_REACHED`), dan launcher
+      tidak lagi memakai batas bawaan 1 jam — `dailyLimitMs = null` berarti "orang
+      tua belum menetapkan" (Larangan L8).
+- [ ] Endpoint **tulis** jadwal (`schedules`): tab Jadwal baru menampilkan jadwal
+      yang tersimpan di server; membuat jadwal jam belajar/tidur dari aplikasi
+      belum ada
 
 ### Fase 4 — Filter Web
 - [ ] VPN DNS lokal + blocklist

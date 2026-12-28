@@ -3,6 +3,7 @@ package id.penjagaanak.core.data.home
 import id.penjagaanak.core.data.local.DeviceSessionStore
 import id.penjagaanak.core.data.remote.AccessRequestCreate
 import id.penjagaanak.core.data.remote.ChildApi
+import id.penjagaanak.core.policy.EXTRA_TIME_TARGET
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -68,8 +69,14 @@ class DefaultChildRequestRepository @Inject constructor(
     }
 
     private companion object {
-        /** Target untuk "tambahan waktu bermain" (bukan aplikasi tertentu). */
-        const val GENERAL_TARGET = "waktu-bermain"
+        /**
+         * Target untuk "tambahan waktu bermain" (bukan aplikasi tertentu).
+         *
+         * Diambil dari `core-policy` agar nilainya **satu sumber** dengan yang
+         * dicocokkan `PolicyEngine`. Pernah keduanya berbeda sehingga izin tambahan
+         * waktu yang disetujui orang tua tidak pernah membuka apa pun.
+         */
+        val GENERAL_TARGET = EXTRA_TIME_TARGET
         const val TARGET_TYPE_TIME = "time"
         const val TARGET_TYPE_APP = "app"
     }

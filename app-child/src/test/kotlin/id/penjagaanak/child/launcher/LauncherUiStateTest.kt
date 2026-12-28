@@ -31,24 +31,24 @@ class LauncherUiStateTest {
     }
 
     @Test
-    fun `keadaan awal jujur - belum ada pemakaian dan batas bawaan jelas`() {
+    fun `tanpa batas dari orang tua tidak ada sisa waktu yang dikarang`() {
+        // Sebelumnya launcher memakai batas bawaan 1 jam, sehingga anak membaca
+        // "1 jam tersisa" untuk batas yang tidak pernah dipilih orang tua — dan
+        // angka itu tidak pernah ditegakkan (Larangan L8).
+        val state = LauncherUiState(usageTodayMs = 40 * 60_000L)
+
+        assertEquals(null, state.dailyLimitMs)
+        assertEquals(null, state.remainingMs)
+    }
+
+    @Test
+    fun `keadaan awal jujur - belum ada pemakaian dan belum ada batas`() {
         val state = LauncherUiState()
         assertEquals(0L, state.usageTodayMs)
-        assertEquals(60 * 60_000L, state.dailyLimitMs)
-        assertEquals(60 * 60_000L, state.remainingMs)
+        assertEquals(null, state.dailyLimitMs)
         // Belum ada nama anak: layar memakai sapaan netral, bukan nama karangan.
         assertEquals(null, state.childName)
         assertTrue(state.apps.isEmpty())
         assertFalse(state.appsLoadFailed)
-    }
-
-    @Test
-    fun `batas bawaan ditandai sebagai bawaan, bukan aturan orang tua`() {
-        // Batas harian belum bisa diatur orang tua (Fase 3). Bila keadaan ini tidak
-        // ditandai, layar anak menampilkan "1 jam tersisa" seolah keputusan orang
-        // tua — klaim yang belum benar (Larangan L8).
-        val state = LauncherUiState()
-
-        assertTrue(state.dailyLimitIsDefault)
     }
 }

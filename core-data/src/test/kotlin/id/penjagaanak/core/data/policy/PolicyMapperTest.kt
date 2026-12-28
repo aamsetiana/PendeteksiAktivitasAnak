@@ -28,12 +28,14 @@ class PolicyMapperTest {
         appRules: List<AppRuleDto> = emptyList(),
         categoryRules: List<CategoryRuleDto> = emptyList(),
         schedules: List<ScheduleDto> = emptyList(),
+        dailyLimitMin: Int? = null,
     ) = PolicyResponse(
         policyVersion = 1,
         ageProfile = ageProfile,
         appRules = appRules,
         categoryRules = categoryRules,
         schedules = schedules,
+        dailyLimitMin = dailyLimitMin,
     )
 
     private fun rule(pkg: String, status: String, limit: Int? = null) =
@@ -222,5 +224,28 @@ class PolicyMapperTest {
         assertTrue(rules.appRules.isEmpty())
         assertTrue(rules.schedules.isEmpty())
         assertEquals(AgeProfile.SD_AWAL, rules.ageProfile)
+    }
+
+    @Test
+    fun `batas harian total dipetakan ke milidetik`() {
+        val rules = PolicyMapper.toRules(response(dailyLimitMin = 120))
+
+        assertEquals(120 * 60_000L, rules.dailyLimitMs)
+    }
+
+    @Test
+    fun `tanpa batas total berarti null, bukan nol`() {
+        // `null` = orang tua belum menetapkan. Menggantinya dengan angka bawaan
+        // membuat launcher menampilkan "1 jam tersisa" untuk batas yang tidak
+        // pernah dipilih orang tua dan tidak pernah ditegakkan (Larangan L8).
+        assertNull(PolicyMapper.toRules(response(dailyLimitMin = null)).dailyLimitMs)
+    }
+
+    @Test
+    fun `batas total nol atau negatif diabaikan`() {
+        // Batas 0 menit akan mengunci semua aplikasi sepanjang hari hanya karena
+        // data lama/rusak.
+        assertNull(PolicyMapper.toRules(response(dailyLimitMin = 0)).dailyLimitMs)
+        assertNull(PolicyMapper.toRules(response(dailyLimitMin = -10)).dailyLimitMs)
     }
 }
