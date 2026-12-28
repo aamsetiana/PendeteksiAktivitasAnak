@@ -95,6 +95,15 @@ object LauncherFilter {
         rules: PolicyRules,
         grants: List<TimeGrant> = emptyList(),
         usageTodayMs: Long = 0L,
+        /**
+         * Pemakaian **semua aplikasi** hari ini, untuk batas harian total
+         * (`rules.dailyLimitMs`).
+         *
+         * Dipisah dari [usageTodayMs] karena dua angka itu berbeda: batas aplikasi
+         * dibandingkan dengan pemakaian aplikasi itu, sedangkan batas total
+         * dibandingkan dengan gabungan seluruh aplikasi.
+         */
+        totalUsageTodayMs: Long = 0L,
         now: Instant = Instant.now(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): PolicyResult = PolicyEngine().evaluate(
@@ -108,7 +117,7 @@ object LauncherFilter {
             grants = grants,
             rules = rules,
             usageTodayMs = usageTodayMs,
-            dailyLimitMs = null,
+            totalUsageTodayMs = totalUsageTodayMs,
         ),
     )
 
@@ -132,6 +141,14 @@ object LauncherFilter {
         grants: List<TimeGrant> = emptyList(),
         /** Pemakaian per aplikasi hari ini; dipakai aturan `LIMITED`. */
         usageByPackage: Map<String, Long> = emptyMap(),
+        /**
+         * Total pemakaian semua aplikasi hari ini; dipakai batas harian total.
+         *
+         * Default `0` berarti "tidak diketahui" — pemanggil yang punya angkanya
+         * (launcher) wajib mengisinya, karena tanpa angka ini batas total tidak
+         * pernah tercapai.
+         */
+        totalUsageTodayMs: Long = 0L,
         now: Instant = Instant.now(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<LauncherEntry> = installed
@@ -145,6 +162,7 @@ object LauncherFilter {
                     rules = rules,
                     grants = grants,
                     usageTodayMs = usageByPackage[app.packageName] ?: 0L,
+                    totalUsageTodayMs = totalUsageTodayMs,
                     now = now,
                     zone = zone,
                 ),
@@ -158,6 +176,7 @@ object LauncherFilter {
         rules: PolicyRules = defaultRules(),
         grants: List<TimeGrant> = emptyList(),
         usageByPackage: Map<String, Long> = emptyMap(),
+        totalUsageTodayMs: Long = 0L,
         now: Instant = Instant.now(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<LauncherApp> = entries(
@@ -165,6 +184,7 @@ object LauncherFilter {
         rules = rules,
         grants = grants,
         usageByPackage = usageByPackage,
+        totalUsageTodayMs = totalUsageTodayMs,
         now = now,
         zone = zone,
     ).filter { it.isOpenable }.map { it.app }
@@ -172,11 +192,10 @@ object LauncherFilter {
     /**
      * Batas waktu yang berlaku untuk satu aplikasi, bila orang tua menetapkannya.
      *
-     * Dipakai layar blokir untuk menyebut **angka yang benar-benar membuat aplikasi
-     * ini terkunci**. Tanpa ini, layar blokir memakai batas harian umum perangkat
-     * dan total pemakaian semua aplikasi — angka yang tidak ada hubungannya dengan
-     * sebab blokir, sehingga anak membaca "1 jam 10 menit / 1 jam" untuk aplikasi
-     * yang batasnya 1 menit (Larangan L8).
+     * Tidak dipakai layar blokir: layar blokir memakai [blockedTimeFacts] agar
+     * angka yang ditampilkan cocok dengan sebab blokirnya (batas aplikasi vs
+     * batas total). Fungsi ini hanya untuk pemanggil yang memang ingin batas satu
+     * aplikasi tanpa memedulikan sebab blokir.
      */
     fun appLimitMs(packageName: String, rules: PolicyRules): Long? =
         rules.appLimitsMs[packageName]

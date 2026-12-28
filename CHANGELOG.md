@@ -5,6 +5,79 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **`protection_ok` kini memeriksa izin, bukan hanya "aturan tersimpan"** —
+  sebelumnya heartbeat mengirim `protection_ok = true` begitu snapshot aturan ada.
+  Anak yang mencabut izin Akses penggunaan tetap terlapor "terlindungi" padahal
+  durasi pemakaian tidak bisa dibaca dan batas waktu tidak pernah tercapai.
+  Sekarang:
+  - `DeviceStatusSource` mendapat `usageAccessGranted()` (lewat `AppOpsManager`
+    `OPSTR_GET_USAGE_STATS`, sama dengan layar onboarding) dan
+    `notificationsEnabled()`; `protection_ok = appliedVersion > 0 && keduanya`.
+    "Tidak bisa ditanya" dilaporkan `false`, bukan `true`.
+  - `GET /children` meneruskan `protection_ok` per anak: `true` hanya bila
+    **semua** perangkat anak itu melapor `true`, `null` bila belum ada perangkat
+    yang pernah melapor (bukan `false` — "belum tahu" ≠ "tidak terlindungi").
+  - Beranda berhenti menyebut "Anak Anda terlindungi" saat perangkat yang masih
+    melapor mengirim `protection_ok = false`: judul menjadi "Izin di HP anak
+    perlu diperiksa" plus catatan cara memperbaikinya. Perhenti laporan diperiksa
+    lebih dulu karena cron `flag_offline_devices` juga menyetel
+    `protection_ok = false` untuk HP yang mati — menyebut izin dicabut di situ
+    adalah sebab yang salah (Larangan L8).
+  - 8 unit test baru (`DeviceHeartbeatTest` 4, `HomeUiStateTest` 4).
+- **Batas pemakaian total semua aplikasi per hari (FR-09)** — batas harian
+  sebelumnya hanya ada per aplikasi, sehingga anak yang berpindah-pindah aplikasi
+  bisa memakai HP sepanjang hari tanpa satu pun batas tercapai. Sekarang:
+  - Tabel baru `daily_limits` (migrasi `0007`) — satu baris per anak, kolom
+    `daily_limit_min` 1..1440 atau `NULL` (belum ditetapkan). Tabel sendiri, bukan
+    kolom `children`, supaya perubahan batas naik `policy_meta.version` dan
+    tercatat di `audit_log` lewat `trg_daily_limits_ver`/`trg_daily_limits_audit`
+    seperti aturan lain; RLS owner + device_read.
+  - `PUT /policy/daily-limit?child_id=<uuid>` (Edge Function
+    `policy-daily-limit`) — body `{ "daily_limit_min": 120 }` atau `null` untuk
+    menghapus. Nilai di luar 1..1440 ditolak `400`. Field yang tidak dikirim =
+    hapus batas (`explicitNulls = false` di klien). `GET /policy` mengembalikan
+    `daily_limit_min` (null = belum ditetapkan).
+  - `PolicyEngine` langkah 7: batas total diperiksa **sebelum** aturan
+    per-aplikasi, jadi aplikasi berstatus `allowed` ikut terkunci saat jatah total
+    habis (`ReasonCode.TOTAL_DAILY_LIMIT_REACHED`). Diblokir orang tua tetap
+    diperiksa lebih dulu agar sebabnya tidak tertukar. Tambahan waktu
+    (`EXTRA_TIME_TARGET = "waktu-bermain"`) melonggarkan batas total dan batas
+    `limited`, tetapi tidak membuka aplikasi yang diblokir orang tua.
+    `PolicyInput.dailyLimitMs` dihapus; batas per aplikasi selalu dari
+    `rules.appLimitsMs`/`categoryLimitsMs`, batas total dari `rules.dailyLimitMs`
+    dengan `totalUsageTodayMs`.
+  - Tab **Jadwal** orang tua kini layar sungguhan (`ScheduleScreen`), bukan
+    placeholder: kartu "Batas waktu harian — Total semua aplikasi" dengan dialog
+    30/60/120/240 menit + isian bebas, dan daftar jadwal yang dibaca dari `/policy`
+    yang sama dengan HP anak (`ScheduleRepository`). Perubahan optimistis
+    dikembalikan dan dialog tetap terbuka bila server menolak.
+  - Launcher tidak lagi memakai batas total bawaan: `LauncherUiState.dailyLimitMs`
+    = `null` bila orang tua belum menetapkannya, dan kartu sisa waktu menyebut
+    "Orang tua belum menetapkan batas waktu harian." (Larangan L8). Layar blokir
+    menyebut "Batas semua aplikasi" untuk blokir total (`blockedTimeFacts`),
+    bukan batas aplikasi yang tidak ada hubungannya dengan sebab blokir.
+- **Batas harian per aplikasi kini dapat diatur orang tua (FR-09)** —
+  `daily_limit_min` sebelumnya ditolak server (`not_implemented`) dan launcher
+  memakai batas bawaan yang tidak pernah ditegakkan. Sekarang:
+  - `PUT /policy/app-rules` menerima `daily_limit_min` **hanya** untuk
+    `status = "limited"`, bilangan bulat 1..1440. Status lain yang membawanya
+    ditolak `400` karena `allowed` langsung menghasilkan ALLOW di `PolicyEngine`
+    (batasnya tidak akan pernah ditegakkan) dan `blocked` sudah tertutup tanpa
+    angka — menyimpannya berarti menjanjikan fitur yang tidak berjalan (Larangan
+    L8). `limited` tanpa angka juga ditolak.
+  - Karena klien memakai `explicitNulls = false`, payload diperlakukan sebagai
+    **keadaan lengkap satu paket**: field yang tidak dikirim = tanpa batas.
+    Menghapus batas = kirim `status = "allowed"` tanpa `daily_limit_min`.
+  - Tab **Aplikasi** mendapat dialog batas harian (pilihan cepat 15/30/60/120
+    menit + isian bebas), keterangan baris mengikuti desain ("Diizinkan · 1
+    jam/hari", "Diizinkan · tanpa batas", "Belum diatur"), dan batas dihapus saat
+    sakelar dimatikan. Perubahan optimistis: baris dikembalikan dan dialog tetap
+    terbuka bila server menolak, jadi daftar tidak pernah menampilkan batas yang
+    tidak tersimpan.
+  - `AppRulesRepository.setLimit` memvalidasi rentang sebelum memanggil server;
+    `setStatus(Dibatasi)` ditolak karena server menolak `limited` tanpa angka.
+  - 23 unit test baru (`AppRulesRepositoryTest` 8, `AppRuleUpdateSerializationTest`
+    2, `AppRuleNoteTest` 7, `AppsLimitViewModelTest` 6).
 - **Pencatatan pemakaian nyata lewat `UsageStatsManager` (FR-04)** — sebelumnya
   satu-satunya sumber pemakaian adalah ketukan ikon di launcher, sehingga waktu
   anak di dalam aplikasi lain tidak pernah terhitung: "waktu bermain terpakai"
@@ -120,6 +193,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   *(diverifikasi di emulator: `PUT /policy/app-rules` → ikon hilang dalam 6,2 detik)*
 
 ### Fixed
+- **Jadwal lintas tengah malam bocor ke malam berikutnya** — `Schedule.isActiveAt`
+  memeriksa `dayOfWeek in days` sekali di awal lalu menerima `t >= startTime`
+  untuk hari apa pun. Jadwal Selasa 21:00–06:00 karena itu mengunci HP anak
+  **setiap malam sepanjang minggu**, bukan hanya Selasa malam. Kini rentang
+  lintas tengah malam dipecah menjadi dua bagian yang harinya berbeda (malam
+  hari mulainya + pagi setelahnya), dan `startTime == endTime` punya cabang
+  sendiri (sebelumnya `t >= start || t < end` selalu benar untuk hari apa pun).
 - **Test batas hari lolos di laptop WIB tetapi gagal di CI (UTC)** —
   `DefaultUsageStatsCollector` memakai `ZoneId.systemDefault()` alih-alih zona
   dari `UsageClock` yang disuntik, sehingga test yang menganggap

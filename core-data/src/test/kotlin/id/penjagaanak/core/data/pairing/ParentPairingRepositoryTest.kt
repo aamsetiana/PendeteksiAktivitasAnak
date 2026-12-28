@@ -10,6 +10,7 @@ import id.penjagaanak.core.data.remote.AccessRequestsResponse
 import id.penjagaanak.core.data.remote.ChildDto
 import id.penjagaanak.core.data.remote.ChildrenResponse
 import id.penjagaanak.core.data.remote.CreateChildRequest
+import id.penjagaanak.core.data.remote.DailyLimitUpdate
 import id.penjagaanak.core.data.remote.DailyReportResponse
 import id.penjagaanak.core.data.remote.DecisionRequest
 import id.penjagaanak.core.data.remote.DecisionResponse
@@ -118,6 +119,11 @@ class ParentPairingRepositoryTest {
         override suspend fun upsertAppRule(
             childId: String,
             rules: List<AppRuleUpdate>,
+        ): PolicyVersionResponse = throw UnsupportedOperationException()
+
+        override suspend fun setDailyLimit(
+            childId: String,
+            body: DailyLimitUpdate,
         ): PolicyVersionResponse = throw UnsupportedOperationException()
     }
 

@@ -11,22 +11,30 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.penjagaanak.core.data.apps.AppRule
 import id.penjagaanak.core.data.apps.AppRuleStatus
+import id.penjagaanak.core.data.apps.AppRulesRepository
 import id.penjagaanak.core.data.apps.displayName
 import id.penjagaanak.core.data.home.PendingRequest
 import id.penjagaanak.core.policy.format.AppTargetFormat
@@ -36,8 +44,10 @@ import id.penjagaanak.core.ui.component.EmptyState
 import id.penjagaanak.core.ui.component.PenjagaCard
 import id.penjagaanak.core.ui.component.PenjagaChip
 import id.penjagaanak.core.ui.component.PenjagaTextButton
+import id.penjagaanak.core.ui.component.PenjagaTextField
 import id.penjagaanak.core.ui.component.PermissionRequestRow
 import id.penjagaanak.core.ui.component.SectionNote
+import id.penjagaanak.core.ui.format.DurationFormat
 import id.penjagaanak.core.ui.theme.Space
 
 /**
@@ -66,6 +76,9 @@ fun AppsScreen(
         onApprove = { request -> viewModel.decide(request, approve = true) },
         onReject = { request -> viewModel.decide(request, approve = false) },
         onRetry = viewModel::refresh,
+        onOpenLimit = viewModel::openLimitDialog,
+        onSaveLimit = viewModel::setLimit,
+        onDismissLimit = viewModel::dismissLimitDialog,
         modifier = modifier,
     )
 }
@@ -77,6 +90,9 @@ internal fun AppsContent(
     onApprove: (PendingRequest) -> Unit,
     onReject: (PendingRequest) -> Unit,
     onRetry: () -> Unit,
+    onOpenLimit: (AppRule) -> Unit = {},
+    onSaveLimit: (AppRule, Int?) -> Unit = { _, _ -> },
+    onDismissLimit: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -116,6 +132,7 @@ internal fun AppsContent(
             section = state.rules,
             savingPackage = state.savingPackage,
             onToggle = onToggle,
+            onOpenLimit = onOpenLimit,
             onRetry = onRetry,
         )
 
@@ -132,6 +149,21 @@ internal fun AppsContent(
         )
         // Ruang agar baris terakhir tidak menempel ke tepi/nav bar saat digulir.
         Spacer(Modifier.height(Space.lg))
+    }
+
+    // Dialog batas harian dibuka dari keterangan baris aplikasi. Ditutup hanya
+    // setelah server menjawab (atau orang tua membatalkan) — lihat AppsViewModel.
+    val dialog = state.limitDialog
+    if (dialog != null) {
+        val rule = (state.rules as? AppsSection.Ready)?.data
+            ?.firstOrNull { it.packageName == dialog.packageName }
+        LimitDialog(
+            dialog = dialog,
+            saving = state.savingPackage == dialog.packageName,
+            notice = state.notice,
+            onSave = { menit -> if (rule != null) onSaveLimit(rule, menit) else Unit },
+            onDismiss = onDismissLimit,
+        )
     }
 }
 
@@ -190,6 +222,7 @@ private fun RulesSection(
     section: AppsSection<List<AppRule>>,
     savingPackage: String?,
     onToggle: (AppRule, Boolean) -> Unit,
+    onOpenLimit: (AppRule) -> Unit,
     onRetry: () -> Unit,
 ) {
     PenjagaCard {
@@ -221,26 +254,158 @@ private fun RulesSection(
                     )
                 } else {
                     items.sortedBy { it.displayName().lowercase() }.forEach { rule ->
+                        // Batas harian hanya bisa diatur untuk aplikasi yang boleh
+                        // dibuka. Aplikasi yang diblokir tidak punya waktu pemakaian
+                        // untuk dibatasi.
+                        val bisaDiatur = rule.status == AppRuleStatus.Diizinkan ||
+                            rule.status == AppRuleStatus.Dibatasi
                         AppRuleRow(
                             appName = rule.displayName(),
-                            allowed = rule.status == AppRuleStatus.Diizinkan,
+                            allowed = rule.status == AppRuleStatus.Diizinkan ||
+                                rule.status == AppRuleStatus.Dibatasi,
                             onToggle = { allowed -> onToggle(rule, allowed) },
                             enabled = savingPackage == null,
-                            note = when (rule.status) {
-                                // Batas menit belum bisa diatur; jangan janjikan.
-                                AppRuleStatus.Dibatasi -> "Dibatasi waktu (belum dapat diatur)"
-                                AppRuleStatus.BelumDiatur -> "Belum diatur"
-                                else -> null
+                            note = ruleNote(rule),
+                            noteEmphasis = rule.status == AppRuleStatus.BelumDiatur,
+                            onClick = if (bisaDiatur) {
+                                { onOpenLimit(rule) }
+                            } else {
+                                null
                             },
                         )
                     }
                     SectionNote(
-                        text = "Aplikasi di luar daftar ini belum punya aturan tersimpan.",
+                        text = "Ketuk nama aplikasi untuk mengatur batas waktu hariannya. " +
+                            "Aplikasi di luar daftar ini belum punya aturan tersimpan.",
                     )
                 }
             }
         }
     }
+}
+
+/**
+ * Keterangan baris aplikasi, mengikuti `desain/ui/orangtua-aplikasi.png`:
+ * "Diizinkan · 1 jam/hari", "Diizinkan · tanpa batas", "Diblokir".
+ *
+ * Batas disebut **apa adanya** — angka yang tampil di sini adalah angka yang
+ * benar-benar ditegakkan HP anak, bukan nilai bawaan (Larangan L8).
+ */
+internal fun ruleNote(rule: AppRule): String? = when (rule.status) {
+    AppRuleStatus.Dibatasi -> {
+        val menit = rule.dailyLimitMin
+        if (menit != null && menit > 0) {
+            "Diizinkan · ${DurationFormat.spoken(menit * 60_000L)}/hari"
+        } else {
+            // Server menolak `limited` tanpa angka, jadi keadaan ini hanya mungkin
+            // dari data lama. Menyebut "tanpa batas" lebih jujur daripada mengarang
+            // angka yang tidak tersimpan.
+            "Diizinkan · tanpa batas"
+        }
+    }
+    AppRuleStatus.Diizinkan -> "Diizinkan · tanpa batas"
+    AppRuleStatus.Diblokir -> null
+    AppRuleStatus.BelumDiatur -> "Belum diatur"
+}
+
+/**
+ * Dialog pengaturan batas harian satu aplikasi.
+ *
+ * Pilihan cepat (15/30/60/120 menit) mendahului kolom isian karena keputusan
+ * orang tua biasanya salah satu dari angka itu; kolom isian tetap ada untuk
+ * angka lain. Tombol "Hapus batas" tersedia agar orang tua tidak perlu mengisi
+ * angka untuk membatalkan batas.
+ */
+@Composable
+private fun LimitDialog(
+    dialog: AppsUiState.LimitDialog,
+    saving: Boolean,
+    notice: String?,
+    onSave: (Int?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // Isian awal mengikuti batas tersimpan. String kosong = belum diisi, bukan 0.
+    var isian by remember(dialog.packageName, dialog.currentLimitMin) {
+        mutableStateOf(dialog.currentLimitMin?.toString().orEmpty())
+    }
+    val menit = isian.trim().toIntOrNull()
+    val valid = menit != null && menit in 1..AppRulesRepository.MAX_DAILY_LIMIT_MIN
+    val galat = isian.isNotBlank() && !valid
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text("Batas waktu ${dialog.appName}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                Text(
+                    text = "Berapa menit aplikasi ini boleh dipakai per hari?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
+                    // Label ringkas: dialog sempit, dan "1j" sudah dibaca orang tua
+                    // sebagai satu jam di seluruh aplikasi (DESIGN.md §2).
+                    listOf(15, 30, 60, 120).forEach { cepat ->
+                        PenjagaTextButton(
+                            text = DurationFormat.short(cepat * 60_000L),
+                            onClick = { isian = cepat.toString() },
+                            enabled = !saving,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                PenjagaTextField(
+                    value = isian,
+                    onValueChange = { input ->
+                        // Hanya angka; batas panjang mencegah angka raksasa yang
+                        // membuat keyboard/parsing kacau.
+                        isian = input.filter { it.isDigit() }.take(4)
+                    },
+                    label = "Menit per hari",
+                    enabled = !saving,
+                    keyboardType = KeyboardType.Number,
+                    supportingText = if (galat) {
+                        "Isi 1–${AppRulesRepository.MAX_DAILY_LIMIT_MIN} menit."
+                    } else {
+                        null
+                    },
+                    isError = galat,
+                )
+                if (notice != null) {
+                    Text(
+                        text = notice,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { menit?.let(onSave) },
+                enabled = valid && !saving,
+            ) {
+                Text(if (saving) "Menyimpan…" else "Simpan")
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                if (dialog.currentLimitMin != null) {
+                    TextButton(
+                        onClick = { onSave(null) },
+                        enabled = !saving,
+                    ) { Text("Hapus batas") }
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    enabled = !saving,
+                ) { Text("Batal") }
+            }
+        },
+    )
 }
 
 @Composable

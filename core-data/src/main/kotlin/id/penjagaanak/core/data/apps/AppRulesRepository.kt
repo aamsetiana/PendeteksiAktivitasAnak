@@ -13,9 +13,9 @@ import javax.inject.Singleton
 /**
  * Status aturan satu aplikasi seperti yang dilihat orang tua.
  *
- * `BelumDiatur` sengaja dipisahkan dari `Dibatasi`: server punya status `limited`,
- * tetapi layar untuk mengatur batas menit per aplikasi belum dibangun. Menampilkan
- * keduanya sebagai satu hal akan menjanjikan kemampuan yang belum ada.
+ * `Dibatasi` berarti "boleh dibuka sampai batas harian" (`limited` di server) —
+ * bukan "diblokir sebagian". Karena itu sakelarnya tetap menyala, dan keterangannya
+ * menyebut angka batasnya.
  */
 enum class AppRuleStatus {
     Diizinkan,
@@ -29,6 +29,13 @@ data class AppRule(
     val packageName: String,
     val label: String?,
     val status: AppRuleStatus,
+    /**
+     * Batas pemakaian per hari dalam menit; `null` = tanpa batas.
+     *
+     * Hanya bermakna untuk [AppRuleStatus.Dibatasi]. Aplikasi yang diizinkan
+     * tanpa batas menyimpan `null` — bukan angka bawaan — supaya layar tidak
+     * menampilkan batas yang tidak pernah ditetapkan orang tua (Larangan L8).
+     */
     val dailyLimitMin: Int? = null,
 )
 
@@ -43,10 +50,31 @@ interface AppRulesRepository {
     suspend fun rules(childId: String): LoadResult<List<AppRule>>
 
     /**
-     * Ubah status satu aplikasi. Mengembalikan [LoadResult.Failure] bila server
-     * menolak — pemanggil **tidak** boleh menganggap perubahan berhasil.
+     * Izinkan atau blokir satu aplikasi. Mengembalikan [LoadResult.Failure] bila
+     * server menolak — pemanggil **tidak** boleh menganggap perubahan berhasil.
+     *
+     * Batas harian yang tersimpan ikut dihapus: aplikasi yang baru diizinkan
+     * harus terbuka tanpa batas sampai orang tua menetapkannya lagi, dan
+     * aplikasi yang diblokir tidak butuh angka batas.
      */
     suspend fun setStatus(childId: String, packageName: String, status: AppRuleStatus): LoadResult<AppRule>
+
+    /**
+     * Atur batas pemakaian harian satu aplikasi.
+     *
+     * @param limitMinutes `null` = tanpa batas (status kembali `Diizinkan`).
+     *   Nilai 1..[MAX_DAILY_LIMIT_MIN] membuat aplikasi berstatus `Dibatasi`.
+     */
+    suspend fun setLimit(
+        childId: String,
+        packageName: String,
+        limitMinutes: Int?,
+    ): LoadResult<AppRule>
+
+    companion object {
+        /** Batas atas yang diterima server (24 jam) — lihat API.md §2. */
+        const val MAX_DAILY_LIMIT_MIN = 1440
+    }
 }
 
 @Singleton
@@ -73,11 +101,58 @@ class DefaultAppRulesRepository @Inject constructor(
     ): LoadResult<AppRule> {
         if (sessionStore.current().isNullOrBlank()) return LoadResult.Failure(NOT_SIGNED_IN)
 
+        // Status `limited` tidak bisa dikirim lewat jalur ini: server menolak
+        // `limited` tanpa angka batas, dan mengarang angka (mis. 60) berarti
+        // menetapkan batas yang tidak pernah dipilih orang tua. Batas diatur
+        // lewat [setLimit].
+        if (status == AppRuleStatus.Dibatasi) {
+            return LoadResult.Failure(LIMIT_NEEDS_MINUTES)
+        }
+
+        return upsert(
+            childId = childId,
+            packageName = packageName,
+            status = status,
+            limitMinutes = null,
+        )
+    }
+
+    override suspend fun setLimit(
+        childId: String,
+        packageName: String,
+        limitMinutes: Int?,
+    ): LoadResult<AppRule> {
+        if (sessionStore.current().isNullOrBlank()) return LoadResult.Failure(NOT_SIGNED_IN)
+
+        if (limitMinutes != null && limitMinutes !in 1..AppRulesRepository.MAX_DAILY_LIMIT_MIN) {
+            return LoadResult.Failure(LIMIT_OUT_OF_RANGE)
+        }
+
+        return upsert(
+            childId = childId,
+            packageName = packageName,
+            // `null` = tanpa batas: aplikasi kembali "diizinkan" penuh.
+            status = if (limitMinutes == null) AppRuleStatus.Diizinkan else AppRuleStatus.Dibatasi,
+            limitMinutes = limitMinutes,
+        )
+    }
+
+    /**
+     * Kirim satu perubahan aturan ke server.
+     *
+     * `limitMinutes = null` tidak disertakan di JSON (`explicitNulls = false`),
+     * dan server memperlakukannya sebagai "hapus batas" — lihat API.md §2.
+     */
+    private suspend fun upsert(
+        childId: String,
+        packageName: String,
+        status: AppRuleStatus,
+        limitMinutes: Int?,
+    ): LoadResult<AppRule> {
         val dto = AppRuleUpdate(
             packageName = packageName,
             status = status.toWire(),
-            // Batas menit per aplikasi belum dapat diatur dari aplikasi.
-            dailyLimitMin = null,
+            dailyLimitMin = limitMinutes,
         )
         return runCatching { api.upsertAppRule(childId, listOf(dto)) }
             .fold(
@@ -87,7 +162,7 @@ class DefaultAppRulesRepository @Inject constructor(
                             packageName = packageName,
                             label = null,
                             status = status,
-                            dailyLimitMin = null,
+                            dailyLimitMin = limitMinutes,
                         ),
                     )
                 },
@@ -97,6 +172,9 @@ class DefaultAppRulesRepository @Inject constructor(
 
     private companion object {
         const val NOT_SIGNED_IN = "Anda belum masuk. Aturan aplikasi tidak dapat diubah."
+        const val LIMIT_NEEDS_MINUTES = "Pilih dulu berapa menit batasnya."
+        const val LIMIT_OUT_OF_RANGE =
+            "Batas harian harus antara 1 dan ${AppRulesRepository.MAX_DAILY_LIMIT_MIN} menit."
     }
 }
 

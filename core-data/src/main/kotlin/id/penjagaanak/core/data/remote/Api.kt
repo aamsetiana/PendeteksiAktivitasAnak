@@ -100,7 +100,26 @@ interface ParentApi {
         @Query("child_id") childId: String,
         @Body rules: List<AppRuleUpdate>,
     ): PolicyVersionResponse
+
+    /**
+     * Atur batas pemakaian **total semua aplikasi** per hari (API.md §2,
+     * `PUT /policy/daily-limit`).
+     *
+     * `daily_limit_min = null` menghapus batas total. Nilai tidak dikirim
+     * (`explicitNulls = false`) berarti "hapus batas", bukan "pertahankan".
+     */
+    @PUT("policy/daily-limit")
+    suspend fun setDailyLimit(
+        @Query("child_id") childId: String,
+        @Body body: DailyLimitUpdate,
+    ): PolicyVersionResponse
 }
+
+/** Payload `PUT /policy/daily-limit` (API.md §2). */
+@kotlinx.serialization.Serializable
+data class DailyLimitUpdate(
+    @kotlinx.serialization.SerialName("daily_limit_min") val dailyLimitMin: Int? = null,
+)
 
 @kotlinx.serialization.Serializable
 data class PolicyVersionResponse(
@@ -185,6 +204,15 @@ data class ChildDto(
      * di aplikasi ini (`ADR-008`).
      */
     @kotlinx.serialization.SerialName("last_seen_at") val lastSeenAt: String? = null,
+    /**
+     * Klaim **perangkat** bahwa perlindungan masih utuh: aturan orang tua sudah
+     * diterapkan dan izin Akses penggunaan + notifikasi masih ada.
+     *
+     * `null` = belum ada perangkat yang pernah melapor (server versi lama atau
+     * belum pairing). Dibedakan dari `false` supaya layar tidak menyimpulkan
+     * "tidak terlindungi" dari ketiadaan data.
+     */
+    @kotlinx.serialization.SerialName("protection_ok") val protectionOk: Boolean? = null,
 )
 
 @kotlinx.serialization.Serializable
@@ -207,6 +235,14 @@ data class PairCreateResponse(
 data class PolicyResponse(
     @kotlinx.serialization.SerialName("policy_version") val policyVersion: Int,
     @kotlinx.serialization.SerialName("age_profile") val ageProfile: String? = null,
+    /**
+     * Batas pemakaian **total semua aplikasi** per hari, dalam menit.
+     *
+     * `null` = orang tua belum menetapkan batas total. Jangan diganti angka
+     * bawaan di klien: launcher lalu menampilkan "1 jam tersisa" untuk batas yang
+     * tidak pernah dipilih orang tua (Larangan L8).
+     */
+    @kotlinx.serialization.SerialName("daily_limit_min") val dailyLimitMin: Int? = null,
     @kotlinx.serialization.SerialName("app_rules") val appRules: List<AppRuleDto> = emptyList(),
     @kotlinx.serialization.SerialName("category_rules") val categoryRules: List<CategoryRuleDto> = emptyList(),
     /** Jadwal (API.md §2). Kosong di Fase 1; sudah dipetakan agar tidak perlu diubah lagi. */

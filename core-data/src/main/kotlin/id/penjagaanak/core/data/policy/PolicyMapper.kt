@@ -61,6 +61,12 @@ object PolicyMapper {
             categoryRules = categoryRules,
             categoryLimitsMs = categoryLimits,
             schedules = response.schedules.mapNotNull { it.toScheduleOrNull() },
+            // Batas total: nilai ≤ 0 atau kosong berarti "belum ditetapkan"
+            // (`null`), bukan "0 menit" — angka nol akan mengunci semua aplikasi
+            // sepanjang hari hanya karena data lama/rusak.
+            dailyLimitMs = response.dailyLimitMin
+                ?.takeIf { it > 0 }
+                ?.let { it * 60_000L },
         )
     }
 

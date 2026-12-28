@@ -81,7 +81,8 @@ Daftar profil anak milik akun ini. Kosong bila belum ada.
       "age_profile": "sd_awal",
       "created_at": "2026-01-05T02:00:00Z",
       "device_count": 1,
-      "last_seen_at": "2026-01-05T09:00:00Z"
+      "last_seen_at": "2026-01-05T09:00:00Z",
+      "protection_ok": true
     }
   ]
 }
@@ -92,6 +93,15 @@ profil ini; `last_seen_at` = waktu terakhir perangkat tercatat aktif.
 Keduanya **bukan** hiasan: kartu status di Beranda hanya boleh menyebut
 "Anak Anda terlindungi" bila `device_count > 0`. Profil anak yang ada tanpa
 perangkat berarti tidak ada aturan yang ditegakkan di mana pun (Larangan L8).
+
+`protection_ok` = klaim **perangkat** (dari `POST /heartbeat`) bahwa aturan orang
+tua sudah diterapkan **dan** izin Akses penggunaan + notifikasi masih ada.
+`true` hanya bila **semua** perangkat anak itu melapor `true` — satu HP yang bocor
+sudah cukup membuat perlindungan tidak utuh. `null` = belum ada perangkat yang
+pernah melapor (bukan `false`): "belum tahu" dan "tidak terlindungi" berbeda.
+Catatan: cron `flag_offline_devices` (`0004_cron_jobs.sql`) juga menyetel
+`protection_ok = false` saat perangkat berhenti melapor > 45 menit, jadi klien
+harus memeriksa `last_seen_at` lebih dulu sebelum menyimpulkan izin dicabut.
 
 `last_seen_at` diperbarui oleh `POST /heartbeat` dari HP anak (tiap 15 menit lewat
 `HeartbeatWorker`, dan tiap 10 menit saat launcher terbuka). Aplikasi
@@ -192,6 +202,7 @@ Mengambil snapshot aturan. **Dua jenis pemanggil** dilayani endpoint yang sama:
   "policy_version": 42,
   "age_profile": "sd_akhir",
   "generated_at": "2026-12-01T09:00:00Z",
+  "daily_limit_min": 120,
   "app_rules": [
     { "package_name": "com.game.x", "category": "games", "status": "limited", "daily_limit_min": 60 }
   ],
@@ -208,13 +219,20 @@ Mengambil snapshot aturan. **Dua jenis pemanggil** dilayani endpoint yang sama:
 ```
 **Response 304 Not Modified** bila `since == current version` (atau `200` dengan `policy_version` saja — pilih satu dan konsisten).
 
+- `daily_limit_min` = batas pemakaian **total semua aplikasi** per hari, ditetapkan
+  orang tua lewat `PUT /policy/daily-limit`. `null` = belum ditetapkan; klien
+  **tidak boleh** menggantinya dengan angka bawaan (Larangan L8). Nilai ini
+  dibandingkan dengan jumlah pemakaian seluruh aplikasi hari itu oleh
+  `PolicyEngine` (langkah 7), sehingga berlaku juga untuk aplikasi `allowed`.
+
 ### PUT `/policy/app-rules` (orang tua)
 Mengubah aturan satu atau beberapa aplikasi. Dipakai tab **Aplikasi** di app orang tua.
 
 ```json
 // Request — hanya aplikasi yang berubah (bukan seluruh daftar)
 [
-  { "package_name": "com.instagram.android", "status": "allowed", "daily_limit_min": null }
+  { "package_name": "com.instagram.android", "status": "allowed" },
+  { "package_name": "com.google.android.youtube", "status": "limited", "daily_limit_min": 60 }
 ]
 ```
 **Response 200** `{ "policy_version": 43 }`
@@ -222,9 +240,39 @@ Mengubah aturan satu atau beberapa aplikasi. Dipakai tab **Aplikasi** di app ora
 Aturan:
 - `status` ∈ `allowed` | `blocked` | `pending` | `limited`. `pending` = "belum diatur".
 - Mengirim sebagian mencegah perubahan saling menimpa bila dua orang tua membuka layar bersamaan.
-- `daily_limit_min` **belum dapat diatur** dari aplikasi (layar batas menit menyusul di Fase 3); nilai `null` berarti tidak berubah.
+- **`daily_limit_min` adalah keadaan lengkap aturan satu paket**, bukan tambalan:
+  - wajib untuk `status = "limited"` — bilangan bulat 1..1440 (24 jam). `limited` tanpa angka, atau angka di luar rentang, ditolak `400 bad_request`;
+  - **dilarang** untuk `status` lain (`allowed`/`blocked`/`pending`) — membawanya ditolak `400 bad_request`. Alasannya: `allowed` langsung menghasilkan ALLOW di `PolicyEngine` sehingga batasnya tidak akan pernah ditegakkan, dan `blocked` sudah tertutup tanpa perlu angka;
+  - karena itu field yang **tidak dikirim** = tanpa batas (`null` di DB). Menghapus batas dilakukan dengan mengirim `status = "allowed"` tanpa `daily_limit_min` — bukan dengan mengirim `null` (klien memakai `explicitNulls = false`, jadi `null` tidak pernah sampai ke kabel).
+- Klien tidak boleh memakai jalur ini untuk "mengubah status tanpa menyentuh batas": setiap permintaan menetapkan keadaan lengkap paket itu (`app_rules.daily_limit_min` ditulis apa adanya).
 - Menaikkan `policy_version` anak sehingga perangkat menarik aturan baru (API.md §2).
 - Hanya pemilik keluarga; `403` bila bukan.
+
+### PUT `/policy/daily-limit?child_id=<uuid>` (orang tua)
+Mengatur **batas pemakaian total semua aplikasi** per hari. Dipakai kartu
+"Batas waktu harian" di tab **Jadwal** app orang tua.
+
+```json
+// Request
+{ "daily_limit_min": 120 }   // 1..1440 menit
+{ "daily_limit_min": null }  // hapus batas total
+```
+**Response 200** `{ "policy_version": 43 }`
+
+Aturan:
+- `daily_limit_min` wajib ada di body. `null` = hapus batas (baris dihapus dari
+  `daily_limits`); bilangan bulat 1..1440 = tetapkan. Di luar itu ditolak
+  `400 bad_request`.
+- Field yang **tidak dikirim** juga berarti hapus batas — klien memakai
+  `explicitNulls = false`, jadi `null` tidak pernah sampai ke kabel; server
+  memperlakukan body tanpa `daily_limit_min` sebagai penghapusan.
+- Hanya pemilik keluarga; `403` bila bukan. `child_id` wajib (`400` bila tidak ada).
+- Menaikkan `policy_version` anak sehingga perangkat menarik aturan baru.
+- Batas ini dibandingkan dengan **jumlah seluruh aplikasi** hari itu, bukan per
+  aplikasi. Batas per aplikasi diatur lewat `PUT /policy/app-rules`
+  (`daily_limit_min` pada status `limited`).
+- Tambahan waktu (`target = "waktu-bermain"`) melonggarkan batas ini sampai
+  kedaluwarsa, tetapi tidak membuka aplikasi berstatus `blocked`.
 
 ### POST `/policy/ack` (perangkat anak)
 ```json
@@ -288,7 +336,11 @@ Aturan:
   perangkat (`policy_snapshot`), bukan yang diminta. `0` = belum pernah menerima
   aturan dari server.
 - `protection_ok` hanya `true` bila perangkat terhubung **dan** aturan orang tua
-  sudah diterapkan. Pemeriksaan izin/tamper menyusul di Fase 4–5.
+  sudah diterapkan **dan** izin yang dibutuhkan masih ada: Akses penggunaan
+  (`AppOpsManager` `OPSTR_GET_USAGE_STATS`) dan notifikasi (layanan latar depan
+  adalah janji transparansi, RANCANGAN §1.4 no. 3). Tanpa Akses penggunaan durasi
+  pemakaian tidak bisa dibaca sehingga batas waktu tidak pernah tercapai. Semua
+  syarat diperiksa di perangkat; "tidak bisa ditanya" dilaporkan `false`.
 - Perangkat mengirim laporan tiap 15 menit lewat `HeartbeatWorker`, ditambah tiap
   10 menit selama launcher terbuka. Cron server menandai perangkat offline bila
   `last_seen` lebih dari 45 menit (`DATABASE.md`), jadi jeda ini memberi margin
@@ -384,6 +436,7 @@ Aturan:
 | `/pair/redeem` | — | ✔ (kode) | ✔ |
 | `/policy` | ✔ (baca anak sendiri) | ✔ (anak sendiri) | ✔ |
 | `/policy/app-rules` (PUT) | ✔ | — | ✔ |
+| `/policy/daily-limit` (PUT) | ✔ | — | ✔ |
 | `/policy/ack` | — | ✔ | ✔ |
 | `/events/batch` | — | ✔ (device_id sendiri) | ✔ |
 | `/heartbeat` | — | ✔ | ✔ |

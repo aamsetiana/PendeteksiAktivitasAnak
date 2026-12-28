@@ -133,27 +133,23 @@ fun AppIconGrid(
  *
  * Menampilkan sisa waktu secara besar dan tombol minta tambahan. Bahasa sengaja
  * tidak menyalahkan anak (`DESIGN.md` §6 no. 3): "waktu habis" + jalan keluar.
+ *
+ * [limitMs] boleh `null` — artinya orang tua **belum menetapkan** batas harian
+ * total. Saat itu kartu hanya menyebut pemakaian apa adanya tanpa "sisa waktu":
+ * menampilkan "1 jam tersisa" untuk batas yang tidak pernah dipilih orang tua
+ * adalah data karangan (Larangan L8).
  */
 @Composable
 fun RemainingTimeCard(
     usedMs: Long,
-    limitMs: Long,
+    limitMs: Long?,
     onRequestMore: () -> Unit,
     modifier: Modifier = Modifier,
     requestEnabled: Boolean = true,
     requestStatus: String? = null,
-    /**
-     * `true` bila [limitMs] adalah nilai bawaan aplikasi, bukan aturan orang tua.
-     *
-     * Batas harian belum bisa diatur orang tua (Fase 3). Menampilkannya sebagai
-     * "1 jam tersisa" tanpa keterangan membuat anak (dan orang tua) mengira angka
-     * itu keputusan orang tua — data karangan yang tampil sebagai data nyata
-     * (Larangan L8). Karena itu angka bawaannya diberi label.
-     */
-    limitIsDefault: Boolean = false,
 ) {
-    val sisaMs = (limitMs - usedMs).coerceAtLeast(0)
-    val habis = sisaMs <= 0
+    val sisaMs = limitMs?.let { (it - usedMs).coerceAtLeast(0) }
+    val habis = sisaMs != null && sisaMs <= 0
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -169,30 +165,36 @@ fun RemainingTimeCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Sisa waktu bermain",
+                    text = if (limitMs == null) "Waktu bermain terpakai" else "Sisa waktu bermain",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text = DurationFormat.spoken(sisaMs),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (habis) statusColors.locked else MaterialTheme.colorScheme.primary,
-                )
+                if (sisaMs != null) {
+                    Text(
+                        text = DurationFormat.spoken(sisaMs),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (habis) statusColors.locked else MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
             Text(
-                text = if (habis) "Waktu bermain habis" else "${DurationFormat.spoken(sisaMs)} tersisa",
+                text = when {
+                    sisaMs == null -> DurationFormat.spoken(usedMs)
+                    habis -> "Waktu bermain habis"
+                    else -> "${DurationFormat.spoken(sisaMs)} tersisa"
+                },
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            PenjagaProgressBar(
-                value = if (limitMs > 0) usedMs.toFloat() / limitMs else 1f,
-                description = "Terpakai ${DurationFormat.spoken(usedMs)} dari ${DurationFormat.spoken(limitMs)}",
-            )
-            if (limitIsDefault) {
-                // Disebut apa adanya: anak berhak tahu angka ini bukan dari orang tua.
+            if (limitMs != null) {
+                PenjagaProgressBar(
+                    value = if (limitMs > 0) usedMs.toFloat() / limitMs else 1f,
+                    description = "Terpakai ${DurationFormat.spoken(usedMs)} dari ${DurationFormat.spoken(limitMs)}",
+                )
+            } else {
+                // Tanpa batas, tidak ada batang progres: pembandingnya tidak ada.
                 Text(
-                    text = "Batas ${DurationFormat.spoken(limitMs)} ini bawaan aplikasi, " +
-                        "belum diatur orang tua.",
+                    text = "Orang tua belum menetapkan batas waktu harian.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

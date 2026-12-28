@@ -32,6 +32,7 @@ class PolicySnapshotCodecTest {
         appLimitsMs = mapOf("com.mojang.minecraftpe" to 30 * 60_000L),
         categoryRules = mapOf("social" to RuleStatus.BLOCKED),
         categoryLimitsMs = mapOf("media" to 45 * 60_000L),
+        dailyLimitMs = 2 * 60 * 60_000L,
         schedules = listOf(
             Schedule(
                 id = "s1",
@@ -110,5 +111,24 @@ class PolicySnapshotCodecTest {
         // Snapshot harus idempoten: menyimpan ulang tidak mengubah isinya.
         assertEquals(sekali, duaKali)
         assertTrue(sekali.contains("com.mojang.minecraftpe"))
+    }
+
+    @Test
+    fun `snapshot lama tanpa batas total terbaca sebagai belum ditetapkan`() {
+        // Snapshot yang disimpan versi aplikasi sebelum batas total ada. Bila
+        // gagal dibaca, launcher jatuh ke aturan paling ketat (semua terkunci) —
+        // atau lebih buruk, membuka semuanya.
+        val json = """{"age_profile":"SD_AWAL","app_rules":{"com.a":"ALLOWED"}}"""
+        val hasil = PolicySnapshotCodec.decode(json)
+
+        assertEquals(RuleStatus.ALLOWED, hasil?.appRules?.get("com.a"))
+        assertNull(hasil?.dailyLimitMs)
+    }
+
+    @Test
+    fun `batas total nol di snapshot dianggap belum ditetapkan`() {
+        // Angka nol akan mengunci semua aplikasi sepanjang hari.
+        val json = """{"age_profile":"SD_AWAL","daily_limit_ms":0}"""
+        assertNull(PolicySnapshotCodec.decode(json)?.dailyLimitMs)
     }
 }

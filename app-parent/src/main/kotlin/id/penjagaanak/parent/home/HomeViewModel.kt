@@ -62,6 +62,15 @@ data class HomeUiState(
      * data bukan bukti perangkat mati.
      */
     val lastSeenIsStale: Boolean = false,
+    /**
+     * Klaim perangkat bahwa perlindungan masih utuh: aturan orang tua diterapkan
+     * **dan** izin Akses penggunaan + notifikasi masih ada.
+     *
+     * `null` = belum diketahui. `false` = perangkat sendiri melapor ada yang
+     * dicabut, dan itu harus membuat kartu Beranda berhenti menyebut "terlindungi"
+     * — anak bisa memakai HP tanpa durasi terukur.
+     */
+    val protectionOk: Boolean? = null,
     val requests: Section<List<PendingRequest>> = Section.Loading,
     val activity: Section<List<AppUsage>> = Section.Loading,
     val decidingRequestId: String? = null,
@@ -71,15 +80,83 @@ data class HomeUiState(
     /**
      * Perlindungan benar-benar berjalan?
      *
-     * Hanya `true` bila ada HP anak yang sudah pairing **dan** perangkatnya masih
-     * melapor. Perangkat yang berhenti melapor lebih dari ambang offline server
-     * (45 menit) tidak boleh disebut "terlindungi": aturan memang tersimpan di HP
-     * anak, tetapi tidak ada bukti perangkatnya masih hidup dan menjalankannya.
+     * Hanya `true` bila ada HP anak yang sudah pairing, perangkatnya masih
+     * melapor, **dan** perangkat itu sendiri tidak melaporkan izinnya dicabut.
+     * Perangkat yang berhenti melapor lebih dari ambang offline server (45 menit)
+     * tidak boleh disebut "terlindungi": aturan memang tersimpan di HP anak,
+     * tetapi tidak ada bukti perangkatnya masih hidup dan menjalankannya.
      * Menampilkan kartu hijau untuk HP yang mati/dimatikan adalah klaim kosong
      * (Larangan L8).
+     *
+     * [protectionOk] `false` berarti perangkat melaporkan izin Akses penggunaan
+     * atau notifikasinya dicabut: aturan tetap tersimpan, tetapi durasi pemakaian
+     * tidak bisa diukur sehingga batas waktu tidak pernah tercapai. `null` = belum
+     * diketahui (server versi lama), dan ketiadaan data tidak dipakai untuk
+     * memutuskan perlindungan sudah bocor.
      */
     val isProtectionActive: Boolean
-        get() = (pairedDeviceCount ?: 0) > 0 && !lastSeenIsStale
+        get() = (pairedDeviceCount ?: 0) > 0 && !lastSeenIsStale && protectionOk != false
+
+    /**
+     * Perangkat melaporkan izinnya dicabut — bukan sekadar berhenti melapor.
+     *
+     * Butuh tiga syarat: ada HP anak yang terhubung, laporannya masih baru, dan
+     * klaim perangkatnya `protection_ok = false`. Tanpa syarat "masih melapor",
+     * cron `flag_offline_devices` (0004) — yang menyetel `protection_ok = false`
+     * untuk HP yang mati — akan membuat layar menuduh izin dicabut (Larangan L8).
+     */
+    val deviceReportsRevokedPermission: Boolean
+        get() = (pairedDeviceCount ?: 0) > 0 && !lastSeenIsStale && protectionOk == false
+
+    /**
+     * Judul kartu status.
+     *
+     * Dipisah dari Composable supaya setiap keadaan bisa diuji tanpa perangkat —
+     * salah memilih kalimat berarti orang tua mengira HP anak aman padahal tidak
+     * (Larangan L8).
+     */
+    val protectionTitle: String
+        get() = when {
+            !isPaired -> "Belum terhubung"
+            isProtectionActive -> "Anak Anda terlindungi"
+            pairedDeviceCount == null -> "Status perangkat belum diketahui"
+            // Perhenti laporan diperiksa **sebelum** `protectionOk`: cron
+            // `flag_offline_devices` (0004) menyetel `protection_ok = false` untuk
+            // perangkat yang berhenti melapor, jadi nilai itu tidak bisa dipakai
+            // membedakan "izin dicabut" dari "HP mati".
+            lastSeenIsStale -> "HP anak belum melapor lagi"
+            deviceReportsRevokedPermission -> "Izin di HP anak perlu diperiksa"
+            else -> "HP anak belum terhubung"
+        }
+
+    /** Label pendek keadaan perlindungan; warnanya tidak boleh bertentangan dengan teksnya. */
+    val protectionStatusLabel: String
+        get() = when {
+            !isPaired -> "Belum aktif"
+            isProtectionActive -> "Aktif"
+            pairedDeviceCount == null -> "Belum diketahui"
+            lastSeenIsStale || deviceReportsRevokedPermission -> "Perlu diperiksa"
+            else -> "Menunggu HP anak"
+        }
+
+    /**
+     * Penjelasan saat perangkat melaporkan izinnya dicabut.
+     *
+     * Tanpa kalimat ini, orang tua hanya membaca "Perlu diperiksa" tanpa tahu apa
+     * yang harus dilakukan — padahal cukup memberi izin Akses penggunaan kembali.
+     *
+     * Tidak muncul saat perangkat hanya berhenti melapor: cron server menyetel
+     * `protection_ok = false` di keadaan itu juga, dan menyalahkan izin untuk HP
+     * yang mati adalah sebab yang salah.
+     */
+    val protectionNote: String?
+        get() = if (isPaired && deviceReportsRevokedPermission) {
+            "HP anak melaporkan izin Akses penggunaan atau notifikasi dimatikan. " +
+                "Tanpa izin itu, waktu pemakaian tidak bisa diukur dan batas waktu " +
+                "tidak berlaku. Buka aplikasi Penjaga Anak di HP anak untuk memberi izinnya."
+        } else {
+            null
+        }
 }
 
 /**
@@ -161,7 +238,12 @@ class HomeViewModel @Inject constructor(
         val childId = _state.value.childId
         if (childId.isNullOrBlank()) {
             _state.update {
-                it.copy(pairedDeviceCount = null, lastSeenAt = null, lastSeenIsStale = false)
+                it.copy(
+                    pairedDeviceCount = null,
+                    lastSeenAt = null,
+                    lastSeenIsStale = false,
+                    protectionOk = null,
+                )
             }
             return
         }
@@ -176,6 +258,9 @@ class HomeViewModel @Inject constructor(
                         // server tidak boleh disebut "terlindungi": aturan mungkin
                         // masih tersimpan, tetapi tidak ada bukti HP-nya hidup.
                         lastSeenIsStale = LastSeenFormat.isStale(lastSeen),
+                        // Klaim perangkat sendiri: `false` = izin Akses penggunaan
+                        // atau notifikasi sudah dicabut.
+                        protectionOk = result.data?.protectionOk,
                     )
                 }
                 // Gagal memuat: biarkan `null` (tidak diketahui). Kartu lalu memakai

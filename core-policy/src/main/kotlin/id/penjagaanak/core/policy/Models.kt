@@ -30,23 +30,51 @@ data class Schedule(
     val mode: ScheduleMode,
     val allowedPackages: Set<String> = emptySet(),
 ) {
-    /** Apakah jadwal aktif pada [now] di zona [zone]? Mendukung rentang lintas tengah malam. */
+    /**
+     * Apakah jadwal aktif pada [now] di zona [zone]? Mendukung rentang lintas
+     * tengah malam.
+     *
+     * Rentang lintas tengah malam (mis. Selasa 21:00–06:00) terdiri dari **dua**
+     * bagian yang harinya berbeda:
+     * - malam hari mulainya (Selasa ≥ 21:00), dan
+     * - pagi **setelah** hari mulainya (Rabu < 06:00).
+     *
+     * Keduanya harus diperiksa terpisah. Memeriksa `dayOfWeek in days` sekali di
+     * awal lalu menerima `t >= startTime` untuk hari apa pun membuat jadwal
+     * Selasa malam mengunci HP anak setiap malam sepanjang minggu — jadwal yang
+     * hanya diminta untuk satu malam.
+     */
     fun isActiveAt(now: Instant, zone: ZoneId): Boolean {
         val zoned = now.atZone(zone)
-        if (zoned.dayOfWeek !in days) {
-            // Untuk rentang lintas tengah malam, hari "awal" bisa kemarin.
-            val isOvernight = endTime <= startTime
-            if (!isOvernight || zoned.minusDays(1).dayOfWeek !in days) return false
-        }
         val t = zoned.toLocalTime()
-        return if (endTime > startTime) {
-            t >= startTime && t < endTime
-        } else {
-            // Lintas tengah malam: aktif jika t >= start ATAU t < end.
-            t >= startTime || t < endTime
+        val hariIni = zoned.dayOfWeek
+        val kemarin = hariIni.minus(1)
+
+        // Rentang tanpa lintas tengah malam: hari dan jam harus cocok keduanya.
+        if (endTime > startTime) {
+            return hariIni in days && t >= startTime && t < endTime
         }
+
+        // `startTime == endTime`: jadwal sepanjang hari, hanya pada hari jadwal.
+        // Tanpa cabang ini, `t >= start || t < end` selalu benar untuk hari apa pun.
+        if (startTime == endTime) return hariIni in days
+
+        // Lintas tengah malam: malam hari mulainya, atau pagi setelahnya.
+        val malamHariMulai = hariIni in days && t >= startTime
+        val pagiSetelahHariMulai = kemarin in days && t < endTime
+        return malamHariMulai || pagiSetelahHariMulai
     }
 }
+
+/**
+ * Target untuk "tambahan waktu bermain" — bukan aplikasi tertentu.
+ *
+ * Dipakai di dua tempat yang harus sepakat: permintaan izin yang dikirim HP anak
+ * (`target_type = "time"`) dan pemeriksaan izin di [PolicyEngine]. Nilai ini
+ * pernah berbeda sehingga izin tambahan waktu yang disetujui orang tua tidak
+ * pernah membuka apa pun.
+ */
+const val EXTRA_TIME_TARGET = "waktu-bermain"
 
 /** Snapshot aturan (versi terkini) untuk dievaluasi offline. */
 data class PolicyRules(
@@ -60,6 +88,15 @@ data class PolicyRules(
     val webCategoryRules: Map<String, RuleStatus> = emptyMap(),
     val schedules: List<Schedule> = emptyList(),
     val emergencyAllowlist: Set<String> = emptySet(),
+    /**
+     * Batas pemakaian **total semua aplikasi** per hari, ditetapkan orang tua.
+     *
+     * `null` = orang tua belum menetapkan batas total. Dibedakan dari angka
+     * bawaan: menampilkan "1 jam tersisa" untuk batas yang tidak pernah dipilih
+     * orang tua adalah data karangan (Larangan L8) — dan, lebih buruk, angka itu
+     * tidak pernah ditegakkan.
+     */
+    val dailyLimitMs: Long? = null,
 )
 
 /** Input tunggal untuk PolicyEngine. */
@@ -72,8 +109,17 @@ data class PolicyInput(
     val tamperLocked: Boolean,
     val grants: List<TimeGrant>,
     val rules: PolicyRules,
+    /** Pemakaian **target ini** hari ini (dipakai aturan `LIMITED`). */
     val usageTodayMs: Long,
-    val dailyLimitMs: Long?,
+    /**
+     * Pemakaian **semua aplikasi** hari ini, untuk dibandingkan dengan
+     * [PolicyRules.dailyLimitMs] (batas harian total perangkat).
+     *
+     * Dipisah dari [usageTodayMs] karena dua angka itu berbeda: batas aplikasi
+     * dibandingkan dengan pemakaian aplikasi itu, sedangkan batas total
+     * dibandingkan dengan total seluruh aplikasi.
+     */
+    val totalUsageTodayMs: Long = 0L,
     /** Domain yang diizinkan/ diblokir dari aturan web (pakai target yang sama). */
     val isEmergencyTarget: Boolean = false,
 )

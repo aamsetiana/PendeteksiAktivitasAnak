@@ -1,9 +1,13 @@
 package id.penjagaanak.core.data.heartbeat
 
+import android.app.AppOpsManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.Build
+import android.os.Process
 import dagger.hilt.android.qualifiers.ApplicationContext
 import id.penjagaanak.core.data.auth.DeviceTokenRefresher
 import id.penjagaanak.core.data.local.DeviceSessionStore
@@ -88,6 +92,24 @@ interface DeviceStatusSource {
 
     /** Versi aplikasi yang sedang berjalan. */
     fun agentVersion(): String
+
+    /**
+     * Izin **Akses penggunaan** masih diberikan?
+     *
+     * Wajib: tanpa izin ini durasi pemakaian tidak bisa dibaca, sehingga batas
+     * waktu tidak bisa ditegakkan sama sekali. Dicabut = perlindungan bocor,
+     * bukan sekadar tidak nyaman.
+     */
+    fun usageAccessGranted(): Boolean
+
+    /**
+     * Notifikasi aplikasi masih diizinkan?
+     *
+     * Layanan latar depan wajib terlihat oleh anak (`RANCANGAN` §1.3). Bila
+     * notifikasinya dimatikan, pencatatan mungkin masih jalan — tetapi anak tidak
+     * bisa tahu HP-nya sedang dijaga, jadi perlindungan tidak utuh.
+     */
+    fun notificationsEnabled(): Boolean
 }
 
 @Singleton
@@ -111,6 +133,42 @@ class AndroidDeviceStatusSource @Inject constructor(
     override fun agentVersion(): String = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
     }.getOrNull() ?: TIDAK_DIKETAHUI
+
+    /**
+     * Sama dengan pemeriksaan di layar onboarding (`AndroidPermissionChecker`):
+     * izin ini dibaca dari `AppOpsManager`, bukan dari `checkSelfPermission`.
+     *
+     * Mengembalikan `false` bila sistem tidak bisa ditanya: "tidak tahu" tidak
+     * boleh dilaporkan sebagai "aman".
+     */
+    override fun usageAccessGranted(): Boolean = runCatching {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+            ?: return false
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            appOps.unsafeCheckOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName,
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName,
+            )
+        }
+        mode == AppOpsManager.MODE_ALLOWED
+    }.getOrDefault(false)
+
+    override fun notificationsEnabled(): Boolean = runCatching {
+        // Di bawah Android 13 tidak ada izin notifikasi runtime, jadi
+        // mengembalikan `false` di sana akan melaporkan izin yang tidak ada.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return false
+        manager.areNotificationsEnabled()
+    }.getOrDefault(false)
 
     companion object {
         const val TIDAK_DIKETAHUI = "tidak diketahui"
@@ -166,6 +224,18 @@ class DefaultDeviceHeartbeat @Inject constructor(
         // adanya, bukan dinaikkan agar terlihat sehat.
         val appliedVersion = runCatching { snapshotDao.get(childId)?.version }.getOrNull() ?: 0
 
+        // Perlindungan hanya "ok" bila aturan orang tua **dan** izin yang
+        // dibutuhkan masih ada. Aturan yang tersimpan tidak berguna bila izin
+        // Akses penggunaan sudah dicabut: durasi pemakaian tidak bisa dibaca,
+        // batas waktu tidak pernah tercapai, dan anak bebas memakai HP. Notifikasi
+        // layanan latar depan adalah janji transparansi (RANCANGAN §1.4 no. 3) —
+        // tanpa itu anak tidak bisa tahu HP-nya sedang dijaga.
+        //
+        // Semua syarat diperiksa di perangkat, bukan diasumsikan: "tidak tahu"
+        // (izin tidak bisa ditanya) dilaporkan sebagai `false`, bukan `true`.
+        val izinUtuh = status.usageAccessGranted() && status.notificationsEnabled()
+        val protectionOk = appliedVersion > 0 && izinUtuh
+
         return try {
             val response = api.heartbeat(
                 HeartbeatRequest(
@@ -173,10 +243,7 @@ class DefaultDeviceHeartbeat @Inject constructor(
                     // `null` bila baterai tidak terbaca: lebih baik "tidak diketahui"
                     // daripada angka karangan yang tampil sebagai data nyata.
                     batteryPct = status.batteryPercent(),
-                    // Belum ada pemeriksaan izin/tamper (Fase 4-5). `true` di sini
-                    // berarti "perangkat terhubung dan aturan orang tua sudah
-                    // diterapkan", bukan klaim bahwa semua izin masih utuh.
-                    protectionOk = appliedVersion > 0,
+                    protectionOk = protectionOk,
                     agentVersion = status.agentVersion(),
                     appliedPolicyVersion = appliedVersion,
                 ),

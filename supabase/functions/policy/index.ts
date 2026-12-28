@@ -57,9 +57,12 @@ Deno.serve(async (req) => {
     return new Response(null, { status: 304, headers: corsHeaders });
   }
 
-  const [child, appRules, categoryRules, webRules, webCat, schedules, grants] =
+  const [child, dailyLimit, appRules, categoryRules, webRules, webCat, schedules, grants] =
     await Promise.all([
       db.from("children").select("age_profile").eq("id", childId).single(),
+      // Batas total semua aplikasi. `maybeSingle` karena barisnya baru ada
+      // setelah orang tua pernah menetapkan batas — belum ada berarti `null`.
+      db.from("daily_limits").select("daily_limit_min").eq("child_id", childId).maybeSingle(),
       db.from("app_rules").select("*").eq("child_id", childId),
       db.from("category_rules").select("*").eq("child_id", childId),
       db.from("web_rules").select("*").eq("child_id", childId),
@@ -73,6 +76,9 @@ Deno.serve(async (req) => {
     policy_version: current,
     age_profile: child.data?.age_profile ?? "sd_awal",
     generated_at: new Date().toISOString(),
+    // `null` = orang tua belum menetapkan batas total. Klien tidak boleh
+    // menggantinya dengan angka bawaan (Larangan L8).
+    daily_limit_min: dailyLimit.data?.daily_limit_min ?? null,
     app_rules: appRules.data ?? [],
     category_rules: categoryRules.data ?? [],
     web_rules: webRules.data ?? [],

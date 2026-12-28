@@ -25,6 +25,7 @@ auth.users ──< families ──< children ──< devices
                                 ├──< web_rules
                                 ├──< web_category_policy
                                 ├──< schedules
+                                ├──< daily_limits          (1 baris/anak, batas total)
                                 ├──< policy_meta
                                 ├──< access_requests ──< time_grants
                                 ├──< usage_daily
@@ -82,6 +83,15 @@ create table audit_log (
   target text,
   detail jsonb,
   at timestamptz default now()
+);
+
+-- Batas pemakaian total semua aplikasi (migrasi 0007). Satu baris per anak.
+-- Tabel sendiri, bukan kolom `children`, supaya perubahan batas naik
+-- policy_meta.version + tercatat di audit_log seperti aturan lain.
+create table daily_limits (
+  child_id uuid primary key references children (id) on delete cascade,
+  daily_limit_min int check (daily_limit_min is null or daily_limit_min between 1 and 1440),
+  updated_at timestamptz not null default now()
 );
 ```
 
@@ -167,7 +177,7 @@ create policy app_events_owner_read on app_events
 | families | select/update sendiri | — | all |
 | children | all (keluarga) | select anaknya | all |
 | devices | all (keluarga) | update barisnya | all |
-| app_rules / category_rules / web_rules / web_category_policy / schedules / policy_meta | all (keluarga) | select anaknya | all |
+| app_rules / category_rules / web_rules / web_category_policy / schedules / daily_limits / policy_meta | all (keluarga) | select anaknya | all |
 | access_requests | select/update (keluarga) | insert (anaknya), select miliknya | all |
 | time_grants | all (keluarga) | select (anaknya) | all |
 | app_events / web_events | select (keluarga) | insert barisnya, select miliknya | all |
@@ -215,6 +225,20 @@ $$;
 -- pasang trigger setelah trg_*_ver
 ```
 
+### 5.3 Batas harian: dua tingkat yang berbeda
+
+| Aturan | Tabel | Dibandingkan dengan | Ditegakkan di |
+|---|---|---|---|
+| Batas **per aplikasi/kategori** | `app_rules.daily_limit_min` / `category_rules.daily_limit_min` | pemakaian aplikasi (kategori) itu | `PolicyEngine` langkah 8–9 |
+| Batas **total semua aplikasi** | `daily_limits.daily_limit_min` | jumlah pemakaian **seluruh** aplikasi hari itu | `PolicyEngine` langkah 7 |
+
+Keduanya `NULL` = belum ditetapkan; **jangan** diperlakukan sebagai `0` (akan
+mengunci semua aplikasi sepanjang hari) dan jangan diganti angka bawaan di klien
+(Larangan L8). Batas total berlaku juga untuk aplikasi berstatus `allowed` —
+karena itu ia diperiksa **sebelum** aturan per-aplikasi. Perubahan `daily_limits`
+menaikkan `policy_meta.version` dan tercatat di `audit_log` lewat
+`trg_daily_limits_ver` / `trg_daily_limits_audit` (migrasi `0007`).
+
 ---
 
 ## 6. Job Terjadwal (pg_cron)
@@ -242,7 +266,7 @@ Pengisinya `POST /heartbeat`:
 |---|---|---|
 | `last_seen`, `heartbeat_at` | waktu server saat laporan diterima | Bukan jam perangkat — jam anak bisa diubah |
 | `battery_pct` | `battery_pct` body | `null` bila perangkat tidak melaporkannya; **jangan** kirim `0` sebagai pengganti |
-| `protection_ok` | `protection_ok` body | `false` bila field tidak dikirim — jangan mengklaim terlindungi tanpa bukti |
+| `protection_ok` | `protection_ok` body | `false` bila field tidak dikirim — jangan mengklaim terlindungi tanpa bukti. Perangkat mengirim `true` hanya bila aturan sudah diterapkan **dan** izin Akses penggunaan + notifikasi masih ada |
 | `policy_version_applied` | `applied_policy_version` body | Versi aturan yang **benar-benar tersimpan** di `policy_snapshot`, bukan yang diminta |
 | `agent_version` | `agent_version` body | |
 

@@ -77,16 +77,17 @@
 
 > Yang sudah tercentang adalah **kerangka nyata dengan data asli**, bukan fitur penuh:
 > allowlist awal masih `STARTER_ALLOWLIST` untuk perangkat yang belum punya aturan,
-> batas harian masih nilai bawaan (belum dapat diatur orang tua), dan layar
-> onboarding izin sudah ada tetapi izin Aksesibilitas/Admin baru diminta di Fase 4–5.
+> dan layar onboarding izin sudah ada tetapi izin Aksesibilitas/Admin baru diminta
+> di Fase 4–5.
 >
 > **Status ringkas (setelah Paket A — UsageStats, layanan, event, onboarding,
-> grant kedaluwarsa — dan celah 9):** Fase 0 ~90%, Fase 1 selesai (termasuk
-> laporan harian hari berjalan), Fase 2 hampir selesai (sisa: QR pairing,
-> persetujuan privasi di server, deploy Supabase nyata). Fase 3 sebagian:
-> permintaan izin, reset harian, dan grant kedaluwarsa sudah jalan; jadwal
-> lintas tengah malam dan batas harian yang dapat diatur belum. Fase 4–8 belum.
-> 297 unit test hijau, `automasi/check.sh` LULUS.
+> grant kedaluwarsa —, celah 9, jadwal lintas tengah malam, dan batas harian dua
+> tingkat):** Fase 0 ~90%, Fase 1 selesai (termasuk laporan harian hari berjalan),
+> Fase 2 hampir selesai (sisa: QR pairing, persetujuan privasi di server, deploy
+> Supabase nyata). Fase 3 hampir selesai: permintaan izin, reset harian, grant
+> kedaluwarsa, jadwal lintas tengah malam, dan batas harian (per aplikasi + total
+> semua aplikasi) sudah jalan; sisa: endpoint **tulis** jadwal sehingga orang tua
+> bisa membuat jam belajar/tidur dari aplikasi. Fase 4–8 belum.
 
 ### Fase 2 — Kontrol Aplikasi
 - [x] PolicyEngine + unit test ≥ 90% *(22 test, cakupan 93,2%)*
@@ -151,11 +152,15 @@
 >    ada pustaka pembuat QR di aplikasi. Kode 6 angka sudah cukup untuk pairing.
 > 5. Persetujuan privasi baru **dicatat di perangkat** sebagai syarat memakai
 >    aplikasi, belum tersimpan di server.
-> 6. **Heartbeat berjalan, tetapi belum ada pemeriksaan tamper.** `protection_ok`
->    masih berarti "perangkat terhubung dan aturan sudah diterapkan", belum
->    "semua izin masih utuh" — pemeriksaan `Settings.Secure`/`AppOpsManager` dan
->    sinyal `protection_ok=false` menyusul di Fase 4–5. Karena itu Beranda belum
->    menampilkan peringatan tamper.
+> 6. **Heartbeat kini memeriksa izin, tetapi belum semua jalur tamper.** `protection_ok`
+>    = aturan orang tua sudah diterapkan **dan** izin Akses penggunaan +
+>    notifikasi masih ada (diperiksa di perangkat lewat `AppOpsManager` /
+>    `NotificationManager`, dikirim jujur — "tidak bisa ditanya" = `false`).
+>    Beranda memakai klaim itu: `protection_ok=false` dari perangkat yang masih
+>    melapor membuat kartu berhenti menyebut "terlindungi" dan menampilkan
+>    "Izin di HP anak perlu diperiksa". Yang belum: deteksi VPN dicabut (Fase 4),
+>    Device Admin dicabut (Fase 5), `AccessibilityService` belum ada, dan belum
+>    ada alert/push ke HP orang tua saat tamper terdeteksi (butuh FCM).
 > 7. **Perangkat yang berhenti melapor hanya memakai ambang waktu**, bukan
 >    notifikasi. Kartu Beranda berubah menjadi "HP anak belum melapor lagi"
 >    setelah 45 menit tanpa laporan, tetapi belum ada alert/push ke HP orang tua
@@ -184,10 +189,24 @@
       saat grant terdekat habis, tanpa menunggu `/policy` berikutnya; penegakan
       tetap terjadi saat ikon ditekan sehingga daftar ikon basi pun tidak membuka
       aplikasi. *(5 unit test dengan waktu virtual)*
-- [ ] Jadwal lintas tengah malam benar
+- [x] Jadwal lintas tengah malam benar — `Schedule.isActiveAt` memecah rentang
+      lintas tengah malam menjadi dua bagian (malam hari mulainya + pagi
+      setelahnya) dan punya cabang sendiri untuk `startTime == endTime`.
+      Sebelumnya jadwal Selasa 21:00–06:00 mengunci HP setiap malam sepanjang
+      minggu. *(12 unit test dengan zona disuntik)*
 - [x] Reset hitungan harian pada tengah malam (zona waktu perangkat) — FR-09 AC2
-- [ ] Batas harian yang **dapat diatur orang tua** (`daily_limit_min` masih
-      ditolak server; launcher memakai batas bawaan 1 jam)
+- [x] Batas harian yang **dapat diatur orang tua** — dua tingkat:
+      - **per aplikasi** lewat `PUT /policy/app-rules` (`daily_limit_min` hanya
+        untuk `status = "limited"`, 1..1440) + dialog batas di tab Aplikasi;
+      - **total semua aplikasi** lewat `PUT /policy/daily-limit` + tabel
+        `daily_limits` (migrasi `0007`) + kartu di tab Jadwal.
+      `PolicyEngine` memeriksa batas total sebelum aturan per-aplikasi sehingga
+      aplikasi `allowed` ikut terkunci (`TOTAL_DAILY_LIMIT_REACHED`), dan launcher
+      tidak lagi memakai batas bawaan 1 jam — `dailyLimitMs = null` berarti "orang
+      tua belum menetapkan" (Larangan L8).
+- [ ] Endpoint **tulis** jadwal (`schedules`): tab Jadwal baru menampilkan jadwal
+      yang tersimpan di server; membuat jadwal jam belajar/tidur dari aplikasi
+      belum ada
 
 ### Fase 4 — Filter Web
 - [ ] VPN DNS lokal + blocklist
@@ -199,7 +218,12 @@
 - [ ] Device Admin + layar PIN + lockout
 - [ ] Semua jalur tamper memicu alert
 - [x] Heartbeat perangkat *(dipindah ke Fase 2 — sudah jalan)*
-- [ ] Pemeriksaan tamper yang mengisi `protection_ok=false`
+- [x] Pemeriksaan izin yang mengisi `protection_ok=false` — `DeviceStatusSource`
+      memeriksa Akses penggunaan (`AppOpsManager`) dan notifikasi; heartbeat
+      mengirim `protection_ok` jujur, `GET /children` meneruskannya
+      (`true` hanya bila semua perangkat melapor `true`), dan Beranda berhenti
+      menyebut "terlindungi" saat perangkat melaporkan izinnya dicabut. Sisa:
+      deteksi VPN/Device Admin dicabut + alert/push (Fase 4–5)
 
 ### Fase 6 — Launcher & Device Owner
 - [ ] Kid Launcher

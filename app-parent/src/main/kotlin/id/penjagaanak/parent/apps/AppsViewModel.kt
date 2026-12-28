@@ -12,6 +12,7 @@ import id.penjagaanak.core.data.home.LoadResult
 import id.penjagaanak.core.data.home.PendingRequest
 import id.penjagaanak.core.data.home.appRequests
 import id.penjagaanak.core.data.local.ParentProfile
+import id.penjagaanak.core.ui.format.DurationFormat
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,7 +45,22 @@ data class AppsUiState(
     val savingPackage: String? = null,
     val decidingRequestId: String? = null,
     val notice: String? = null,
-)
+    /**
+     * Aplikasi yang sedang diatur batas hariannya (`null` = dialog tertutup).
+     *
+     * Dibedakan dari [savingPackage]: dialog tetap terbuka selama permintaan
+     * berjalan agar orang tua melihat hasilnya (berhasil atau ditolak server).
+     */
+    val limitDialog: LimitDialog? = null,
+) {
+    /** Aplikasi yang batasnya sedang diatur, bila dialog terbuka. */
+    data class LimitDialog(
+        val packageName: String,
+        val appName: String,
+        /** Batas tersimpan dalam menit; `null` = tanpa batas. */
+        val currentLimitMin: Int?,
+    )
+}
 
 /**
  * ViewModel tab Aplikasi.
@@ -143,17 +159,23 @@ class AppsViewModel @Inject constructor(
      *
      * Perubahan **optimistis**, lalu dikembalikan bila server menolak. Tanpa
      * pengembalian, layar akan menampilkan aturan yang sebenarnya tidak tersimpan.
+     *
+     * Mengizinkan kembali menghapus batas harian yang tersimpan: orang tua yang
+     * mematikan lalu menyalakan sakelar mengharapkan aplikasinya terbuka penuh,
+     * bukan kembali terkunci pada angka lama yang tidak lagi terlihat di layar.
      */
     fun setAllowed(rule: AppRule, allowed: Boolean) {
         val childId = _state.value.childId ?: return
         if (_state.value.savingPackage != null) return
 
         val statusBaru = if (allowed) AppRuleStatus.Diizinkan else AppRuleStatus.Diblokir
-        val lama = rule.status
+        val lama = rule
         _state.update { current ->
             current.copy(
                 savingPackage = rule.packageName,
-                rules = current.rules.withStatus(rule.packageName, statusBaru),
+                rules = current.rules.withRule(rule.packageName) {
+                    it.copy(status = statusBaru, dailyLimitMin = null)
+                },
             )
         }
 
@@ -173,7 +195,76 @@ class AppsViewModel @Inject constructor(
                     // Kembalikan sakelar ke keadaan sebenarnya.
                     current.copy(
                         savingPackage = null,
-                        rules = current.rules.withStatus(rule.packageName, lama),
+                        rules = current.rules.withRule(rule.packageName) { lama },
+                        notice = result.message,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Buka dialog pengaturan batas harian untuk satu aplikasi. */
+    fun openLimitDialog(rule: AppRule) {
+        _state.update {
+            it.copy(
+                limitDialog = AppsUiState.LimitDialog(
+                    packageName = rule.packageName,
+                    appName = rule.displayName(),
+                    currentLimitMin = rule.dailyLimitMin,
+                ),
+            )
+        }
+    }
+
+    /** Tutup dialog batas tanpa menyimpan. */
+    fun dismissLimitDialog() {
+        if (_state.value.savingPackage != null) return
+        _state.update { it.copy(limitDialog = null) }
+    }
+
+    /**
+     * Simpan batas harian satu aplikasi.
+     *
+     * @param minutes `null` = hapus batas (aplikasi kembali diizinkan penuh).
+     *
+     * Sama seperti [setAllowed]: optimistis lalu dikembalikan bila server
+     * menolak, supaya daftar tidak pernah menampilkan batas yang tidak tersimpan.
+     */
+    fun setLimit(rule: AppRule, minutes: Int?) {
+        val childId = _state.value.childId ?: return
+        if (_state.value.savingPackage != null) return
+
+        val lama = rule
+        val statusBaru = if (minutes == null) AppRuleStatus.Diizinkan else AppRuleStatus.Dibatasi
+        _state.update { current ->
+            current.copy(
+                savingPackage = rule.packageName,
+                rules = current.rules.withRule(rule.packageName) {
+                    it.copy(status = statusBaru, dailyLimitMin = minutes)
+                },
+            )
+        }
+
+        viewModelScope.launch {
+            when (val result = rulesRepository.setLimit(childId, rule.packageName, minutes)) {
+                is LoadResult.Success -> _state.update {
+                    it.copy(
+                        savingPackage = null,
+                        limitDialog = null,
+                        notice = if (minutes == null) {
+                            "Batas ${rule.displayName()} dihapus."
+                        } else {
+                            "${rule.displayName()} dibatasi ${DurationFormat.spoken(minutes * 60_000L)} per hari."
+                        },
+                    )
+                }
+                is LoadResult.Failure -> _state.update { current ->
+                    current.copy(
+                        savingPackage = null,
+                        rules = current.rules.withRule(rule.packageName) { lama },
+                        // Dialog tetap terbuka: orang tua perlu melihat pesannya
+                        // dan bisa memperbaiki angkanya, bukan kehilangan isian.
+                        limitDialog = current.limitDialog,
                         notice = result.message,
                     )
                 }
@@ -213,13 +304,24 @@ class AppsViewModel @Inject constructor(
 }
 
 
-/** Salin daftar dengan status satu paket diganti; aman untuk bagian yang belum siap. */
-internal fun AppsSection<List<AppRule>>.withStatus(
+/** Salin daftar dengan aturan satu paket diganti; aman untuk bagian yang belum siap. */
+internal fun AppsSection<List<AppRule>>.withRule(
     packageName: String,
-    status: AppRuleStatus,
+    ubah: (AppRule) -> AppRule,
 ): AppsSection<List<AppRule>> = when (this) {
     is AppsSection.Ready -> AppsSection.Ready(
-        data?.map { if (it.packageName == packageName) it.copy(status = status) else it },
+        data?.map { if (it.packageName == packageName) ubah(it) else it },
     )
     else -> this
 }
+
+/**
+ * Salin daftar dengan status satu paket diganti.
+ *
+ * Dipertahankan untuk pemanggil yang hanya mengubah status; mengubah batas
+ * harian memakai [withRule] agar nilai menitnya ikut berubah.
+ */
+internal fun AppsSection<List<AppRule>>.withStatus(
+    packageName: String,
+    status: AppRuleStatus,
+): AppsSection<List<AppRule>> = withRule(packageName) { it.copy(status = status) }

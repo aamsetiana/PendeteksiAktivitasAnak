@@ -1,6 +1,8 @@
 package id.penjagaanak.parent.home
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -74,5 +76,96 @@ class HomeUiStateTest {
 
         assertFalse(state.isPaired)
         assertFalse(state.isProtectionActive)
+    }
+
+    @Test
+    fun `perangkat yang melaporkan izinnya dicabut tidak disebut terlindungi`() {
+        // Perangkat sendiri melapor `protection_ok = false`: aturan tersimpan,
+        // tetapi izin Akses penggunaan/notifikasi dicabut sehingga durasi tidak
+        // terukur dan batas waktu tidak ditegakkan. Kartu hijau di sini adalah
+        // klaim kosong (Larangan L8).
+        val state = HomeUiState(
+            childId = "child-1",
+            isPaired = true,
+            pairedDeviceCount = 1,
+            lastSeenAt = "2026-12-05T08:00:00Z",
+            lastSeenIsStale = false,
+            protectionOk = false,
+        )
+
+        assertFalse(state.isProtectionActive)
+        assertEquals("Izin di HP anak perlu diperiksa", state.protectionTitle)
+        assertEquals("Perlu diperiksa", state.protectionStatusLabel)
+        assertTrue(state.protectionNote!!.contains("Akses penggunaan"))
+    }
+
+    @Test
+    fun `perangkat yang melaporkan perlindungan utuh disebut terlindungi`() {
+        val state = HomeUiState(
+            childId = "child-1",
+            isPaired = true,
+            pairedDeviceCount = 1,
+            lastSeenAt = "2026-12-05T08:00:00Z",
+            lastSeenIsStale = false,
+            protectionOk = true,
+        )
+
+        assertTrue(state.isProtectionActive)
+        assertEquals("Anak Anda terlindungi", state.protectionTitle)
+        assertEquals("Aktif", state.protectionStatusLabel)
+        assertNull(state.protectionNote)
+    }
+
+    @Test
+    fun `status izin yang belum diketahui tidak dianggap bocor`() {
+        // `null` = server versi lama belum mengirim `protection_ok`. Ketiadaan
+        // data bukan bukti izin dicabut, jadi kartu tetap memakai kalimat biasa.
+        val state = HomeUiState(
+            childId = "child-1",
+            isPaired = true,
+            pairedDeviceCount = 1,
+            lastSeenAt = "2026-12-05T08:00:00Z",
+            lastSeenIsStale = false,
+            protectionOk = null,
+        )
+
+        assertTrue(state.isProtectionActive)
+        assertEquals("Anak Anda terlindungi", state.protectionTitle)
+        assertNull(state.protectionNote)
+    }
+
+    @Test
+    fun `HP yang berhenti melapor tidak dituduh izinnya dicabut`() {
+        // Cron `flag_offline_devices` (0004) menyetel `protection_ok = false` untuk
+        // perangkat yang berhenti melapor. Nilai itu tidak boleh dibaca sebagai
+        // "izin dicabut": sebabnya beda dan jalan keluarnya beda (HP mati vs izin
+        // dimatikan) — sebab yang salah adalah data karangan (Larangan L8).
+        val state = HomeUiState(
+            childId = "child-1",
+            isPaired = true,
+            pairedDeviceCount = 1,
+            lastSeenAt = "2026-12-05T08:00:00Z",
+            lastSeenIsStale = true,
+            protectionOk = false,
+        )
+
+        assertFalse(state.isProtectionActive)
+        assertEquals("HP anak belum melapor lagi", state.protectionTitle)
+        assertNull(state.protectionNote)
+    }
+
+    @Test
+    fun `belum ada HP anak - tidak ada catatan izin yang menyesatkan`() {
+        // Tanpa perangkat, catatan "izin di HP anak dicabut" tidak masuk akal.
+        val state = HomeUiState(
+            childId = "child-1",
+            isPaired = true,
+            pairedDeviceCount = 0,
+            protectionOk = false,
+        )
+
+        assertFalse(state.isProtectionActive)
+        assertEquals("HP anak belum terhubung", state.protectionTitle)
+        assertNull(state.protectionNote)
     }
 }

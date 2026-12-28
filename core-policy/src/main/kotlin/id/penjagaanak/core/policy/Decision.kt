@@ -24,7 +24,10 @@ enum class ReasonCode {
     CATEGORY_ALLOW,
     CATEGORY_BLOCK,
     CATEGORY_LIMITED,
+    /** Batas harian **aplikasi/kategori** yang bersangkutan tercapai. */
     DAILY_LIMIT_REACHED,
+    /** Batas harian **total semua aplikasi** yang ditetapkan orang tua tercapai. */
+    TOTAL_DAILY_LIMIT_REACHED,
     AGE_PROFILE_DEFAULT_ALLOW,
     AGE_PROFILE_DEFAULT_BLOCK,
     UNKNOWN_TARGET,

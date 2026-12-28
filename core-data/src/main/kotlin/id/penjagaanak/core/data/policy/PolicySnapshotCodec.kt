@@ -60,6 +60,10 @@ object PolicySnapshotCodec {
                 allowedPackages = s.allowedPackages.sorted(),
             )
         },
+        // Disimpan agar batas total tetap ditegakkan saat offline. Tanpa ini,
+        // HP anak yang kehilangan internet akan membuka semua aplikasi sepuasnya
+        // meski orang tua sudah menetapkan batas harian.
+        dailyLimitMs = dailyLimitMs,
     )
 
     private fun SnapshotDto.toRules() = PolicyRules(
@@ -73,6 +77,7 @@ object PolicySnapshotCodec {
         }.toMap(),
         categoryLimitsMs = categoryLimitsMs,
         schedules = schedules.mapNotNull { it.toScheduleOrNull() },
+        dailyLimitMs = dailyLimitMs?.takeIf { it > 0 },
     )
 
     private fun ScheduleSnapshot.toScheduleOrNull(): Schedule? {
@@ -100,6 +105,12 @@ object PolicySnapshotCodec {
         @SerialName("category_rules") val categoryRules: Map<String, String> = emptyMap(),
         @SerialName("category_limits_ms") val categoryLimitsMs: Map<String, Long> = emptyMap(),
         val schedules: List<ScheduleSnapshot> = emptyList(),
+        /**
+         * Batas harian total semua aplikasi. Default `null` agar snapshot lama
+         * (sebelum field ini ada) tetap terbaca sebagai "belum ditetapkan",
+         * bukan gagal dibaca lalu membuka semua aplikasi.
+         */
+        @SerialName("daily_limit_ms") val dailyLimitMs: Long? = null,
     )
 
     @Serializable

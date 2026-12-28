@@ -27,7 +27,7 @@ class PolicyEngineTest {
         tamperLocked: Boolean = false,
         isEmergencyTarget: Boolean = false,
         usageTodayMs: Long = 0,
-        dailyLimitMs: Long? = null,
+        totalUsageTodayMs: Long = 0,
         at: Instant = now,
     ) = PolicyInput(
         now = at,
@@ -39,7 +39,7 @@ class PolicyEngineTest {
         grants = grants,
         rules = rules,
         usageTodayMs = usageTodayMs,
-        dailyLimitMs = dailyLimitMs,
+        totalUsageTodayMs = totalUsageTodayMs,
         isEmergencyTarget = isEmergencyTarget,
     )
 
@@ -116,6 +116,106 @@ class PolicyEngineTest {
         assertEquals(ReasonCode.SCHEDULE_BLOCK, r.reason)
     }
 
+    @Test fun `jadwal lintas tengah malam tidak bocor ke malam berikutnya`() {
+        // Jadwal "Tidur" hanya untuk Selasa (21:00–06:00). Malam **Rabu**
+        // 22:00 bukan bagian jadwal itu: jendelanya berakhir Rabu 06:00.
+        val sleep = Schedule(
+            id = "s2",
+            name = "Tidur",
+            days = setOf(DayOfWeek.TUESDAY),
+            startTime = LocalTime.of(21, 0),
+            endTime = LocalTime.of(6, 0),
+            mode = ScheduleMode.LOCK_ALL,
+        )
+        val rabuMalam = Instant.parse("2026-12-02T15:00:00Z") // 2026-12-02 22:00 WIB
+
+        val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR, schedules = listOf(sleep))
+        val r = engine.evaluate(input(target = "com.game.x", rules = rules, at = rabuMalam))
+
+        // **Bug yang dijaga:** `isActiveAt` menerima Rabu karena `dayOfWeek in
+        // days` hanya diperiksa saat hari ini BUKAN hari jadwal, lalu bagian
+        // `t >= startTime` dianggap aktif tanpa melihat apakah hari ini memang
+        // hari mulainya. Akibatnya jadwal Selasa malam mengunci HP anak sepanjang
+        // malam Rabu, Kamis, dan seterusnya — setiap malam.
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.AGE_PROFILE_DEFAULT_BLOCK, r.reason)
+    }
+
+    @Test fun `jadwal lintas tengah malam aktif pada malam hari mulainya`() {
+        val sleep = Schedule(
+            id = "s2",
+            name = "Tidur",
+            days = setOf(DayOfWeek.TUESDAY),
+            startTime = LocalTime.of(21, 0),
+            endTime = LocalTime.of(6, 0),
+            mode = ScheduleMode.LOCK_ALL,
+        )
+        val selasaMalam = Instant.parse("2026-12-01T15:00:00Z") // 2026-12-01 22:00 WIB
+        val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR, schedules = listOf(sleep))
+
+        val r = engine.evaluate(input(target = "com.game.x", rules = rules, at = selasaMalam))
+
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.SCHEDULE_BLOCK, r.reason)
+    }
+
+    @Test fun `jadwal lintas tengah malam berakhir di pagi hari mulainya`() {
+        val sleep = Schedule(
+            id = "s2",
+            name = "Tidur",
+            days = setOf(DayOfWeek.TUESDAY),
+            startTime = LocalTime.of(21, 0),
+            endTime = LocalTime.of(6, 0),
+            mode = ScheduleMode.LOCK_ALL,
+        )
+        // Rabu 05:59 WIB — masih dalam jendela Selasa 21:00 → Rabu 06:00.
+        val rabuSubuh = Instant.parse("2026-12-01T22:59:00Z")
+        val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR, schedules = listOf(sleep))
+
+        val r = engine.evaluate(input(target = "com.game.x", rules = rules, at = rabuSubuh))
+
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.SCHEDULE_BLOCK, r.reason)
+    }
+
+    @Test fun `jadwal lintas tengah malam tidak aktif tepat saat berakhir`() {
+        val sleep = Schedule(
+            id = "s2",
+            name = "Tidur",
+            days = setOf(DayOfWeek.TUESDAY),
+            startTime = LocalTime.of(21, 0),
+            endTime = LocalTime.of(6, 0),
+            mode = ScheduleMode.LOCK_ALL,
+        )
+        // Rabu 06:00 WIB — batas akhir, jendela sudah tertutup.
+        val rabuPagi = Instant.parse("2026-12-01T23:00:00Z")
+        val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR, schedules = listOf(sleep))
+
+        val r = engine.evaluate(input(target = "com.game.x", rules = rules, at = rabuPagi))
+
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.AGE_PROFILE_DEFAULT_BLOCK, r.reason)
+    }
+
+    @Test fun `jadwal biasa tidak aktif di luar jamnya pada hari yang sama`() {
+        val belajar = Schedule(
+            id = "s1",
+            name = "Jam Belajar",
+            days = setOf(DayOfWeek.TUESDAY),
+            startTime = LocalTime.of(9, 0),
+            endTime = LocalTime.of(11, 0),
+            mode = ScheduleMode.LOCK_ALL,
+        )
+        // Selasa 14:00 WIB — hari cocok, jam tidak.
+        val selasaSiang = Instant.parse("2026-12-01T07:00:00Z")
+        val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR, schedules = listOf(belajar))
+
+        val r = engine.evaluate(input(target = "com.game.x", rules = rules, at = selasaSiang))
+
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.AGE_PROFILE_DEFAULT_BLOCK, r.reason)
+    }
+
     // ---- 4. Web ----
     @Test fun `web allowlist mengizinkan domain`() {
         val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR, webAllow = setOf("sekolah.go.id"))
@@ -168,17 +268,39 @@ class PolicyEngineTest {
     }
 
     @Test fun `aturan aplikasi limited sebelum batas`() {
-        val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR, appRules = mapOf("com.game.x" to RuleStatus.LIMITED))
-        val r = engine.evaluate(input(target = "com.game.x", rules = rules, usageTodayMs = 1000, dailyLimitMs = 60_000))
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.LIMITED),
+            appLimitsMs = mapOf("com.game.x" to 60_000),
+        )
+        val r = engine.evaluate(input(target = "com.game.x", rules = rules, usageTodayMs = 1000))
         assertEquals(Decision.LIMITED, r.decision)
         assertEquals(ReasonCode.APP_RULE_LIMITED, r.reason)
     }
 
     @Test fun `aturan aplikasi limited tepat di batas menjadi blokir`() {
-        val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR, appRules = mapOf("com.game.x" to RuleStatus.LIMITED))
-        val r = engine.evaluate(input(target = "com.game.x", rules = rules, usageTodayMs = 60_000, dailyLimitMs = 60_000))
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.LIMITED),
+            appLimitsMs = mapOf("com.game.x" to 60_000),
+        )
+        val r = engine.evaluate(input(target = "com.game.x", rules = rules, usageTodayMs = 60_000))
         assertEquals(Decision.BLOCK, r.decision)
         assertEquals(ReasonCode.DAILY_LIMIT_REACHED, r.reason)
+    }
+
+    @Test fun `aturan aplikasi limited tanpa angka batas tidak memblokir`() {
+        // `LIMITED` tanpa batas berarti orang tua memilih "dibatasi" tetapi belum
+        // mengisi menitnya. Engine tidak boleh mengarang angka — ia hanya
+        // mengembalikan LIMITED, dan penjagaan sebenarnya ada di sisi server
+        // (menolak `limited` tanpa `daily_limit_min`).
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.LIMITED),
+        )
+        val r = engine.evaluate(input(target = "com.game.x", rules = rules, usageTodayMs = 999_999))
+        assertEquals(Decision.LIMITED, r.decision)
+        assertEquals(ReasonCode.APP_RULE_LIMITED, r.reason)
     }
 
     // ---- 7. Kategori ----
@@ -197,18 +319,164 @@ class PolicyEngineTest {
     }
 
     @Test fun `kategori limited melewati batas menjadi blokir`() {
-        val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR, categoryRules = mapOf("video" to RuleStatus.LIMITED))
-        val r = engine.evaluate(input(category = "video", rules = rules, usageTodayMs = 120_000, dailyLimitMs = 60_000))
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            categoryRules = mapOf("video" to RuleStatus.LIMITED),
+            categoryLimitsMs = mapOf("video" to 60_000),
+        )
+        val r = engine.evaluate(input(category = "video", rules = rules, usageTodayMs = 120_000))
         assertEquals(Decision.BLOCK, r.decision)
         assertEquals(ReasonCode.DAILY_LIMIT_REACHED, r.reason)
     }
 
-    // ---- 8. Batas harian umum ----
-    @Test fun `batas harian umum tercapai memblokir`() {
-        val rules = PolicyRules(ageProfile = AgeProfile.SD_AKHIR)
-        val r = engine.evaluate(input(usageTodayMs = 60_000, dailyLimitMs = 60_000))
+    // ---- 8. Batas harian total semua aplikasi ----
+    @Test fun `batas total tercapai memblokir aplikasi yang diizinkan`() {
+        // **Bug yang dijaga:** sebelumnya batas total hanya angka hiasan di
+        // launcher — aplikasi berstatus ALLOWED langsung lolos sehingga batas
+        // "Total semua aplikasi 2 jam" tidak pernah ditegakkan.
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.ALLOWED),
+            dailyLimitMs = 2 * 60 * 60_000L,
+        )
+        val r = engine.evaluate(
+            input(target = "com.game.x", rules = rules, totalUsageTodayMs = 2 * 60 * 60_000L),
+        )
         assertEquals(Decision.BLOCK, r.decision)
-        assertEquals(ReasonCode.DAILY_LIMIT_REACHED, r.reason)
+        assertEquals(ReasonCode.TOTAL_DAILY_LIMIT_REACHED, r.reason)
+    }
+
+    @Test fun `batas total belum tercapai tidak menghalangi aplikasi diizinkan`() {
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.ALLOWED),
+            dailyLimitMs = 2 * 60 * 60_000L,
+        )
+        val r = engine.evaluate(
+            input(target = "com.game.x", rules = rules, totalUsageTodayMs = 2 * 60 * 60_000L - 1),
+        )
+        assertEquals(Decision.ALLOW, r.decision)
+        assertEquals(ReasonCode.APP_RULE_ALLOW, r.reason)
+    }
+
+    @Test fun `batas total tidak berlaku bila orang tua belum menetapkannya`() {
+        // `null` = belum ada batas total. Jangan mengarang angka bawaan (L8).
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.ALLOWED),
+        )
+        val r = engine.evaluate(
+            input(target = "com.game.x", rules = rules, totalUsageTodayMs = 10 * 60 * 60_000L),
+        )
+        assertEquals(Decision.ALLOW, r.decision)
+        assertEquals(ReasonCode.APP_RULE_ALLOW, r.reason)
+    }
+
+    @Test fun `aplikasi diblokir orang tua disebut apa adanya meski batas total tercapai`() {
+        // Alasan yang salah membuat anak menunggu sampai besok untuk hal yang
+        // tidak akan berubah.
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.BLOCKED),
+            dailyLimitMs = 60_000,
+        )
+        val r = engine.evaluate(
+            input(target = "com.game.x", rules = rules, totalUsageTodayMs = 999_999),
+        )
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.APP_RULE_BLOCK, r.reason)
+    }
+
+    @Test fun `kategori diblokir orang tua disebut apa adanya meski batas total tercapai`() {
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            categoryRules = mapOf("social" to RuleStatus.BLOCKED),
+            dailyLimitMs = 60_000,
+        )
+        val r = engine.evaluate(
+            input(category = "social", rules = rules, totalUsageTodayMs = 999_999),
+        )
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.CATEGORY_BLOCK, r.reason)
+    }
+
+    @Test fun `tambahan waktu melonggarkan batas total`() {
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.ALLOWED),
+            dailyLimitMs = 60_000,
+        )
+        val grant = TimeGrant(target = EXTRA_TIME_TARGET, expiresAt = now.plusSeconds(600))
+        val r = engine.evaluate(
+            input(
+                target = "com.game.x",
+                rules = rules,
+                grants = listOf(grant),
+                totalUsageTodayMs = 999_999,
+            ),
+        )
+        assertEquals(Decision.ALLOW, r.decision)
+        assertEquals(ReasonCode.APP_RULE_ALLOW, r.reason)
+    }
+
+    @Test fun `tambahan waktu melonggarkan batas aplikasi limited`() {
+        // **Bug yang dijaga:** izin "tambahan waktu" dikirim dengan
+        // `target = waktu-bermain`, sedangkan engine hanya mencocokkan nama paket
+        // — sehingga izin yang disetujui orang tua tidak pernah membuka apa pun.
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.LIMITED),
+            appLimitsMs = mapOf("com.game.x" to 60_000),
+        )
+        val grant = TimeGrant(target = EXTRA_TIME_TARGET, expiresAt = now.plusSeconds(600))
+        val r = engine.evaluate(
+            input(
+                target = "com.game.x",
+                rules = rules,
+                grants = listOf(grant),
+                usageTodayMs = 999_999,
+            ),
+        )
+        assertEquals(Decision.ALLOW, r.decision)
+        assertEquals(ReasonCode.TIME_GRANT, r.reason)
+    }
+
+    @Test fun `tambahan waktu tidak membuka aplikasi yang diblokir orang tua`() {
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.BLOCKED),
+            dailyLimitMs = 60_000,
+        )
+        val grant = TimeGrant(target = EXTRA_TIME_TARGET, expiresAt = now.plusSeconds(600))
+        val r = engine.evaluate(
+            input(
+                target = "com.game.x",
+                rules = rules,
+                grants = listOf(grant),
+                totalUsageTodayMs = 999_999,
+            ),
+        )
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.APP_RULE_BLOCK, r.reason)
+    }
+
+    @Test fun `tambahan waktu kedaluwarsa tidak melonggarkan batas total`() {
+        val rules = PolicyRules(
+            ageProfile = AgeProfile.SD_AKHIR,
+            appRules = mapOf("com.game.x" to RuleStatus.ALLOWED),
+            dailyLimitMs = 60_000,
+        )
+        val expired = TimeGrant(target = EXTRA_TIME_TARGET, expiresAt = now.minusSeconds(1))
+        val r = engine.evaluate(
+            input(
+                target = "com.game.x",
+                rules = rules,
+                grants = listOf(expired),
+                totalUsageTodayMs = 60_000,
+            ),
+        )
+        assertEquals(Decision.BLOCK, r.decision)
+        assertEquals(ReasonCode.TOTAL_DAILY_LIMIT_REACHED, r.reason)
     }
 
     // ---- 9. Default profil usia ----
