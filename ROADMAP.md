@@ -103,10 +103,14 @@
       `consented_email`, unik per akun+versi) + Edge Function `privacy-consent`
       (`POST`/`GET`). `SignInViewModel` mencatatnya tepat setelah sesi terbentuk
       dan **membatalkan sesi** bila gagal; tab Lainnya punya layar **Privasi &
-      persetujuan** berisi riwayat apa adanya (versi + tanggal) dan tombol
-      "Setujui versi ini". *(diverifikasi di Postgres lokal: baris kembar
-      dicegah `unique`, `audit_log` terisi, versi tidak sah ditolak CHECK;
-      Edge Function lolos esbuild — belum diuji ke Supabase nyata)*
+      persetujuan** berisi riwayat apa adanya (versi + tanggal), akses baca
+      **teks lengkap Kebijakan Privasi v1** (`PrivacyPolicyScreen`, juga dapat
+      dibaca sebelum mencentang persetujuan di layar masuk), dan tombol "Setujui
+      versi ini". Salinan publik tersedia di `docs/kebijakan-privasi.md` (aktif
+      di GitHub setelah merge) dan `docs/kebijakan-privasi.html` (siap GitHub
+      Pages, saat ini `has_pages: false`). *(diverifikasi di Postgres lokal:
+      baris kembar dicegah `unique`, `audit_log` terisi, versi tidak sah ditolak
+      CHECK; Edge Function lolos esbuild — belum diuji ke Supabase nyata)*
 - [x] **Ekspor & hapus permanen data anak** (FR-15 AC1–AC2) — migrasi `0011`
       (perbaikan trigger `bump_policy_version`/`log_policy_change` agar
       `delete from children` tidak gagal, kolom `devices.auth_user_id`, fungsi
@@ -178,9 +182,15 @@
 >    pencatatan gagal, sesi dibatalkan lagi supaya aplikasi tidak dipakai atas
 >    dasar persetujuan yang tidak pernah tersimpan. Tab Lainnya kini punya
 >    layar **Privasi & persetujuan** yang menampilkan riwayat apa adanya (versi +
->    tanggal) dan tombol "Setujui versi ini" bila versi aplikasi belum tercatat.
->    Yang belum: teks Kebijakan Privasi lengkap di dalam aplikasi (saat ini baru
->    ringkasan "data apa yang disimpan") dan halaman publik kebijakan privasi.
+>    tanggal), akses baca teks lengkap Kebijakan Privasi v1 (juga dapat dibuka
+>    sebelum mencentang persetujuan di layar masuk), dan tombol "Setujui versi
+>    ini" bila versi aplikasi belum tercatat. Salinan publik tersedia di
+>    `docs/kebijakan-privasi.md` (langsung terbaca di GitHub setelah merge) dan
+>    `docs/kebijakan-privasi.html` (siap untuk GitHub Pages; saat ini Pages pada
+>    pengaturan repo belum diaktifkan, `has_pages: false`). Pengendali data dan
+>    kanal kontak permintaan hak subjek data ditetapkan ke Pengelola Proyek
+>    Penjaga Anak via GitHub Issues (dengan peringatan larangan menulis data
+>    sensitif di issue publik).
 > 6. **Heartbeat kini memeriksa izin, tetapi belum semua jalur tamper.** `protection_ok`
 >    = aturan orang tua sudah diterapkan **dan** izin Akses penggunaan +
 >    notifikasi masih ada (diperiksa di perangkat lewat `AppOpsManager` /
@@ -225,8 +235,6 @@
 >     - **Ekspor memotong event mentah di 2000 baris per jenis** (`events_truncated`
 >       + `events_total` ikut ditulis di berkas). Cukup untuk berkas yang bisa
 >       dibuka HP, tetapi bukan salinan penuh bila anak sangat aktif.
->     - **Belum ada halaman/teks Kebijakan Privasi lengkap** yang menyebut hak
->       ekspor & hapus ini (masih celah 5).
 >     - **Penghapusan belum mencakup akun orang tua** (menghapus akun Supabase
 >       Auth orang tua sendiri belum ada jalurnya).
 >     - **Cadangan (backup) belum ikut terhapus** — baris yang sudah dihapus

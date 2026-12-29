@@ -38,7 +38,8 @@ PendeteksiAktivitasAnak/
 │       │   └── MoreScreen.kt        # Perangkat anak, Privasi, Data anak
 │       ├── privasi/             # ★ layar "Privasi & persetujuan"
 │       │   ├── PrivacyViewModel.kt  # status versi + riwayat persetujuan
-│       │   └── PrivacyScreen.kt     # riwayat (versi + tanggal utuh)
+│       │   ├── PrivacyScreen.kt     # riwayat (versi + tanggal utuh) + tautan teks lengkap
+│       │   └── PrivacyPolicyScreen.kt # pembaca teks Kebijakan Privasi lengkap
 │       ├── dataanak/            # ★ layar "Data anak" (FR-15)
 │       │   ├── ChildDataViewModel.kt # ekspor + hapus permanen
 │       │   └── ChildDataScreen.kt    # SAF CreateDocument + dialog hapus
@@ -68,7 +69,7 @@ PendeteksiAktivitasAnak/
 │       ├── auth/                # ★ AuthSession, SupabaseAuthApi, AuthRepository
 │       │                        # (masuk/daftar/refresh token)
 │       ├── consent/             # ★ PrivacyConsentRepository + PrivacyPolicy.VERSION
-│       │                        # (FR-01 AC2, catatan persetujuan di server)
+│       │                        #   + PrivacyPolicyDocument (teks Kebijakan Privasi v1)
 │       ├── privacy/             # ★ ChildDataRepository + ExportFileName
 │       │                        # (FR-15, ekspor + hapus permanen data anak)
 │       ├── pairing/             # ★ ParentPairingRepository (profil anak + kode),
@@ -120,6 +121,10 @@ PendeteksiAktivitasAnak/
 │   ├── check.sh                 # verifikasi (cepat / --full)
 │   ├── env.sh                   # deteksi JAVA_HOME & Android SDK
 │   └── hooks/                   # pre-commit, pre-push
+├── docs/                       # Dokumen publik
+│   ├── kebijakan-privasi.md    # Kebijakan Privasi v1 (langsung terbaca di GitHub)
+│   ├── kebijakan-privasi.html  # Versi statis siap GitHub Pages (tanpa CDN/skrip)
+│   └── kebijakan-privasi.css   # Gaya bertoken DESIGN.md (Long Document)
 ├── .github/workflows/          # CI, release, maintenance
 ├── ADR/                        # catatan keputusan arsitektur (001–008)
 ├── gradle/libs.versions.toml   # katalog versi terpusat
@@ -197,7 +202,7 @@ token mana pun yang tersedia, sehingga klien API yang sama bisa dipakai kedua ap
 | Skema database / RLS | `supabase/migrations/` (buat migrasi baru, jangan ubah yang lama) |
 | Kontrak API | `API.md` **lalu** `core-data/…/remote/` & `supabase/functions/` |
 | Masuk/daftar orang tua | `core-data/…/auth/` + `app-parent/…/auth/` |
-| Persetujuan privasi | `core-data/…/consent/` + `supabase/functions/privacy-consent/` + `app-parent/…/privasi/` |
+| Persetujuan privasi & teks kebijakan | `core-data/…/consent/` + `supabase/functions/privacy-consent/` + `app-parent/…/privasi/` + `docs/kebijakan-privasi.*` |
 | Ekspor & hapus data anak | `core-data/…/privacy/` + `supabase/functions/child-data/` + `app-parent/…/dataanak/` |
 | Alur pairing perangkat | `core-data/…/pairing/` + `app-parent/…/pairing/` + `app-child/…/pairing/` |
 | Tema / komponen UI bersama | `core-ui/` |

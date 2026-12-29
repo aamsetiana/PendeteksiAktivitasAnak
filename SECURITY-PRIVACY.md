@@ -19,7 +19,7 @@
 | Kewajiban | Implementasi |
 |---|---|
 | Dasar pemrosesan | Persetujuan orang tua/wali; dicatat versi + waktu + identitas pemberi di `privacy_consents` (`DATABASE.md` §5.4, `API.md` §6a) |
-| Transparansi | Ringkasan "data yang disimpan" di layar persetujuan; **teks Kebijakan Privasi lengkap + halaman publik belum ada** (`ROADMAP.md` celah 5) |
+| Transparansi | Teks lengkap Kebijakan Privasi v1 di dalam aplikasi (`PrivacyPolicyScreen`, dapat dibaca dari layar masuk & tab Lainnya) dan salinan publik di `docs/kebijakan-privasi.md` serta `docs/kebijakan-privasi.html` (siap GitHub Pages; Pages belum diaktifkan di repo) |
 | Minimisasi | Hanya app/domain/durasi; tanpa isi |
 | Keamanan | TLS, RLS, token perangkat terbatas, PIN hash |
 | Hak akses | Ekspor data anak (JSON) — layar **Data anak**, `API.md` §6b |
@@ -96,7 +96,12 @@ Catatan jujur atas hak di atas:
 - **Baris yang sudah dihapus masih ada di cadangan mingguan** (`DATABASE.md` §9)
   sampai masa simpan cadangan habis; kebijakan retensi cadangan belum ditulis
   (`ROADMAP.md` celah 10).
-- **Akun auth orang tua sendiri belum bisa dihapus** lewat aplikasi.
+- **Akun auth orang tua sendiri belum bisa dihapus** lewat aplikasi. Permintaan
+  penghapusan akun sementara diajukan melalui GitHub Issues proyek
+  (`https://github.com/aamsetiana/PendeteksiAktivitasAnak/issues`) — tanpa
+  menuliskan kata sandi, token, atau data pribadi sensitif di issue publik.
+- Teks lengkap mengenai hak subjek data, retensi, dan kontak pengendali data
+  dapat dibaca di `PrivacyPolicyScreen` serta `docs/kebijakan-privasi.md`.
 
 ---
 

@@ -66,7 +66,7 @@ fun MoreScreen(
             )
             MoreRow(
                 title = "Privasi & persetujuan",
-                subtitle = "Lihat versi kebijakan yang Anda setujui dan kapan",
+                subtitle = "Baca Kebijakan Privasi lengkap & riwayat persetujuan",
                 icon = Icons.Outlined.Balance,
                 onClick = { onOpen(MoreDestination.Privasi) },
             )

@@ -5,6 +5,55 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Teks Kebijakan Privasi v1 lengkap di aplikasi & dokumen publik (celah 5, UU PDP)** —
+  sebelumnya centang "Saya setuju Kebijakan Privasi & UU PDP" di layar masuk
+  dan layar **Privasi & persetujuan** merujuk dokumen kebijakan yang tidak bisa
+  dibaca orang tua. Sekarang:
+  - `PrivacyPolicyDocument` (`core-data/.../consent/PrivacyPolicyDocument.kt`)
+    sebagai satu sumber kebenaran teks Kebijakan Privasi v1 (berlaku
+    `29 Desember 2026`, `version` terikat ke `PrivacyPolicy.VERSION = "1"`).
+    Isi disusun jujur terhadap kode & skema aktual: 10 bagian mencakup prinsip
+    transparansi, pengendali data (**Pengelola Proyek Penjaga Anak**) & kanal
+    kontak GitHub Issues (`https://github.com/aamsetiana/PendeteksiAktivitasAnak/issues`)
+    dengan peringatan larangan menulis data sensitif di issue publik, dasar
+    pemrosesan UU PDP No. 27/2022, data yang dikumpulkan vs yang tidak pernah
+    diambil, izin Android yang benar-benar dipakai (`app-child/src/main/AndroidManifest.xml`),
+    retensi (`7–30` hari event mentah, `90` hari alert, `30` hari lokal HP anak
+    & backup mingguan GitHub Actions), keamanan/Supabase, hak ekspor (batas
+    `2.000` baris, tanpa `fcm_token`) & hapus permanen data anak, serta
+    keterbatasan fitur yang belum aktif (VPN DNS, Aksesibilitas, Device Admin,
+    FCM, Crashlytics, hapus akun orang tua mandiri).
+  - Salinan publik `docs/kebijakan-privasi.md` (langsung terbaca di GitHub
+    setelah merge) serta `docs/kebijakan-privasi.html` & `docs/kebijakan-privasi.css`
+    (halaman statis Long Document bertoken `DESIGN.md` mode cerah/gelap, tanpa
+    font CDN, analitik, maupun skrip pihak ketiga, siap untuk GitHub Pages yang
+    saat ini belum diaktifkan pada repo: `has_pages: false`).
+  - `PrivacyPolicyScreen` (`app-parent/.../privasi/PrivacyPolicyScreen.kt`):
+    pembaca Kebijakan Privasi lengkap dengan tombol kembali, `BackHandler`,
+    tautan salinan publik & GitHub Issues (dibungkus `runCatching`), dan tombol
+    opsional "Saya memahami & setuju" saat dibuka dari layar masuk.
+  - `SignInScreen`: tombol `Baca Kebijakan Privasi (versi 1)` terpisah dari
+    baris checkbox; `LaunchedEffect(Unit) { viewModel.reset() }` tetap di luar
+    cabang `showPolicy` agar membuka lalu menutup teks kebijakan tidak menghapus
+    isian email, sandi, atau centang pengguna.
+  - `PrivacyScreen`: kartu `Kebijakan Privasi (versi 1)` di luar cabang status
+    jaringan sehingga tetap terbaca secara offline. `MoreScreen`: subtitle baris
+    **Privasi & persetujuan** diperbarui.
+  - 6 unit test baru (`PrivacyPolicyDocumentTest`): versi selaras dengan
+    `PrivacyPolicy.VERSION` & `CURRENT_POLICY_VERSION` Edge Function, bagian unik
+    bebas placeholder, poin wajib UU PDP + kejujuran, serta sinkronisasi judul
+    bagian/versi/tanggal/URL terhadap `docs/kebijakan-privasi.md` dan
+    `docs/kebijakan-privasi.html`. Uji mutasi: mengubah satu judul di
+    `docs/kebijakan-privasi.md` membuat 1 dari 6 test gagal; setelah dikembalikan
+    seluruh 6 test lulus.
+  - Detektor web: `impeccable detect --json docs/kebijakan-privasi.html` dan
+    `docs/kebijakan-privasi.css` keluar `0` dengan `[]` (setelah menambahkan
+    padding pada `.table-wrap`); `sloplint.mjs docs/kebijakan-privasi.html`
+    keluar `0` (`0 FAIL, 0 WARN, 2 NOTE` gate 58 karena dokumen legal
+    `copy: verbatim`; render tier tidak berjalan karena `puppeteer-core` tidak
+    terpasang).
+  - Dokumen diperbarui: `ROADMAP.md` (celah 5 & 10), `SECURITY-PRIVACY.md`
+    §2/§5, `RANCANGAN.md` §10.1, `STRUKTUR.md`, `README.md`, `KOLABORASI.md` B5.
 - **Ekspor & hapus permanen data anak (FR-15 AC1–AC2, UU PDP No. 27/2022)** —
   `PRD.md` FR-15, `RANCANGAN.md` §10.1, dan `SECURITY-PRIVACY.md` §5 menjanjikan
   hak subjek data: orang tua bisa meminta salinan data anaknya dan menghapusnya
