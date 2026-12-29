@@ -5,6 +5,54 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Persetujuan privasi kini tercatat di server (FR-01 AC2, UU PDP)** —
+  `RANCANGAN.md` §10.1, `PRD.md` FR-01 AC2, dan `SECURITY-PRIVACY.md` §2 sudah
+  menjanjikan persetujuan orang tua **dicatat** (versi kebijakan + waktu +
+  identitas pemberi), tetapi centang "Saya setuju Kebijakan Privasi & UU PDP" di
+  layar masuk hanya hidup di memori lalu hilang. Tidak ada bukti siapa menyetujui
+  versi mana, kapan — padahal persetujuan itu adalah dasar pemrosesan data anak.
+  Sekarang:
+  - Migrasi `0010`: tabel `privacy_consents` (`user_id`, `policy_version`,
+    `consented_at`, `consented_email`, `unique (user_id, policy_version)`),
+    RLS hanya-baca untuk baris sendiri **dan** hanya sesi pengguna
+    (`current_device_id() is null`), tanpa policy tulis sama sekali — satu-satunya
+    penulis adalah Edge Function lewat service role. Trigger
+    `trg_privacy_consents_audit` mencatat setiap persetujuan ke `audit_log`.
+  - Edge Function `privacy-consent`: `POST /privacy-consent` (mencatat, idempoten
+    lewat `ignoreDuplicates`) dan `GET /privacy-consent` (riwayat + versi yang
+    dikenal server). Identitas pemberi diambil dari **sesi terverifikasi**
+    (`claims.sub` + email akun), bukan dari body; `consented_at` memakai jam
+    server. Versi **berasal dari klien** — server tidak menaikkannya ke versi
+    terbaru, karena mencatat "versi 2" untuk orang yang membaca teks versi 1
+    adalah catatan palsu.
+  - `PrivacyConsentRepository` (+ `PrivacyPolicy.VERSION = "1"`, `ConsentStatus`
+    dengan `recordedForAppVersion`), `ParentApi.consentStatus/recordConsent` +
+    DTO, binding Hilt.
+  - `SignInViewModel` mencatat persetujuan tepat setelah `signIn`/`signUp`
+    berhasil. **Bila pencatatan gagal, sesi lokal dibatalkan lagi** — tanpa itu
+    orang tua bisa menutup lalu membuka aplikasi dan langsung masuk dengan
+    persetujuan yang tak pernah tersimpan. Pesannya menyebut "belum tersimpan"
+    dan langkah berikutnya, dan sandi tidak tertinggal di state.
+  - Tab **Lainnya** kini berupa daftar tujuan (`MoreScreen`) dengan dua baris
+    yang benar-benar berfungsi — "Perangkat anak" dan "Privasi & persetujuan".
+    Baris lain dari desain (Filter web, Notifikasi, Kata sandi proteksi, Ekspor
+    data anak) **tidak** ditampilkan sebagai baris mati; ada catatan jujur bahwa
+    fiturnya belum ada (Larangan L8).
+  - Layar **Privasi & persetujuan** (`PrivacyScreen`): status versi aplikasi
+    tercatat/belum, tombol "Setujui versi ini", dan riwayat persetujuan dengan
+    tanggal utuh (`ConsentDateFormat`, bukan "3 hari lalu" — catatan kepatuhan
+    harus bisa disebutkan tepat kapan). Galat pemuatan ditampilkan sebagai galat,
+    bukan sebagai "belum ada persetujuan".
+  - 35 unit test baru (`PrivacyConsentRepositoryTest` 8,
+    `ConsentRequestSerializationTest` 2, `SignInViewModelTest` +5,
+    `PrivacyViewModelTest` 6, `ConsentDateFormatTest` 4, fake `ParentApi`
+    diperbarui di tiga test lama).
+  - `API.md` §6a (kontrak + alasan), `DATABASE.md` §3.2/§4.3/§5.4, `ROADMAP.md`
+    celah 5, `RANCANGAN.md` §10.1, `SECURITY-PRIVACY.md` §2/§4/§5/§7,
+    `KOLABORASI.md` B5, `STRUKTUR.md`.
+  - Diverifikasi di Postgres lokal `penjaga_test`: insert ulang tidak membuat
+    baris kembar, `audit_log` terisi, `policy_version = 'abc'` ditolak CHECK.
+    Edge Function lolos `esbuild`; belum diuji terhadap Supabase nyata (celah 1).
 - **Retensi event mentah + pembersihan alert berjalan (celah 9 sisa, NFR-02)**
   — `DATABASE.md` §6 sudah menjanjikan `prune_events` ("hapus event > 30 hari")
   dan `purge_old_alerts` ("hapus alert > 90 hari"), tetapi keduanya belum pernah

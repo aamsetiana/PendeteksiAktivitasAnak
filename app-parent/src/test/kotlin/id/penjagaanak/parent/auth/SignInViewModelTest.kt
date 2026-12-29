@@ -3,6 +3,11 @@ package id.penjagaanak.parent.auth
 import id.penjagaanak.core.data.auth.AuthRepository
 import id.penjagaanak.core.data.auth.AuthResult
 import id.penjagaanak.core.data.auth.AuthSession
+import id.penjagaanak.core.data.consent.ConsentRecord
+import id.penjagaanak.core.data.consent.ConsentStatus
+import id.penjagaanak.core.data.consent.PrivacyConsentRepository
+import id.penjagaanak.core.data.consent.PrivacyPolicy
+import id.penjagaanak.core.data.home.LoadResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -59,6 +64,24 @@ class SignInViewModelTest {
         }
     }
 
+    /** Pencatatan persetujuan tiruan: berhasil secara bawaan. */
+    private class FakeConsentRepository(
+        var nextResult: LoadResult<ConsentRecord> = LoadResult.Success(
+            ConsentRecord(policyVersion = PrivacyPolicy.VERSION, consentedAtIso = "2026-12-29T10:00:00Z"),
+        ),
+    ) : PrivacyConsentRepository {
+        var recordCalls = 0
+        override val policyVersion: String = PrivacyPolicy.VERSION
+
+        override suspend fun record(): LoadResult<ConsentRecord> {
+            recordCalls++
+            return nextResult
+        }
+
+        override suspend fun status(): LoadResult<ConsentStatus> =
+            LoadResult.Success(ConsentStatus())
+    }
+
     @Before
     fun siapkan() {
         Dispatchers.setMain(dispatcher)
@@ -69,7 +92,10 @@ class SignInViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(repository: FakeAuthRepository) = SignInViewModel(repository)
+    private fun viewModel(
+        repository: FakeAuthRepository,
+        consent: FakeConsentRepository = FakeConsentRepository(),
+    ) = SignInViewModel(repository, consent)
 
     @Test
     fun `tombol mati sebelum persetujuan privasi dicentang`() {
@@ -248,5 +274,103 @@ class SignInViewModelTest {
         vm.reset()
 
         assertFalse(vm.state.value.signedIn)
+    }
+
+    @Test
+    fun `masuk berhasil mencatat persetujuan privasi ke server`() = runTest {
+        val repo = FakeAuthRepository(AuthResult.Success(AuthSession("token")))
+        val consent = FakeConsentRepository()
+        val vm = viewModel(repo, consent)
+        var berpindah = false
+
+        vm.onEmailChange("a@contoh.id")
+        vm.onPasswordChange("sandi-panjang")
+        vm.onConsentChange(true)
+        vm.submit(onSuccess = { berpindah = true })
+        advanceUntilIdle()
+
+        // FR-01 AC2: persetujuan harus tercatat di server, bukan hanya di layar.
+        assertEquals(1, consent.recordCalls)
+        assertTrue(berpindah)
+        assertTrue(vm.state.value.signedIn)
+    }
+
+    @Test
+    fun `persetujuan gagal dicatat membatalkan sesi dan tidak berpindah layar`() = runTest {
+        val repo = FakeAuthRepository(AuthResult.Success(AuthSession("token")))
+        val consent = FakeConsentRepository(
+            LoadResult.Failure("Persetujuan belum tersimpan di server. Coba lagi nanti."),
+        )
+        val vm = viewModel(repo, consent)
+        var berpindah = false
+
+        vm.onEmailChange("a@contoh.id")
+        vm.onPasswordChange("sandi-panjang")
+        vm.onConsentChange(true)
+        vm.submit(onSuccess = { berpindah = true })
+        advanceUntilIdle()
+
+        // Sesi tidak boleh bertahan: tanpa ini, orang tua menutup lalu membuka
+        // aplikasi dan langsung masuk dengan persetujuan yang tak pernah tercatat.
+        assertTrue(repo.signedOut)
+        assertFalse(berpindah)
+        assertFalse(vm.state.value.signedIn)
+        assertEquals(AuthMode.MASUK, vm.state.value.mode)
+        val pesan = vm.state.value.error.orEmpty()
+        assertTrue("pesan: $pesan", pesan.contains("belum tersimpan"))
+        assertTrue("pesan: $pesan", pesan.contains("Masuk lagi"))
+    }
+
+    @Test
+    fun `kegagalan mencatat persetujuan tidak meninggalkan sandi di state`() = runTest {
+        val repo = FakeAuthRepository(AuthResult.Success(AuthSession("token")))
+        val consent = FakeConsentRepository(LoadResult.Failure("gagal"))
+        val vm = viewModel(repo, consent)
+
+        vm.onEmailChange("a@contoh.id")
+        vm.onPasswordChange("sandi-panjang")
+        vm.onConsentChange(true)
+        vm.submit()
+        advanceUntilIdle()
+
+        // Sandi sudah dipakai untuk masuk; menyimpannya di state hanya menambah
+        // risiko tanpa manfaat.
+        assertEquals("", vm.state.value.password)
+    }
+
+    @Test
+    fun `daftar berhasil juga mencatat persetujuan`() = runTest {
+        val repo = FakeAuthRepository(AuthResult.Success(AuthSession("token")))
+        val consent = FakeConsentRepository()
+        val vm = viewModel(repo, consent)
+
+        vm.onEmailChange("a@contoh.id")
+        vm.onPasswordChange("sandi-panjang")
+        vm.onConsentChange(true)
+        vm.switchMode(AuthMode.DAFTAR)
+        vm.submit()
+        advanceUntilIdle()
+
+        // Persetujuan diberikan sebelum akun ada; setelah akun terbentuk, catatan
+        // itu tetap harus tersimpan — kalau tidak, pendaftar baru lolos tanpa bukti.
+        assertEquals(1, consent.recordCalls)
+        assertTrue(vm.state.value.signedIn)
+    }
+
+    @Test
+    fun `masuk gagal tidak mencoba mencatat persetujuan`() = runTest {
+        val repo = FakeAuthRepository(AuthResult.Failure("Email atau sandi salah."))
+        val consent = FakeConsentRepository()
+        val vm = viewModel(repo, consent)
+
+        vm.onEmailChange("a@contoh.id")
+        vm.onPasswordChange("sandi-salah-panjang")
+        vm.onConsentChange(true)
+        vm.submit()
+        advanceUntilIdle()
+
+        // Tanpa sesi, Edge Function pasti menjawab 401; memanggilnya hanya
+        // menghasilkan galat kedua yang menutupi galat yang sebenarnya.
+        assertEquals(0, consent.recordCalls)
     }
 }

@@ -26,7 +26,10 @@ import id.penjagaanak.parent.apps.AppsScreen
 import id.penjagaanak.parent.auth.SignInScreen
 import id.penjagaanak.parent.home.HomeScreen
 import id.penjagaanak.parent.jadwal.ScheduleScreen
+import id.penjagaanak.parent.lainnya.MoreDestination
+import id.penjagaanak.parent.lainnya.MoreScreen
 import id.penjagaanak.parent.pairing.PairingScreen
+import id.penjagaanak.parent.privasi.PrivacyScreen
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
@@ -86,6 +89,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ParentScaffold(onSignedOut: () -> Unit) {
     var currentTab by remember { mutableStateOf("beranda") }
+    // Tujuan yang dibuka dari tab "Lainnya". Disimpan di sini (bukan di dalam
+    // `MoreScreen`) agar berpindah tab tidak mengubah tujuan yang sedang dibuka
+    // dan tombol Back tidak diperlukan untuk kembali ke daftar.
+    var moreDestination by remember { mutableStateOf<MoreDestination?>(null) }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -94,7 +101,13 @@ private fun ParentScaffold(onSignedOut: () -> Unit) {
             PenjagaNavBar(
                 destinations = ParentNavDestinations,
                 currentId = currentTab,
-                onSelect = { currentTab = it },
+                onSelect = {
+                    currentTab = it
+                    // Kembali ke daftar "Lainnya" setiap tab ditekan: membuka
+                    // tab yang sama dua kali tidak boleh menyandera pengguna di
+                    // sublayar yang sama.
+                    moreDestination = null
+                },
             )
         },
     ) { padding ->
@@ -106,7 +119,14 @@ private fun ParentScaffold(onSignedOut: () -> Unit) {
                 // "Lainnya" memuat pengaturan perangkat. Pairing diletakkan di sini
                 // karena desain menetapkan empat tab tetap dan pairing bukan
                 // pekerjaan sehari-hari — cukup dibuka sekali saat menyiapkan HP anak.
-                else -> PairingScreen(onSignedOut = onSignedOut)
+                else -> when (moreDestination) {
+                    MoreDestination.PerangkatAnak -> PairingScreen(
+                        onSignedOut = onSignedOut,
+                        onBack = { moreDestination = null },
+                    )
+                    MoreDestination.Privasi -> PrivacyScreen(onBack = { moreDestination = null })
+                    null -> MoreScreen(onOpen = { moreDestination = it })
+                }
             }
         }
     }

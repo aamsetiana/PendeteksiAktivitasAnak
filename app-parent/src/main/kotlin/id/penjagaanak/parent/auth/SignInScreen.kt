@@ -44,9 +44,11 @@ import id.penjagaanak.core.ui.theme.Space
  * Alasan layar ini ada: seluruh tab lain bergantung pada sesi orang tua. Tanpa
  * token, `GET /policy` menjawab 401 dan tab Aplikasi hanya menampilkan galat.
  *
- * Catatan jujur (Larangan L8): persetujuan privasi **dicatat di perangkat ini
- * sebagai syarat memakai aplikasi**, belum tersimpan di server. Menampilkan teks
- * seolah sudah tercatat di server akan menjanjikan yang belum ada.
+ * Persetujuan privasi dicatat ke server lewat `POST /privacy-consent` setelah
+ * sesi terbentuk (`SignInViewModel`) — versi kebijakan + waktu + identitas
+ * diambil server dari token sesi (FR-01 AC2). Bila pencatatan gagal, sesi
+ * dibatalkan lagi: aplikasi tidak boleh dipakai atas dasar persetujuan yang
+ * tidak pernah tercatat.
  */
 @Composable
 fun SignInScreen(

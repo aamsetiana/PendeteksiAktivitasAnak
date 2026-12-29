@@ -144,7 +144,53 @@ interface ParentApi {
     suspend fun deleteSchedule(
         @retrofit2.http.Path("id") id: String,
     ): ScheduleWriteResponse
+
+    /**
+     * Riwayat persetujuan kebijakan privasi akun ini (API.md §6a).
+     *
+     * Dipakai tab "Privasi & persetujuan": orang tua berhak melihat apa yang
+     * sudah ia setujui dan kapan.
+     */
+    @GET("privacy-consent")
+    suspend fun consentStatus(): ConsentStatusResponse
+
+    /**
+     * Catat persetujuan kebijakan privasi (FR-01 AC2).
+     *
+     * Versi dikirim dari klien — versi teks yang **benar-benar dibaca** orang
+     * tua. Server tidak boleh menaikkannya sendiri ke versi terbaru.
+     */
+    @POST("privacy-consent")
+    suspend fun recordConsent(@Body body: ConsentRequest): ConsentRecordResponse
 }
+
+/** Payload `POST /privacy-consent` (API.md §6a). */
+@kotlinx.serialization.Serializable
+data class ConsentRequest(
+    @kotlinx.serialization.SerialName("policy_version") val policyVersion: String,
+)
+
+/** Respons `POST /privacy-consent`. */
+@kotlinx.serialization.Serializable
+data class ConsentRecordResponse(
+    @kotlinx.serialization.SerialName("policy_version") val policyVersion: String,
+    @kotlinx.serialization.SerialName("consented_at") val consentedAt: String,
+    @kotlinx.serialization.SerialName("current_policy_version") val currentPolicyVersion: String? = null,
+)
+
+/** Respons `GET /privacy-consent`. */
+@kotlinx.serialization.Serializable
+data class ConsentStatusResponse(
+    @kotlinx.serialization.SerialName("current_policy_version") val currentPolicyVersion: String? = null,
+    val consents: List<ConsentEntry> = emptyList(),
+)
+
+/** Satu baris riwayat persetujuan. */
+@kotlinx.serialization.Serializable
+data class ConsentEntry(
+    @kotlinx.serialization.SerialName("policy_version") val policyVersion: String,
+    @kotlinx.serialization.SerialName("consented_at") val consentedAt: String,
+)
 
 /** Payload tulis jadwal (API.md §2). Keadaan lengkap, bukan tambalan. */
 @kotlinx.serialization.Serializable

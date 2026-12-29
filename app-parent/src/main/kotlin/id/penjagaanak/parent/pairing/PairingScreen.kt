@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 fun PairingScreen(
     modifier: Modifier = Modifier,
     onSignedOut: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     viewModel: PairingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -80,6 +81,7 @@ fun PairingScreen(
                 onSignedOut()
             }
         },
+        onBack = onBack,
         modifier = modifier,
     )
 }
@@ -93,6 +95,7 @@ internal fun PairingContent(
     onCreateCode: () -> Unit,
     onRetry: () -> Unit,
     onSignOut: () -> Unit,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -105,6 +108,11 @@ internal fun PairingContent(
             .padding(horizontal = Space.screenH, vertical = Space.xxl),
         verticalArrangement = Arrangement.spacedBy(Space.lg),
     ) {
+        if (onBack != null) {
+            // Layar ini dibuka dari daftar tab Lainnya; tanpa jalan kembali,
+            // pengguna harus menekan tab di bawah untuk keluar — tidak jelas.
+            TextButton(onClick = onBack) { Text("← Lainnya") }
+        }
         Text(
             text = "Hubungkan HP anak",
             style = MaterialTheme.typography.headlineMedium,

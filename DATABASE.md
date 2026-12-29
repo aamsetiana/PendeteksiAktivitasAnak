@@ -100,6 +100,21 @@ create table daily_limits (
   daily_limit_min int check (daily_limit_min is null or daily_limit_min between 1 and 1440),
   updated_at timestamptz not null default now()
 );
+
+-- Riwayat persetujuan Kebijakan Privasi orang tua (migrasi 0010).
+-- Satu baris per (akun, versi) — riwayat lama TIDAK ditimpa karena justru itu
+-- buktinya (UU PDP: dasar pemrosesan). `unique (user_id, policy_version)`
+-- membuat pengulangan setelah jaringan putus idempoten.
+create table privacy_consents (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  consented_email text,
+  policy_version text not null
+    check (policy_version ~ '^[0-9]+(\.[0-9]+)*$' and char_length(policy_version) <= 20),
+  consented_at timestamptz not null default now(),
+  unique (user_id, policy_version)
+);
+create index idx_privacy_consents_user on privacy_consents (user_id, consented_at desc);
 ```
 
 ---
@@ -191,6 +206,7 @@ create policy app_events_owner_read on app_events
 | usage_daily | select (keluarga) | — | write (cron + `events-batch`) |
 | alerts | select/update (keluarga) | — | write (job) |
 | device_tokens | — | — | all (Edge) |
+| privacy_consents | select (barisnya sendiri) | — | all (Edge) |
 | audit_log | select (keluarga) | — | write |
 
 ---
@@ -245,6 +261,27 @@ mengunci semua aplikasi sepanjang hari) dan jangan diganti angka bawaan di klien
 karena itu ia diperiksa **sebelum** aturan per-aplikasi. Perubahan `daily_limits`
 menaikkan `policy_meta.version` dan tercatat di `audit_log` lewat
 `trg_daily_limits_ver` / `trg_daily_limits_audit` (migrasi `0007`).
+
+### 5.4 Persetujuan privasi: append-only, ditulis hanya oleh server
+
+`privacy_consents` (migrasi `0010`) sengaja **tidak** punya policy INSERT,
+UPDATE, atau DELETE. Satu-satunya penulis adalah Edge Function
+`privacy-consent` lewat service role, dan identitas pemberi diambil dari sesi
+terverifikasi — bukan dari body permintaan. Bila klien bisa menulis langsung
+lewat PostgREST, kolom `consented_email` dan `consented_at` bisa diisi apa saja
+dan catatan persetujuan berhenti menjadi bukti.
+
+Policy SELECT-nya pun dibatasi ke baris sendiri **dan** hanya untuk sesi
+pengguna (`current_device_id() is null`), supaya token perangkat anak — yang
+juga punya `auth.uid()` sendiri — tidak pernah bisa membaca tabel ini.
+
+Setiap insert dicatat ke `audit_log` oleh `trg_privacy_consents_audit`
+(`log_privacy_consent()`), sehingga akuntabilitasnya tidak bergantung pada jalur
+penulisan mana pun — termasuk skrip perbaikan manual.
+
+`unique (user_id, policy_version)` membuat pengulangan permintaan (retry setelah
+jaringan putus) idempoten; `consented_at` yang lama **tidak ditimpa** karena
+waktu persetujuan pertama itulah yang berlaku.
 
 ---
 

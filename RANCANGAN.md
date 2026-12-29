@@ -572,6 +572,7 @@ Respons: `200 {"accepted": n, "duplicates": m, "policy_version": 42}`. Jika `pol
 ### 10.1 UU PDP No. 27/2022 (Indonesia)
 
 - **Dasar pemrosesan:** persetujuan orang tua/wali; catat versi kebijakan + waktu + identitas pemberi.
+  *Tercatat di tabel `privacy_consents` (`DATABASE.md` §5.4, kontrak `API.md` §6a); yang belum: teks Kebijakan Privasi lengkap di aplikasi + halaman publiknya (`ROADMAP.md` celah 5).*
 - **Data minimal:** nama aplikasi, domain, durasi — tidak ada isi pesan/layar/suara.
 - **Hak subjek data:** akses (ekspor), hapus (hapus data anak), retensi terbatas (7–30 hari event).
 - **Transparansi:** kebijakan privasi ringkas + bagian "data apa yang kami simpan".

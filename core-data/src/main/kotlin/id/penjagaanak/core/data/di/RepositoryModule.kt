@@ -12,6 +12,8 @@ import id.penjagaanak.core.data.auth.DeviceTokenRefresher
 import id.penjagaanak.core.data.policy.ChildPolicyRepository
 import id.penjagaanak.core.data.policy.DefaultChildPolicyRepository
 import id.penjagaanak.core.data.apps.DefaultAppRulesRepository
+import id.penjagaanak.core.data.consent.DefaultPrivacyConsentRepository
+import id.penjagaanak.core.data.consent.PrivacyConsentRepository
 import id.penjagaanak.core.data.home.DefaultHomeRepository
 import id.penjagaanak.core.data.home.HomeRepository
 import id.penjagaanak.core.data.home.ChildRequestRepository
@@ -106,4 +108,10 @@ abstract class RepositoryModule {
     abstract fun bindScheduleRepository(
         impl: DefaultScheduleRepository,
     ): ScheduleRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPrivacyConsentRepository(
+        impl: DefaultPrivacyConsentRepository,
+    ): PrivacyConsentRepository
 }
