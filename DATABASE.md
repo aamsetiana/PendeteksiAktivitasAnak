@@ -254,11 +254,20 @@ menaikkan `policy_meta.version` dan tercatat di `audit_log` lewat
 |---|---|---|
 | `aggregate_usage_daily` | Tiap 15 menit | Ringkas `app_events` → `usage_daily` untuk 3 hari terakhir (jaring pengaman; jalur utama adalah panggilan dari `events-batch`) |
 | `repair_usage_daily` | Harian 03:00 WIB | Ringkas ulang 7 hari terakhir untuk event yang telat sinkron (perangkat offline) |
-| `prune_events` | Harian 03:00 | Hapus event > 30 hari (default; konfigurabel 7–30) |
+| `prune_events` | Harian 03:30 WIB | Hapus event (`app_events` + `web_events`) > 30 hari. Masa retensi 7–30 hari, diatur lewat `app.event_retention_days` (di luar rentang atau nilai rusak dijepit ke bawaan 30 — job pembersih yang gagal berjalan berarti data anak tersimpan selamanya) |
 | `flag_offline_devices` | Tiap 15 menit | Set `protection_ok=false` + buat `alerts` bila `last_seen` > 45 menit |
 | `expire_access_requests` | Tiap 30 menit | Tutup pending > TTL |
 | `purge_expired_grants` | Tiap jam | Hapus `time_grants` kedaluwarsa |
-| `purge_old_alerts` | Harian | Hapus `alerts` > 90 hari |
+| `purge_old_alerts` | Harian 03:45 WIB | Hapus `alerts` > 90 hari |
+
+**Retensi vs hitung ulang (`aggregate_usage_range`):** `usage_daily` diringkas
+dari `app_events` yang di-dedup saat masuk, jadi satu-satunya sebab hasil hitung
+ulang lebih kecil adalah event mentahnya sudah dipangkas. Karena itu agregasi
+memakai `greatest(usage_daily.total_ms, excluded.total_ms)` — hitung ulang
+**tidak pernah menurunkan** angka yang sudah tercatat. Konsekuensinya angka yang
+terlanjur terlalu tinggi karena bug tidak bisa diperbaiki lewat hitung ulang;
+itu disengaja (menampilkan angka yang mungkin tinggi lebih baik daripada
+menurunkan angka yang sudah benar setiap job pembersih berjalan).
 
 ### `devices.last_seen` dan heartbeat
 

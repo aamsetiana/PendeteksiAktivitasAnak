@@ -173,14 +173,19 @@
 >    secara teknis masih bisa push ke `main` — dilarang aturan, bukan mesin.
 >    *Catatan: beberapa dokumen lain masih menyebut "repo private"; itu keadaan
 >    saat ditulis.*
-> 9. **Laporan harian kini memuat hari berjalan, tetapi hitung ulang dibatasi
->    retensi event mentah.** `events-batch` memanggil `aggregate_usage_range`
->    untuk rentang hari di batch (maksimal 7 hari ke belakang), dan cron
->    `aggregate_usage_daily`/`repair_usage_daily` menjadi jaring pengaman. Bila
->    kelak `prune_events` diaktifkan lebih pendek dari 7 hari, hitung ulang bisa
->    **menurunkan** angka `usage_daily` yang dulu benar — job pembersih belum ada,
->    jadi batas itu belum teruji di produksi. Perangkat klien lama yang belum
->    mengirim `local_day` juga masih dikelompokkan memakai tanggal UTC.
+> 9. **Retensi event mentah kini berjalan** (sisa terakhir celah 9).
+>    `prune_events` (migrasi `0009`, harian 03:30 WIB) menghapus `app_events` +
+>    `web_events` yang lebih tua dari masa retensi, dan `purge_old_alerts`
+>    (03:45 WIB) menghapus `alerts` > 90 hari — keduanya sudah dijanjikan
+>    `DATABASE.md` §6 tetapi sebelumnya belum ada, sehingga data pemakaian anak
+>    tersimpan selamanya (melanggar NFR-02). Masa retensi 7–30 hari lewat
+>    `app.event_retention_days` (bawaan 30); nilai di luar rentang atau rusak
+>    dijepit ke bawaan, bukan menggagalkan job. `aggregate_usage_range` kini
+>    memakai `greatest(...)` supaya hitung ulang setelah pemangkasan **tidak
+>    menurunkan** angka `usage_daily` yang dulu benar. Diverifikasi di Postgres
+>    lokal: event Oktober terhapus, event Desember utuh, angka lama bertahan.
+>    Perangkat klien lama yang belum mengirim `local_day` masih dikelompokkan
+>    memakai tanggal UTC.
 
 ### Fase 3 — Izin & Jadwal
 - [x] Permintaan izin end-to-end *(dipindah ke Fase 2 — sudah jalan)*

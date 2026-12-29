@@ -85,7 +85,8 @@ PendeteksiAktivitasAnak/
 │   │   ├── 0005_target_type_time.sql  # target_type = "time"
 │   │   ├── 0006_usage_local_day.sql # tanggal lokal perangkat pada app_events
 │   │   ├── 0007_daily_limit_total.sql # batas total semua aplikasi per hari
-│   │   └── 0008_schedules_enabled.sql # sakelar aktif/nonaktif jadwal
+│   │   ├── 0008_schedules_enabled.sql # sakelar aktif/nonaktif jadwal
+│   │   └── 0009_retensi_event.sql # prune_events + purge_old_alerts
 │   └── functions/               # Edge Functions (Deno)
 │       ├── _shared/             # cors.ts, auth.ts
 │       ├── pair-create/  pair-redeem/

@@ -5,6 +5,33 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Retensi event mentah + pembersihan alert berjalan (celah 9 sisa, NFR-02)**
+  — `DATABASE.md` §6 sudah menjanjikan `prune_events` ("hapus event > 30 hari")
+  dan `purge_old_alerts` ("hapus alert > 90 hari"), tetapi keduanya belum pernah
+  ada: nama aplikasi + jam pemakaian anak tersimpan selamanya. Sekarang:
+  - Migrasi `0009`: `job_prune_events()` menghapus `app_events` + `web_events`
+    yang lebih tua dari masa retensi (harian 03:30 WIB, setelah
+    `repair_usage_daily` selesai); `job_purge_old_alerts()` menghapus `alerts`
+    > 90 hari (03:45 WIB).
+  - `event_retention_days()` — satu sumber kebenaran retensi, 7..30 hari
+    (PRD FR-04 AC3), diatur tanpa migrasi lewat
+    `alter database … set app.event_retention_days = '14'`. Nilai di luar
+    rentang **dijepit**, dan nilai rusak (`'abc'`) jatuh ke bawaan 30 — job
+    pembersih yang gagal berjalan karena salah konfigurasi berarti data anak
+    tersimpan selamanya.
+  - **`aggregate_usage_range` tidak lagi bisa menurunkan angka.** Begitu event
+    mentah benar-benar dipangkas, hitung ulang dari event yang sebagian sudah
+    dihapus menghasilkan angka lebih kecil lalu menimpa `usage_daily` yang dulu
+    benar — laporan orang tua berubah mundur tanpa sebab yang terlihat
+    (Larangan L8). Kini `greatest(usage_daily.total_ms, excluded.total_ms)`.
+    Konsekuensi yang diterima: angka yang terlanjur terlalu tinggi karena bug
+    tidak bisa diperbaiki lewat hitung ulang.
+  - Hak eksekusi: `public`/`anon`/`authenticated` dicabut, hanya `service_role`
+    + pemilik database — `job_prune_events()` menghapus data semua keluarga dan
+    tidak boleh bisa dipanggil lewat RPC PostgREST.
+  - Diverifikasi di Postgres lokal: event Oktober terhapus sementara event
+    Desember utuh, `web_events` lama terhapus, alert lama terhapus, dan angka
+    `usage_daily` lama bertahan setelah `aggregate_usage_range` dipanggil ulang.
 - **Orang tua dapat membuat, mengubah, dan menghapus jadwal dari aplikasi
   (FR-08)** — sebelumnya tab Jadwal hanya menampilkan jadwal yang tersimpan di
   server; jam belajar/tidur harus disisipkan langsung ke database. Sekarang:
