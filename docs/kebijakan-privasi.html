@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kebijakan Privasi Penjaga Anak</title>
+  <meta name="description" content="Kebijakan Privasi Penjaga Anak versi 1 (berlaku 29 Desember 2026): data yang dikumpulkan, retensi, keamanan, dan hak orang tua sesuai UU PDP No. 27 Tahun 2022.">
+  <link rel="stylesheet" href="kebijakan-privasi.css">
+</head>
+<body>
+  <a class="skip-link" href="#isi">Langsung ke isi kebijakan</a>
+
+  <div class="page-shell">
+    <header class="doc-header">
+      <h1 class="doc-title">Kebijakan Privasi Penjaga Anak</h1>
+      <p class="doc-lede">
+        Ringkas, transparan, dan tanpa penyadapan isi pesan atau layar anak. Disusun mengacu pada UU PDP No. 27 Tahun 2022.
+      </p>
+      <p class="doc-meta">
+        Versi 1, berlaku sejak <time datetime="2026-12-29">29 Desember 2026</time>
+      </p>
+    </header>
+
+    <aside class="doc-notice" aria-label="Status dokumen">
+      <p>
+        Teks ini sama dengan dokumen yang ditampilkan di dalam Aplikasi Orang Tua Penjaga Anak (layar masuk dan menu Lainnya, lalu Privasi &amp; persetujuan). Dokumen sumber Markdown tersedia di
+        <a href="https://github.com/aamsetiana/PendeteksiAktivitasAnak/blob/main/docs/kebijakan-privasi.md">repositori GitHub Penjaga Anak</a>.
+        Halaman HTML ini disiapkan untuk GitHub Pages tanpa font CDN, analitik, atau skrip pihak ketiga.
+      </p>
+    </aside>
+
+    <nav class="toc" aria-label="Daftar isi">
+      <p class="toc-heading">Daftar isi</p>
+      <ol class="toc-list">
+        <li><a href="#ringkasan-data">Ringkasan data dan retensi</a></li>
+        <li><a href="#prinsip">Ringkasan &amp; Prinsip Utama</a></li>
+        <li><a href="#pengendali">Pengendali Data &amp; Kanal Kontak</a></li>
+        <li><a href="#persetujuan">Dasar Pemrosesan &amp; Persetujuan Orang Tua/Wali</a></li>
+        <li><a href="#data-disimpan">Data yang Kami Kumpulkan &amp; Simpan</a></li>
+        <li><a href="#data-tidak-diambil">Data yang Tidak Pernah Kami Kumpulkan</a></li>
+        <li><a href="#tujuan-izin">Tujuan Pemrosesan &amp; Izin Android</a></li>
+        <li><a href="#retensi">Jangka Waktu Penyimpanan (Retensi)</a></li>
+        <li><a href="#keamanan-pihak-ketiga">Keamanan &amp; Pemroses Data</a></li>
+        <li><a href="#hak-anda">Hak Anda sebagai Orang Tua/Wali</a></li>
+        <li><a href="#perubahan">Perubahan Kebijakan Privasi</a></li>
+      </ol>
+    </nav>
+
+    <main id="isi">
+      <section class="summary-section" id="ringkasan-data">
+        <h2>Ringkasan data dan retensi</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Jenis data</th>
+                <th scope="col">Tujuan</th>
+                <th scope="col">Penyimpanan</th>
+                <th scope="col">Retensi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Akun orang tua</th>
+                <td>Masuk ke Aplikasi Orang Tua</td>
+                <td>Server (Supabase Auth)</td>
+                <td>Selama akun aktif</td>
+              </tr>
+              <tr>
+                <th scope="row">Profil anak</th>
+                <td>Identitas profil aturan keluarga</td>
+                <td>Server</td>
+                <td>Sampai Anda menghapus data anak</td>
+              </tr>
+              <tr>
+                <th scope="row">Status perangkat</th>
+                <td>Memantau kesiapan perlindungan HP anak</td>
+                <td>Server</td>
+                <td>Sampai Anda menghapus data anak</td>
+              </tr>
+              <tr>
+                <th scope="row">Aturan, jadwal, izin sementara</th>
+                <td>Menegakkan batas waktu dan jadwal</td>
+                <td>Server dan salinan lokal offline di HP anak</td>
+                <td>Sampai diubah atau data anak dihapus</td>
+              </tr>
+              <tr>
+                <th scope="row">Event mentah pemakaian</th>
+                <td>Sumber ringkasan pemakaian harian</td>
+                <td>Server dan antrean sementara di HP anak</td>
+                <td>Bawaan 30 hari (dapat diatur 7 sampai 30 hari)</td>
+              </tr>
+              <tr>
+                <th scope="row">Ringkasan durasi harian</th>
+                <td>Grafik dan laporan durasi harian</td>
+                <td>Server dan HP anak</td>
+                <td>Server: sampai dihapus. Lokal HP anak: 30 hari</td>
+              </tr>
+              <tr>
+                <th scope="row">Peringatan perangkat</th>
+                <td>Status izin atau perangkat berhenti melapor</td>
+                <td>Server</td>
+                <td>90 hari</td>
+              </tr>
+              <tr>
+                <th scope="row">Persetujuan dan bukti hapus</th>
+                <td>Akuntabilitas dan kepatuhan UU PDP</td>
+                <td>Server</td>
+                <td>Disimpan sebagai bukti kepatuhan</td>
+              </tr>
+              <tr>
+                <th scope="row">Cadangan mingguan server</th>
+                <td>Pemulihan gangguan server</td>
+                <td>Artefak privat GitHub Actions</td>
+                <td>30 hari</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="policy-section" id="prinsip">
+        <h2>Ringkasan &amp; Prinsip Utama</h2>
+        <p>
+          Penjaga Anak adalah sistem kontrol orang tua untuk anak Sekolah Dasar yang terdiri atas dua aplikasi Android (Aplikasi Orang Tua dan Agen Anak) serta backend berbasis Supabase.
+        </p>
+        <p>
+          Aplikasi ini bukan aplikasi mata-mata. Pemrosesan data dibatasi pada kebutuhan aturan waktu layar keluarga, dijalankan secara transparan di perangkat anak, dan menghormati hak Anda sebagai orang tua atau wali.
+        </p>
+        <ul>
+          <li><strong>Transparan:</strong> Agen Anak selalu menampilkan notifikasi tetap saat memantau pemakaian aplikasi dan tidak menyembunyikan ikon aplikasinya.</li>
+          <li><strong>Data minimal:</strong> hanya informasi aplikasi, durasi pemakaian, aturan, jadwal, dan status perlindungan perangkat.</li>
+          <li><strong>Tanpa iklan atau pelacak:</strong> tidak ada SDK iklan maupun analitik perilaku pihak ketiga di Agen Anak, dan data tidak dijual atau dimonetisasi.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section" id="pengendali">
+        <h2>Pengendali Data &amp; Kanal Kontak</h2>
+        <p>
+          Untuk repositori resmi ini (<a href="https://github.com/aamsetiana/PendeteksiAktivitasAnak">github.com/aamsetiana/PendeteksiAktivitasAnak</a>), pengendali data adalah <strong>Pengelola Proyek Penjaga Anak</strong>. Pertanyaan privasi, laporan celah keamanan non-sensitif, maupun permintaan terkait hak subjek data (termasuk penghapusan akun orang tua) dapat diajukan melalui GitHub Issues:
+          <a href="https://github.com/aamsetiana/PendeteksiAktivitasAnak/issues">https://github.com/aamsetiana/PendeteksiAktivitasAnak/issues</a>.
+        </p>
+        <p class="warning-note">
+          <strong>Peringatan privasi:</strong> GitHub Issues bersifat publik. Jangan menuliskan kata sandi, token akses, nama lengkap anak, alamat email pribadi, tangkapan layar pribadi, atau isi berkas ekspor JSON di dalam issue publik.
+        </p>
+        <p>
+          Jika seseorang memasang dan menjalankan server Supabase sendiri (self-host) dari kode sumber proyek ini, pengelola instansi server tersebut bertanggung jawab penuh sebagai pengendali data bagi keluarga yang memakai servernya.
+        </p>
+      </section>
+
+      <section class="policy-section" id="persetujuan">
+        <h2>Dasar Pemrosesan &amp; Persetujuan Orang Tua/Wali</h2>
+        <p>
+          Pemrosesan data anak di Penjaga Anak didasarkan pada persetujuan eksplisit orang tua atau wali yang sah sesuai UU PDP No. 27 Tahun 2022 (termasuk ketentuan perlindungan data pribadi anak pada Pasal 25).
+        </p>
+        <p>
+          Anda tidak dapat menggunakan Aplikasi Orang Tua sebelum mencentang persetujuan terhadap kebijakan ini. Saat Anda masuk atau mendaftar, server mencatat versi kebijakan yang Anda setujui, waktu persetujuan menurut jam server, serta alamat email akun pada tabel <code>privacy_consents</code>. Jika pencatatan ini gagal, sesi lokal langsung dibatalkan agar aplikasi tidak digunakan tanpa bukti persetujuan.
+        </p>
+        <p>
+          Riwayat persetujuan yang tercatat di server dapat Anda periksa kapan saja di menu Lainnya, lalu Privasi &amp; persetujuan.
+        </p>
+      </section>
+
+      <section class="policy-section" id="data-disimpan">
+        <h2>Data yang Kami Kumpulkan &amp; Simpan</h2>
+        <p>Hanya data yang dibutuhkan agar fitur kontrol orang tua bekerja yang dicatat oleh server dan perangkat:</p>
+        <ul>
+          <li><strong>Akun orang tua:</strong> alamat email dan kredensial autentikasi yang dikelola Supabase Auth.</li>
+          <li><strong>Profil anak:</strong> nama panggilan atau nama anak, tahun lahir (opsional), dan profil usia (<code>sd_awal</code> atau <code>sd_akhir</code>).</li>
+          <li><strong>Informasi perangkat anak:</strong> model perangkat, versi aplikasi agen, mode perlindungan, status izin perlindungan (<code>protection_ok</code>), persentase baterai (bila terbaca sistem, jika tidak dikirim kosong), waktu terakhir melapor (<code>last_seen</code>), serta versi aturan yang telah diterapkan.</li>
+          <li><strong>Aturan, jadwal, dan izin sementara:</strong> aturan per aplikasi (nama paket, label atau kategori bila tersedia, status, batas menit harian), batas total harian seluruh aplikasi, jadwal beserta daftar paket yang diizinkan, permintaan izin anak beserta alasan singkat dan keputusan orang tua, serta izin sementara (<code>time_grants</code>).</li>
+          <li><strong>Aktivitas pemakaian aplikasi:</strong> nama paket aplikasi, jenis kejadian, durasi per sesi, waktu kejadian, tanggal lokal perangkat (<code>local_day</code>), dan ringkasan durasi harian (<code>usage_daily</code>). Skema server juga menyiapkan aturan domain (<code>web_rules</code>) dan log nama domain saja (<code>web_events</code>, tanpa URL lengkap atau isi halaman) untuk filter web di versi mendatang, namun fitur tersebut belum diaktifkan pada versi aplikasi saat ini.</li>
+          <li><strong>Audit dan peringatan:</strong> catatan perubahan aturan serta satu baris bukti penghapusan data anak (<code>audit_log</code>), dan peringatan status perangkat seperti perangkat berhenti melapor (<code>alerts</code>).</li>
+          <li><strong>Penyimpanan lokal di perangkat:</strong> token akses dan token penyegaran disimpan terenkripsi (<code>EncryptedSharedPreferences</code> dengan kunci di Android Keystore) di kedua aplikasi. Aplikasi Orang Tua menyimpan profil aktif (nama tampilan opsional, ID anak, nama anak) di DataStore. Agen Anak menyimpan salinan aturan offline (<code>policy_snapshot</code>), ringkasan pemakaian harian 30 hari (<code>daily_usage</code>), dan antrean event sementara (<code>event_queue</code>). Daftar aplikasi terpasang dibaca lokal untuk menyusun launcher anak dan tidak dikirim massal ke server.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section" id="data-tidak-diambil">
+        <h2>Data yang Tidak Pernah Kami Kumpulkan</h2>
+        <p>Sebagai batas etika dan prinsip minimisasi data, Penjaga Anak tidak pernah mengakses, membaca, atau mengirim data berikut:</p>
+        <ul>
+          <li>Isi pesan, obrolan, SMS, email, maupun daftar kontak.</li>
+          <li>Tangkapan layar, rekaman layar, foto, kamera, maupun rekaman mikrofon.</li>
+          <li>Ketukan tombol (keylogger) atau kata sandi anak.</li>
+          <li>Isi halaman web atau URL lengkap di dalam lalu lintas HTTPS.</li>
+          <li>Lokasi GPS secara real-time.</li>
+          <li>Pengenal iklan atau SDK analitik pelacak perilaku pihak ketiga.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section" id="tujuan-izin">
+        <h2>Tujuan Pemrosesan &amp; Izin Android</h2>
+        <p>
+          Data di atas digunakan semata-mata untuk menegakkan aturan dan jadwal yang Anda tetapkan, menampilkan ringkasan durasi pemakaian harian, memproses permintaan tambahan waktu dari anak, dan memberi tahu apakah izin perlindungan di perangkat anak masih aktif.
+        </p>
+        <p>Izin Android yang benar-benar dipakai Agen Anak pada versi saat ini (<code>app-child/src/main/AndroidManifest.xml</code>):</p>
+        <ul>
+          <li><strong>Akses penggunaan (<code>PACKAGE_USAGE_STATS</code>):</strong> mengukur durasi pemakaian aplikasi agar batas waktu harian dan laporan durasi akurat.</li>
+          <li><strong>Daftar aplikasi (<code>QUERY_ALL_PACKAGES</code>):</strong> menampilkan aplikasi yang diizinkan di launcher anak. Daftar ini hanya diproses di perangkat.</li>
+          <li><strong>Layanan latar depan (<code>FOREGROUND_SERVICE</code> dan <code>FOREGROUND_SERVICE_SPECIAL_USE</code>):</strong> menjaga pencatatan pemakaian berjalan dengan notifikasi tetap yang terlihat oleh anak.</li>
+          <li><strong>Mulai ulang otomatis (<code>RECEIVE_BOOT_COMPLETED</code>):</strong> menghidupkan kembali layanan pemantau setelah HP anak dinyalakan ulang.</li>
+          <li><strong>Notifikasi (<code>POST_NOTIFICATIONS</code>):</strong> menampilkan notifikasi status pemantauan di HP anak (dan dipakai Aplikasi Orang Tua saat fitur notifikasi diaktifkan).</li>
+          <li><strong>Internet dan status jaringan (<code>INTERNET</code> dan <code>ACCESS_NETWORK_STATE</code>):</strong> menyinkronkan aturan, permintaan izin, laporan status perangkat, dan antrean event ke server.</li>
+          <li><strong>Belum dipakai pada versi ini:</strong> izin VPN DNS lokal (<code>BIND_VPN_SERVICE</code>), layanan Aksesibilitas (<code>AccessibilityService</code>), dan Device Admin atau Device Owner belum aktif di versi aplikasi saat ini.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section" id="retensi">
+        <h2>Jangka Waktu Penyimpanan (Retensi)</h2>
+        <p>Data tidak disimpan lebih lama dari keperluan fungsional dan akuntabilitas:</p>
+        <ul>
+          <li><strong>Event mentah pemakaian (<code>app_events</code> dan <code>web_events</code>):</strong> dihapus otomatis setiap hari setelah masa retensi bawaan 30 hari. Pengelola server dapat mengaturnya dalam rentang 7 hingga 30 hari melalui pengaturan <code>app.event_retention_days</code>.</li>
+          <li><strong>Ringkasan durasi harian (<code>usage_daily</code>):</strong> disimpan lebih lama daripada event mentah untuk keperluan laporan riwayat, hingga Anda menghapus data anak.</li>
+          <li><strong>Peringatan perangkat (<code>alerts</code>):</strong> dihapus otomatis setiap hari setelah 90 hari.</li>
+          <li><strong>Riwayat lokal di HP anak (<code>daily_usage</code>):</strong> dibersihkan otomatis setelah 30 hari.</li>
+          <li><strong>Catatan persetujuan (<code>privacy_consents</code>) dan baris bukti penghapusan (<code>audit_log</code>):</strong> disimpan sebagai bukti dasar pemrosesan dan akuntabilitas kepatuhan.</li>
+          <li><strong>Cadangan mingguan server (backup):</strong> alur backup GitHub Actions menyimpan berkas dump terpisah selama 30 hari. Data yang baru dihapus dari server utama masih dapat tersisa di berkas cadangan lama sampai masa simpan 30 hari tersebut berakhir.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section" id="keamanan-pihak-ketiga">
+        <h2>Keamanan &amp; Pemroses Data</h2>
+        <p>
+          Seluruh komunikasi ke server menggunakan koneksi terenkripsi (TLS/HTTPS). Di sisi basis data, Row Level Security (RLS) memisahkan data antar keluarga sehingga akun lain tidak dapat membaca data anak Anda. Token perangkat anak dibatasi hanya untuk satu anak terkait, token lokal disimpan terenkripsi menggunakan Android Keystore, dan pencadangan otomatis OS Android dimatikan (<code>allowBackup=false</code>) pada kedua aplikasi.
+        </p>
+        <p>
+          Infrastruktur backend proyek ini dirancang di atas Supabase (basis data Postgres, autentikasi, dan Edge Functions). Layanan push notification (Firebase Cloud Messaging) dan pelaporan error aplikasi (Crashlytics) belum terpasang pada versi aplikasi saat ini. Jika salah satu layanan tersebut ditambahkan di rilis berikutnya, kebijakan ini akan diperbarui lebih dulu sebelum digunakan.
+        </p>
+        <p>
+          Kami tidak membagikan atau menjual data pribadi Anda maupun anak Anda kepada jaringan iklan atau pialang data.
+        </p>
+      </section>
+
+      <section class="policy-section" id="hak-anda">
+        <h2>Hak Anda sebagai Orang Tua/Wali</h2>
+        <p>Sesuai UU PDP No. 27 Tahun 2022, Anda dapat menjalankan hak atas data Anda dan anak Anda melalui fitur berikut:</p>
+        <ul>
+          <li><strong>Hak informasi dan riwayat persetujuan:</strong> baca teks lengkap kebijakan ini serta lihat versi dan waktu persetujuan yang tercatat di server melalui menu Lainnya, lalu Privasi &amp; persetujuan.</li>
+          <li><strong>Hak akses dan ekspor data:</strong> unduh salinan data anak dalam format JSON melalui menu Lainnya, lalu Data anak, kemudian Ekspor data. Berkas disimpan ke lokasi yang Anda pilih di perangkat. Kredensial push perangkat (<code>fcm_token</code>) tidak pernah ikut diekspor. Event mentah dibatasi maksimal 2.000 baris terbaru per jenis agar berkas tetap dapat diproses HP, dan pemotongan tersebut dinyatakan apa adanya lewat kolom <code>events_truncated</code> dan <code>events_total</code>.</li>
+          <li><strong>Hak hapus permanen data anak:</strong> hapus seluruh data satu anak dalam satu transaksi melalui menu Lainnya, lalu Data anak, kemudian Hapus permanen data anak. Profil anak, perangkat, aturan, jadwal, permintaan izin, izin sementara, event mentah, ringkasan harian, peringatan, baris audit lama milik anak, serta akun autentikasi perangkat anak ikut dihapus. Server menyisakan satu baris bukti penghapusan di <code>audit_log</code> berisi waktu, aktor, jumlah baris yang terhapus, dan ID anak tanpa nama anak. Bila penghapusan akun autentikasi perangkat gagal, aplikasi melaporkannya apa adanya.</li>
+          <li><strong>Penghapusan akun orang tua dan penarikan persetujuan:</strong> fitur penghapusan akun orang tua secara mandiri belum tersedia di dalam aplikasi. Untuk sementara, hapus data anak Anda melalui aplikasi, lalu ajukan permintaan penghapusan akun melalui <a href="https://github.com/aamsetiana/PendeteksiAktivitasAnak/issues">GitHub Issues Penjaga Anak</a> tanpa mencantumkan kata sandi, token, atau data pribadi sensitif di issue publik.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section" id="perubahan">
+        <h2>Perubahan Kebijakan Privasi</h2>
+        <p>
+          Setiap perubahan isi kebijakan ini akan menaikkan nomor versi dan memperbarui tanggal berlaku. Aplikasi hanya mencatat persetujuan terhadap versi teks yang benar-benar ditampilkan kepada Anda.
+        </p>
+        <p>
+          Jika versi kebijakan pada aplikasi lebih baru daripada catatan persetujuan di server, layar Privasi &amp; persetujuan akan memberi tahu status tersebut agar Anda dapat membaca isi terbaru dan memberikan persetujuan ulang.
+        </p>
+      </section>
+    </main>
+
+    <footer class="doc-footer">
+      <p>Penjaga Anak. Versi 1, berlaku sejak 29 Desember 2026.</p>
+      <p>
+        Kontak dan permintaan hak subjek data:
+        <a href="https://github.com/aamsetiana/PendeteksiAktivitasAnak/issues">GitHub Issues</a>.
+        Kode sumber:
+        <a href="https://github.com/aamsetiana/PendeteksiAktivitasAnak">aamsetiana/PendeteksiAktivitasAnak</a>.
+      </p>
+    </footer>
+  </div>
+</body>
+</html>

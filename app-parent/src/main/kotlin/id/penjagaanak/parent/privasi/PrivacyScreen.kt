@@ -16,13 +16,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.penjagaanak.core.data.consent.PrivacyPolicyDocument
 import id.penjagaanak.core.ui.component.BannerTone
 import id.penjagaanak.core.ui.component.PenjagaCard
+import id.penjagaanak.core.ui.component.PenjagaOutlinedButton
 import id.penjagaanak.core.ui.component.PenjagaPrimaryButton
 import id.penjagaanak.core.ui.component.StatusBanner
 import id.penjagaanak.core.ui.format.ConsentDateFormat
@@ -43,19 +48,32 @@ fun PrivacyScreen(
     viewModel: PrivacyViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showPolicy by rememberSaveable { mutableStateOf(false) }
 
     // Dimuat ulang setiap kali layar dibuka: catatan persetujuan bisa bertambah
     // dari perangkat lain dengan akun yang sama, dan riwayat basi membuat orang
     // tua mengira persetujuannya hilang. `startFresh` mengosongkan state dulu
     // supaya riwayat akun sebelumnya tidak sempat tampil setelah ganti akun.
+    // Diletakkan di luar cabang `showPolicy` agar membuka lalu menutup teks
+    // kebijakan tidak memicu pemuatan ulang jaringan yang tidak perlu.
     LaunchedEffect(Unit) { viewModel.startFresh() }
+
+    if (showPolicy) {
+        PrivacyPolicyScreen(
+            backLabel = "← Privasi & persetujuan",
+            onBack = { showPolicy = false },
+            modifier = modifier,
+        )
+        return
+    }
 
     PrivacyContent(
         state = state,
         onRecord = viewModel::recordConsent,
         onRetry = viewModel::refresh,
-        onBack = onBack,
+        onReadPolicy = { showPolicy = true },
         modifier = modifier,
+        onBack = onBack,
     )
 }
 
@@ -64,8 +82,9 @@ internal fun PrivacyContent(
     state: PrivacyUiState,
     onRecord: () -> Unit,
     onRetry: () -> Unit,
-    onBack: (() -> Unit)? = null,
+    onReadPolicy: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -89,6 +108,11 @@ internal fun PrivacyContent(
                 "bukan isi pesan, foto, atau layar anak.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        PolicyTextCard(
+            version = state.policyVersion,
+            onReadPolicy = onReadPolicy,
         )
 
         when {
@@ -156,6 +180,36 @@ internal fun PrivacyContent(
                 HistoryCard(state = state)
             }
         }
+    }
+}
+
+/**
+ * Kartu akses ke teks lengkap Kebijakan Privasi.
+ *
+ * Ditampilkan di luar cabang status jaringan agar orang tua tetap dapat membaca
+ * teks kebijakan secara offline meski server sedang tidak terjangkau.
+ */
+@Composable
+private fun PolicyTextCard(
+    version: String,
+    onReadPolicy: () -> Unit,
+) {
+    PenjagaCard {
+        Text(
+            text = "Kebijakan Privasi (versi $version)",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = "Berlaku sejak ${PrivacyPolicyDocument.EFFECTIVE_DATE}. Memuat jenis data " +
+                "yang disimpan, masa retensi, keamanan, dan hak Anda menurut UU PDP.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        PenjagaOutlinedButton(
+            text = "Baca Kebijakan Privasi lengkap",
+            onClick = onReadPolicy,
+        )
     }
 }
 

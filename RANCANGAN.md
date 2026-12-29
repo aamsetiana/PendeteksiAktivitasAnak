@@ -572,11 +572,11 @@ Respons: `200 {"accepted": n, "duplicates": m, "policy_version": 42}`. Jika `pol
 ### 10.1 UU PDP No. 27/2022 (Indonesia)
 
 - **Dasar pemrosesan:** persetujuan orang tua/wali; catat versi kebijakan + waktu + identitas pemberi.
-  *Tercatat di tabel `privacy_consents` (`DATABASE.md` §5.4, kontrak `API.md` §6a); yang belum: teks Kebijakan Privasi lengkap di aplikasi + halaman publiknya (`ROADMAP.md` celah 5).*
+  *Tercatat di tabel `privacy_consents` (`DATABASE.md` §5.4, kontrak `API.md` §6a); teks Kebijakan Privasi v1 lengkap tersedia di aplikasi (`PrivacyPolicyScreen`) dan di `docs/kebijakan-privasi.md` / `docs/kebijakan-privasi.html` (`ROADMAP.md` celah 5; GitHub Pages belum diaktifkan di repo).*
 - **Data minimal:** nama aplikasi, domain, durasi — tidak ada isi pesan/layar/suara.
 - **Hak subjek data:** akses (ekspor), hapus (hapus data anak), retensi terbatas (7–30 hari event).
   *Ekspor & hapus permanen ada di layar **Data anak** (tab Lainnya) lewat Edge Function `child-data` (`API.md` §6b, `DATABASE.md` §5.5); retensi lewat `prune_events` (migrasi `0009`). Yang belum: kebijakan retensi cadangan dan penghapusan akun orang tua sendiri (`ROADMAP.md` celah 10).*
-- **Transparansi:** kebijakan privasi ringkas + bagian "data apa yang kami simpan".
+- **Transparansi:** teks Kebijakan Privasi lengkap v1 (`docs/kebijakan-privasi.md` & `PrivacyPolicyScreen`) termasuk bagian "data yang kami kumpulkan", "data yang tidak pernah kami kumpulkan", retensi, keamanan, dan kanal kontak GitHub Issues.
 - **Keamanan:** TLS, RLS, token perangkat tercakup, hash PIN.
 
 ### 10.2 Etika penggunaan

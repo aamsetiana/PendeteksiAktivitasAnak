@@ -109,6 +109,7 @@ supabase functions serve       # jalankan Edge Functions lokal
 | [API.md](API.md) | Kontrak endpoint & pesan push |
 | [DATABASE.md](DATABASE.md) | Skema, RLS, trigger, cron |
 | [SECURITY-PRIVACY.md](SECURITY-PRIVACY.md) | Keamanan, privasi, UU PDP |
+| [docs/kebijakan-privasi.md](docs/kebijakan-privasi.md) | Teks publik Kebijakan Privasi v1 (juga tersedia sebagai HTML statis di `docs/kebijakan-privasi.html`) |
 | [TESTING.md](TESTING.md) | Rencana uji & QA |
 | [WORKFLOW.md](WORKFLOW.md) | Alur git, PR, rilis |
 | [KOLABORASI.md](KOLABORASI.md) | Pembagian kerja 2 orang, kepemilikan file, gerbang konfirmasi |
