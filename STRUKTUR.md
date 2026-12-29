@@ -29,14 +29,22 @@ PendeteksiAktivitasAnak/
 │   └── src/main/kotlin/id/penjagaanak/parent/
 │       ├── MainActivity.kt      # layar masuk → Scaffold + nav bar
 │       ├── auth/                # ★ layar masuk & daftar
-│       │   ├── SignInViewModel.kt
-│       │   └── SignInScreen.kt  # syarat persetujuan privasi (FR-01 AC3)
-│       ├── pairing/             # ★ "Hubungkan HP anak" (tab Lainnya)
+│       │   ├── SignInViewModel.kt   # masuk/daftar + catat persetujuan privasi
+│       │   └── SignInScreen.kt      # syarat persetujuan privasi (FR-01 AC3)
+│       ├── pairing/             # ★ "Hubungkan HP anak"
 │       │   ├── PairingViewModel.kt  # kode + hitung mundur
 │       │   └── PairingScreen.kt     # kode 6 digit, salin, keluar
+│       ├── lainnya/             # ★ tab Lainnya (daftar tujuan yang berfungsi)
+│       │   └── MoreScreen.kt        # Perangkat anak, Privasi & persetujuan
+│       ├── privasi/             # ★ layar "Privasi & persetujuan"
+│       │   ├── PrivacyViewModel.kt  # status versi + riwayat persetujuan
+│       │   └── PrivacyScreen.kt     # riwayat (versi + tanggal utuh)
 │       ├── home/                # ★ layar Beranda
 │       │   ├── HomeViewModel.kt # Section (memuat/berhasil/gagal)
 │       │   └── HomeScreen.kt
+│       ├── jadwal/              # ★ tab Jadwal (batas total + jadwal)
+│       │   ├── ScheduleViewModel.kt
+│       │   └── ScheduleScreen.kt
 │       └── apps/                # ★ tab Aplikasi (allowlist)
 │           ├── AppsViewModel.kt # perubahan optimistis + pengembalian
 │           └── AppsScreen.kt
@@ -56,6 +64,8 @@ PendeteksiAktivitasAnak/
 │       ├── remote/              # Dto.kt, Api.kt (kontrak API.md)
 │       ├── auth/                # ★ AuthSession, SupabaseAuthApi, AuthRepository
 │       │                        # (masuk/daftar/refresh token)
+│       ├── consent/             # ★ PrivacyConsentRepository + PrivacyPolicy.VERSION
+│       │                        # (FR-01 AC2, catatan persetujuan di server)
 │       ├── pairing/             # ★ ParentPairingRepository (profil anak + kode),
 │       │                        # ChildPairingRepository (tukar kode → token)
 │       ├── home/                # HomeRepository, ChildRequestRepository
@@ -69,7 +79,8 @@ PendeteksiAktivitasAnak/
 ├── core-ui/                    # Tema Material 3 + komponen bersama
 │   └── src/main/kotlin/id/penjagaanak/core/ui/
 │       ├── theme/               # Theme.kt, Color.kt, Type.kt, Shape.kt
-│       ├── format/              # DurationFormat
+│       ├── format/              # DurationFormat, LastSeenFormat,
+│       │                        # ConsentDateFormat (tanggal persetujuan)
 │       ├── component/           # Surfaces, NavBar, Buttons, Progress, Inputs,
 │       │                        # HomeComponents, LauncherComponents,
 │       │                        # AppRuleComponents, BlockScreen
@@ -86,7 +97,8 @@ PendeteksiAktivitasAnak/
 │   │   ├── 0006_usage_local_day.sql # tanggal lokal perangkat pada app_events
 │   │   ├── 0007_daily_limit_total.sql # batas total semua aplikasi per hari
 │   │   ├── 0008_schedules_enabled.sql # sakelar aktif/nonaktif jadwal
-│   │   └── 0009_retensi_event.sql # prune_events + purge_old_alerts
+│   │   ├── 0009_retensi_event.sql # prune_events + purge_old_alerts
+│   │   └── 0010_privacy_consent.sql # persetujuan privasi (FR-01 AC2)
 │   └── functions/               # Edge Functions (Deno)
 │       ├── _shared/             # cors.ts, auth.ts
 │       ├── pair-create/  pair-redeem/
@@ -95,6 +107,7 @@ PendeteksiAktivitasAnak/
 │       ├── schedules/           # ★ POST/PUT/DELETE jadwal (FR-08)
 │       ├── events-batch/  heartbeat/
 │       ├── access-requests/  reports-daily/
+│       └── privacy-consent/     # ★ GET/POST persetujuan privasi
 ├── automasi/                   # Otomatisasi lokal
 │   ├── setup.sh                 # setup sekali
 │   ├── check.sh                 # verifikasi (cepat / --full)
@@ -148,6 +161,8 @@ HP orang tua                          Server (Supabase)          HP anak
 ────────────                          ─────────────────          ───────
 Masuk (email+sandi)  ──/auth/v1/token──►  access+refresh token
       │                                       │
+      ├─ POST /privacy-consent ──────────────►│ privacy_consents (FR-01 AC2)
+      │  (gagal → sesi dibatalkan)            │
       └─ SessionStore (terenkripsi)            │
 Buat profil anak     ──POST /children────────►  child_id
 Buat kode            ──POST /pair/create────►  kode 6 digit (10 menit, sekali pakai)
@@ -175,6 +190,7 @@ token mana pun yang tersedia, sehingga klien API yang sama bisa dipakai kedua ap
 | Skema database / RLS | `supabase/migrations/` (buat migrasi baru, jangan ubah yang lama) |
 | Kontrak API | `API.md` **lalu** `core-data/…/remote/` & `supabase/functions/` |
 | Masuk/daftar orang tua | `core-data/…/auth/` + `app-parent/…/auth/` |
+| Persetujuan privasi | `core-data/…/consent/` + `supabase/functions/privacy-consent/` + `app-parent/…/privasi/` |
 | Alur pairing perangkat | `core-data/…/pairing/` + `app-parent/…/pairing/` + `app-child/…/pairing/` |
 | Tema / komponen UI bersama | `core-ui/` |
 | Versi dependensi | `gradle/libs.versions.toml` |

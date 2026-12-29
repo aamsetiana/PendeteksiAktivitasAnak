@@ -18,8 +18,8 @@
 
 | Kewajiban | Implementasi |
 |---|---|
-| Dasar pemrosesan | Persetujuan orang tua/wali; dicatat versi + waktu |
-| Transparansi | Kebijakan privasi + ringkasan "data yang disimpan" |
+| Dasar pemrosesan | Persetujuan orang tua/wali; dicatat versi + waktu + identitas pemberi di `privacy_consents` (`DATABASE.md` §5.4, `API.md` §6a) |
+| Transparansi | Ringkasan "data yang disimpan" di layar persetujuan; **teks Kebijakan Privasi lengkap + halaman publik belum ada** (`ROADMAP.md` celah 5) |
 | Minimisasi | Hanya app/domain/durasi; tanpa isi |
 | Keamanan | TLS, RLS, token perangkat terbatas, PIN hash |
 | Hak akses | Ekspor data anak |
@@ -50,6 +50,7 @@
 
 ### 4.1 Autentikasi & Otorisasi
 - Orang tua: Supabase Auth (email/sandi, token user).
+- Persetujuan privasi: ditulis **hanya** oleh Edge Function `privacy-consent` (service role); tabel `privacy_consents` tanpa policy tulis dan identitas pemberi diambil dari sesi, bukan body.
 - Perangkat anak: token terbatas dengan klaim `device_id`; hanya baca aturan anaknya, insert event miliknya, buat permintaan izin.
 - RLS aktif di semua tabel (lihat `DATABASE.md` §4).
 - PIN orang tua di-hash (Argon2/bcrypt) + rate limit/lockout.
@@ -66,6 +67,7 @@
 | Domain | ✔ | Path/URL lengkap |
 | Durasi | ✔ | Isi layar |
 | Pesan/chat | ✘ | — |
+| Email akun orang tua | ✔ (hanya di `privacy_consents`, sebagai identitas pemberi persetujuan) | — |
 | Lokasi | ✘ (fase 8 opsional) | — |
 
 ### 4.4 Kontrol Klien (Child Agent)
@@ -82,7 +84,7 @@
 | Akses/Ekspor | Parent App → ekspor (JSON/CSV) |
 | Hapus | Parent App → "Hapus data anak" (permanen + cascade) |
 | Retensi | Job harian hapus event > 30 hari |
-| Persetujuan | Tercatat saat daftar; versi kebijakan tercatat |
+| Persetujuan | Tercatat di server saat masuk/daftar (`privacy_consents`: versi kebijakan + `consented_at` jam server + email akun); bila pencatatan gagal, sesi dibatalkan sehingga aplikasi tidak bisa dipakai tanpa persetujuan tercatat. Riwayat bisa dilihat di tab Lainnya → **Privasi & persetujuan** |
 
 ---
 
@@ -99,7 +101,7 @@
 - [ ] Token perangkat tersimpan di Keystore
 - [ ] Tidak ada secret di diff/log
 - [ ] PIN hash + lockout
-- [ ] Persetujuan privasi tercatat
+- [x] Persetujuan privasi tercatat di server (`privacy_consents`, `API.md` §6a) — *diverifikasi di Postgres lokal; belum diuji ke Supabase nyata (celah 1)*
 - [ ] Ekspor & hapus data berfungsi
 - [ ] Retensi berjalan
 - [ ] Tidak ada SDK iklan/pelacak di Child Agent

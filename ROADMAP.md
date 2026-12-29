@@ -82,9 +82,9 @@
 >
 > **Status ringkas (setelah Paket A — UsageStats, layanan, event, onboarding,
 > grant kedaluwarsa —, celah 9, jadwal lintas tengah malam, batas harian dua
-> tingkat, dan endpoint tulis jadwal):** Fase 0 ~90%, Fase 1 selesai (termasuk
-> laporan harian hari berjalan), Fase 2 hampir selesai (sisa: QR pairing,
-> persetujuan privasi di server, deploy Supabase nyata). Fase 3 selesai:
+> tingkat, endpoint tulis jadwal, dan persetujuan privasi di server):** Fase 0
+> ~90%, Fase 1 selesai (termasuk laporan harian hari berjalan), Fase 2 hampir
+> selesai (sisa: QR pairing, deploy Supabase nyata). Fase 3 selesai:
 > permintaan izin, reset harian, grant kedaluwarsa, jadwal lintas tengah malam,
 > jadwal yang dapat dibuat/diubah/dimatikan/dihapus orang tua, dan batas harian
 > (per aplikasi + total semua aplikasi). Fase 4–8 belum.
@@ -98,6 +98,15 @@
 - [x] **Layar masuk orang tua** — email + sandi ke Supabase Auth, syarat persetujuan
       privasi, sesi terenkripsi + refresh token *(diverifikasi di emulator: login 200 →
       token langsung dipakai `GET /access-requests`)*
+- [x] **Persetujuan privasi tercatat di server** (FR-01 AC2) — migrasi `0010`
+      (`privacy_consents`: `user_id`, `policy_version`, `consented_at`,
+      `consented_email`, unik per akun+versi) + Edge Function `privacy-consent`
+      (`POST`/`GET`). `SignInViewModel` mencatatnya tepat setelah sesi terbentuk
+      dan **membatalkan sesi** bila gagal; tab Lainnya punya layar **Privasi &
+      persetujuan** berisi riwayat apa adanya (versi + tanggal) dan tombol
+      "Setujui versi ini". *(diverifikasi di Postgres lokal: baris kembar
+      dicegah `unique`, `audit_log` terisi, versi tidak sah ditolak CHECK;
+      Edge Function lolos esbuild — belum diuji ke Supabase nyata)*
 - [x] **UI pairing dua sisi** — kode 6 digit dibuat di tab *Lainnya* app orang tua,
       dimasukkan di app anak → `pair-redeem` → token perangkat tersimpan
       *(diverifikasi di emulator: kode → token → `GET /policy` 200)*
@@ -150,8 +159,17 @@
 >    itu tugas `AccessibilityService` (Fase 4).
 > 4. **QR pairing belum dibuat** — `qr_payload` sudah disimpan server, tetapi belum
 >    ada pustaka pembuat QR di aplikasi. Kode 6 angka sudah cukup untuk pairing.
-> 5. Persetujuan privasi baru **dicatat di perangkat** sebagai syarat memakai
->    aplikasi, belum tersimpan di server.
+> 5. **Persetujuan privasi kini tercatat di server** (FR-01 AC2). Migrasi
+>    `0010` menambah tabel `privacy_consents` (satu baris per akun + versi
+>    kebijakan, `consented_at` dari jam server, `consented_email` dari sesi),
+>    Edge Function `privacy-consent` (`POST`/`GET /privacy-consent`), dan
+>    `SignInViewModel` mencatat persetujuan tepat setelah sesi terbentuk — bila
+>    pencatatan gagal, sesi dibatalkan lagi supaya aplikasi tidak dipakai atas
+>    dasar persetujuan yang tidak pernah tersimpan. Tab Lainnya kini punya
+>    layar **Privasi & persetujuan** yang menampilkan riwayat apa adanya (versi +
+>    tanggal) dan tombol "Setujui versi ini" bila versi aplikasi belum tercatat.
+>    Yang belum: teks Kebijakan Privasi lengkap di dalam aplikasi (saat ini baru
+>    ringkasan "data apa yang disimpan") dan halaman publik kebijakan privasi.
 > 6. **Heartbeat kini memeriksa izin, tetapi belum semua jalur tamper.** `protection_ok`
 >    = aturan orang tua sudah diterapkan **dan** izin Akses penggunaan +
 >    notifikasi masih ada (diperiksa di perangkat lewat `AppOpsManager` /

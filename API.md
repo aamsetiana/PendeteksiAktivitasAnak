@@ -496,6 +496,52 @@ Aturan:
 
 ---
 
+## 6a. Privasi & Persetujuan
+
+### POST `/privacy-consent` (orang tua)
+Mencatat persetujuan Kebijakan Privasi orang tua/wali (FR-01 AC2, `RANCANGAN.md` §10.1). Dipakai layar masuk tepat setelah sesi terbentuk.
+
+```json
+// Request
+{ "policy_version": "1" }
+```
+**Response 200**
+```json
+{
+  "policy_version": "1",
+  "consented_at": "2026-12-29T10:00:00Z",
+  "current_policy_version": "1"
+}
+```
+
+Aturan:
+- `policy_version` wajib; bentuknya `1`, `1.1`, `2.0.1` (hanya angka dan titik, maks 20 karakter). Selain itu `400 bad_request`.
+- **Versi berasal dari klien, bukan dari server.** Yang dicatat adalah versi teks yang benar-benar ditampilkan aplikasi saat orang tua mencentang. Server tidak menaikkannya ke versi terbaru — mencatat "versi 2" untuk orang yang membaca teks versi 1 adalah catatan palsu.
+- **Identitas pemberi diambil dari sesi**, bukan dari body: `user_id = claims.sub`, email dari akun Supabase Auth. Kolom `consented_email` disimpan terpisah karena email akun bisa berubah — catatan harus tetap menyebut siapa yang menyetujui waktu itu.
+- **Idempoten:** `unique (user_id, policy_version)` + `ignoreDuplicates`. Mengulang setelah jaringan putus tidak menghasilkan baris kembar dan **tidak mengubah** `consented_at` pertama.
+- Waktu dicatat server (`now()`), bukan jam perangkat — jam HP orang tua bisa diubah.
+- Sesi perangkat ditolak `401 unauthorized`.
+
+### GET `/privacy-consent` (orang tua)
+Riwayat persetujuan akun ini, terbaru dulu. Dipakai layar **Privasi & persetujuan** di tab Lainnya.
+
+**Response 200**
+```json
+{
+  "current_policy_version": "1",
+  "consents": [
+    { "policy_version": "1", "consented_at": "2026-12-29T10:00:00Z" }
+  ]
+}
+```
+
+- `consents: []` berarti **belum pernah tercatat** — bukan "sudah setuju". Klien wajib menampilkannya apa adanya (Larangan L8).
+- `current_policy_version` = versi yang dikenal server saat ini; `null` bila server versi lama belum mengirimnya.
+- Klien membandingkan riwayat dengan `PrivacyPolicy.VERSION` (versi teks di layarnya), bukan dengan `current_policy_version`: orang tua hanya bisa diminta menyetujui teks yang benar-benar ia baca.
+- Bila versi aplikasi belum ada di riwayat, layar menawarkan tombol "Setujui versi ini" yang memanggil `POST /privacy-consent`.
+
+---
+
 ## 7. Otorisasi per Endpoint
 
 | Endpoint | Orang tua | Perangkat anak | Service role |
@@ -515,6 +561,7 @@ Aturan:
 | `/access-requests` (GET) | ✔ | — | ✔ |
 | `/access-requests/{id}/decision` | ✔ | — | ✔ |
 | `/reports/daily` | ✔ | — | ✔ |
+| `/privacy-consent` (GET/POST) | ✔ (riwayat sendiri) | — | ✔ |
 
 ---
 

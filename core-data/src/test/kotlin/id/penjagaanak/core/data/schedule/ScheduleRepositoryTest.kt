@@ -8,6 +8,9 @@ import id.penjagaanak.core.data.remote.AppRuleDto
 import id.penjagaanak.core.data.remote.AppRuleUpdate
 import id.penjagaanak.core.data.remote.ChildDto
 import id.penjagaanak.core.data.remote.ChildrenResponse
+import id.penjagaanak.core.data.remote.ConsentRecordResponse
+import id.penjagaanak.core.data.remote.ConsentRequest
+import id.penjagaanak.core.data.remote.ConsentStatusResponse
 import id.penjagaanak.core.data.remote.CreateChildRequest
 import id.penjagaanak.core.data.remote.DailyLimitUpdate
 import id.penjagaanak.core.data.remote.DailyReportResponse
@@ -114,6 +117,12 @@ class ScheduleRepositoryTest {
             if (gagalSimpanJadwal) throw java.io.IOException("gagal")
             return ScheduleWriteResponse(id = id, policyVersion = 5)
         }
+
+        override suspend fun consentStatus(): ConsentStatusResponse =
+            throw UnsupportedOperationException()
+
+        override suspend fun recordConsent(body: ConsentRequest): ConsentRecordResponse =
+            throw UnsupportedOperationException()
     }
 
     private fun repo(api: FakeApi, token: String? = "token-orangtua") =

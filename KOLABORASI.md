@@ -83,7 +83,7 @@ ternyata butuh, ajukan ke Pemilik (§3).
 | B2 | ~~Tab Jadwal (sekarang masih `Placeholder`)~~ — **selesai**: `ScheduleScreen` (kartu batas total harian + dialog, daftar jadwal dengan sakelar aktif/nonaktif + dialog tambah/sunting/hapus + pemilih aplikasi yang diizinkan) | `app-parent/.../jadwal/`, `MainActivity.kt` |
 | B3 | ~~`daily_limit_min` diterima server~~ — **selesai**: batas per aplikasi (1..1440, hanya untuk `limited`) + dialog batas di tab Aplikasi; **batas total** semua aplikasi lewat `PUT /policy/daily-limit` + tabel `daily_limits` | `supabase/functions/policy-app-rules/index.ts`, `supabase/functions/policy-daily-limit/`, UI tab Aplikasi & Jadwal |
 | B4 | QR pairing | `app-parent/.../pairing/`, `core-data/.../pairing/` |
-| B5 | Persetujuan privasi dicatat di server (FR-01 AC2) | migrasi + `supabase/functions/` |
+| B5 | ~~Persetujuan privasi dicatat di server (FR-01 AC2)~~ — **selesai**: migrasi `0010` (`privacy_consents` + RLS hanya-baca + trigger audit ke `audit_log`), Edge Function `privacy-consent` (`POST`/`GET`), `PrivacyConsentRepository` + `ParentApi.consentStatus/recordConsent`, `SignInViewModel` mencatat persetujuan setelah sesi terbentuk dan **membatalkan sesi** bila gagal, tab Lainnya kini daftar tujuan (`MoreScreen`) + layar **Privasi & persetujuan** | `supabase/migrations/0010_privacy_consent.sql`, `supabase/functions/privacy-consent/`, `core-data/.../consent/`, `app-parent/.../privasi/`, `app-parent/.../lainnya/` |
 | B6 | Perbarui `API.md`/`DATABASE.md`/`ROADMAP.md` | dokumen |
 
 **Kenapa pembagian ini aman:** `PolicyEngine` sudah mengevaluasi `Schedule`
