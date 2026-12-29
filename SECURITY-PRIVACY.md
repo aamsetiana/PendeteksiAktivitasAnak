@@ -22,10 +22,10 @@
 | Transparansi | Ringkasan "data yang disimpan" di layar persetujuan; **teks Kebijakan Privasi lengkap + halaman publik belum ada** (`ROADMAP.md` celah 5) |
 | Minimisasi | Hanya app/domain/durasi; tanpa isi |
 | Keamanan | TLS, RLS, token perangkat terbatas, PIN hash |
-| Hak akses | Ekspor data anak |
-| Hak hapus | Tombol hapus data anak (hapus permanen) |
+| Hak akses | Ekspor data anak (JSON) — layar **Data anak**, `API.md` §6b |
+| Hak hapus | Tombol "Hapus permanen data anak" (satu transaksi + cascade, akun auth perangkat ikut dihapus) — layar **Data anak** |
 | Retensi | Event 7–30 hari; agregat lebih lama dengan alasan |
-| Akuntabilitas | `audit_log`, dokumentasi ini |
+| Akuntabilitas | `audit_log` (termasuk satu baris bukti per penghapusan anak), dokumentasi ini |
 
 ---
 
@@ -51,6 +51,7 @@
 ### 4.1 Autentikasi & Otorisasi
 - Orang tua: Supabase Auth (email/sandi, token user).
 - Persetujuan privasi: ditulis **hanya** oleh Edge Function `privacy-consent` (service role); tabel `privacy_consents` tanpa policy tulis dan identitas pemberi diambil dari sesi, bukan body.
+- Hak subjek data: ekspor & hapus hanya lewat Edge Function `child-data` (service role) yang memeriksa kepemilikan anak secara eksplisit; `delete_child_data()` hanya bisa dieksekusi `service_role` (EXECUTE dicabut dari `public`/`anon`/`authenticated`) karena menerima `p_actor` dari pemanggil.
 - Perangkat anak: token terbatas dengan klaim `device_id`; hanya baca aturan anaknya, insert event miliknya, buat permintaan izin.
 - RLS aktif di semua tabel (lihat `DATABASE.md` §4).
 - PIN orang tua di-hash (Argon2/bcrypt) + rate limit/lockout.
@@ -81,10 +82,21 @@
 
 | Hak | Cara |
 |---|---|
-| Akses/Ekspor | Parent App → ekspor (JSON/CSV) |
-| Hapus | Parent App → "Hapus data anak" (permanen + cascade) |
+| Akses/Ekspor | Parent App → **Lainnya → Data anak → Ekspor data** (JSON; berkas disimpan ke tempat yang dipilih orang tua lewat pemilih berkas sistem). Edge Function `child-data` `GET` (`API.md` §6b). |
+| Hapus | Parent App → **Lainnya → Data anak → Hapus permanen data anak** (permanen + cascade, satu transaksi lewat `delete_child_data()`; akun auth perangkat ikut dihapus). Edge Function `child-data` `DELETE`. |
 | Retensi | Job harian hapus event > 30 hari |
 | Persetujuan | Tercatat di server saat masuk/daftar (`privacy_consents`: versi kebijakan + `consented_at` jam server + email akun); bila pencatatan gagal, sesi dibatalkan sehingga aplikasi tidak bisa dipakai tanpa persetujuan tercatat. Riwayat bisa dilihat di tab Lainnya → **Privasi & persetujuan** |
+
+Catatan jujur atas hak di atas:
+- **Ekspor memotong event mentah di 2000 baris per jenis** (`events_truncated` dan
+  `events_total` ikut ditulis di berkas) — cukup untuk berkas yang bisa dibuka HP,
+  tetapi bukan salinan penuh bila anak sangat aktif.
+- **`devices.fcm_token` tidak ikut diekspor** — itu kredensial push perangkat, bukan
+  data tentang anak.
+- **Baris yang sudah dihapus masih ada di cadangan mingguan** (`DATABASE.md` §9)
+  sampai masa simpan cadangan habis; kebijakan retensi cadangan belum ditulis
+  (`ROADMAP.md` celah 10).
+- **Akun auth orang tua sendiri belum bisa dihapus** lewat aplikasi.
 
 ---
 
@@ -102,6 +114,6 @@
 - [ ] Tidak ada secret di diff/log
 - [ ] PIN hash + lockout
 - [x] Persetujuan privasi tercatat di server (`privacy_consents`, `API.md` §6a) — *diverifikasi di Postgres lokal; belum diuji ke Supabase nyata (celah 1)*
-- [ ] Ekspor & hapus data berfungsi
+- [x] Ekspor & hapus data berfungsi (Edge Function `child-data`, `API.md` §6b) — *diverifikasi di Postgres lokal + 26 unit test; belum diuji ke Supabase nyata (celah 1), dan ekspor memotong event di 2000 baris per jenis*
 - [ ] Retensi berjalan
 - [ ] Tidak ada SDK iklan/pelacak di Child Agent

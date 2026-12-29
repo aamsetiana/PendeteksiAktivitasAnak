@@ -24,6 +24,7 @@ import id.penjagaanak.core.ui.gallery.ParentNavDestinations
 import id.penjagaanak.core.ui.theme.PenjagaTheme
 import id.penjagaanak.parent.apps.AppsScreen
 import id.penjagaanak.parent.auth.SignInScreen
+import id.penjagaanak.parent.dataanak.ChildDataScreen
 import id.penjagaanak.parent.home.HomeScreen
 import id.penjagaanak.parent.jadwal.ScheduleScreen
 import id.penjagaanak.parent.lainnya.MoreDestination
@@ -125,6 +126,7 @@ private fun ParentScaffold(onSignedOut: () -> Unit) {
                         onBack = { moreDestination = null },
                     )
                     MoreDestination.Privasi -> PrivacyScreen(onBack = { moreDestination = null })
+                    MoreDestination.DataAnak -> ChildDataScreen(onBack = { moreDestination = null })
                     null -> MoreScreen(onOpen = { moreDestination = it })
                 }
             }

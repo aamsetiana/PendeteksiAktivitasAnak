@@ -8,6 +8,7 @@ import id.penjagaanak.core.data.remote.AppRuleDto
 import id.penjagaanak.core.data.remote.AppRuleUpdate
 import id.penjagaanak.core.data.remote.ChildDto
 import id.penjagaanak.core.data.remote.ChildrenResponse
+import id.penjagaanak.core.data.remote.ChildDataDeleteResponse
 import id.penjagaanak.core.data.remote.ConsentRecordResponse
 import id.penjagaanak.core.data.remote.ConsentRequest
 import id.penjagaanak.core.data.remote.ConsentStatusResponse
@@ -26,6 +27,7 @@ import id.penjagaanak.core.data.remote.ScheduleWriteResponse
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import okhttp3.ResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -107,6 +109,12 @@ class AppRulesRepositoryTest {
             throw UnsupportedOperationException()
 
         override suspend fun recordConsent(body: ConsentRequest): ConsentRecordResponse =
+            throw UnsupportedOperationException()
+
+        override suspend fun childDataExport(childId: String): ResponseBody =
+            throw UnsupportedOperationException()
+
+        override suspend fun deleteChildData(childId: String): ChildDataDeleteResponse =
             throw UnsupportedOperationException()
     }
 

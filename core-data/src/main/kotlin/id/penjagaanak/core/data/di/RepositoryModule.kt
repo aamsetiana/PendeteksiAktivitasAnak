@@ -26,6 +26,8 @@ import id.penjagaanak.core.data.pairing.ChildPairingRepository
 import id.penjagaanak.core.data.pairing.DefaultChildPairingRepository
 import id.penjagaanak.core.data.pairing.DefaultParentPairingRepository
 import id.penjagaanak.core.data.pairing.ParentPairingRepository
+import id.penjagaanak.core.data.privacy.ChildDataRepository
+import id.penjagaanak.core.data.privacy.DefaultChildDataRepository
 import id.penjagaanak.core.data.repository.DefaultEventUploader
 import id.penjagaanak.core.data.repository.EventRepository
 import id.penjagaanak.core.data.repository.EventUploader
@@ -114,4 +116,10 @@ abstract class RepositoryModule {
     abstract fun bindPrivacyConsentRepository(
         impl: DefaultPrivacyConsentRepository,
     ): PrivacyConsentRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindChildDataRepository(
+        impl: DefaultChildDataRepository,
+    ): ChildDataRepository
 }

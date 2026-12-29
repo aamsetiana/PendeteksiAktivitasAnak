@@ -82,12 +82,12 @@
 >
 > **Status ringkas (setelah Paket A — UsageStats, layanan, event, onboarding,
 > grant kedaluwarsa —, celah 9, jadwal lintas tengah malam, batas harian dua
-> tingkat, endpoint tulis jadwal, dan persetujuan privasi di server):** Fase 0
-> ~90%, Fase 1 selesai (termasuk laporan harian hari berjalan), Fase 2 hampir
-> selesai (sisa: QR pairing, deploy Supabase nyata). Fase 3 selesai:
-> permintaan izin, reset harian, grant kedaluwarsa, jadwal lintas tengah malam,
-> jadwal yang dapat dibuat/diubah/dimatikan/dihapus orang tua, dan batas harian
-> (per aplikasi + total semua aplikasi). Fase 4–8 belum.
+> tingkat, endpoint tulis jadwal, persetujuan privasi di server, dan hak subjek
+> data FR-15):** Fase 0 ~90%, Fase 1 selesai (termasuk laporan harian hari
+> berjalan), Fase 2 hampir selesai (sisa: QR pairing, deploy Supabase nyata).
+> Fase 3 selesai: permintaan izin, reset harian, grant kedaluwarsa, jadwal lintas
+> tengah malam, jadwal yang dapat dibuat/diubah/dimatikan/dihapus orang tua, dan
+> batas harian (per aplikasi + total semua aplikasi). Fase 4–8 belum.
 
 ### Fase 2 — Kontrol Aplikasi
 - [x] PolicyEngine + unit test ≥ 90% *(22 test, cakupan 93,2%)*
@@ -107,6 +107,17 @@
       "Setujui versi ini". *(diverifikasi di Postgres lokal: baris kembar
       dicegah `unique`, `audit_log` terisi, versi tidak sah ditolak CHECK;
       Edge Function lolos esbuild — belum diuji ke Supabase nyata)*
+- [x] **Ekspor & hapus permanen data anak** (FR-15 AC1–AC2) — migrasi `0011`
+      (perbaikan trigger `bump_policy_version`/`log_policy_change` agar
+      `delete from children` tidak gagal, kolom `devices.auth_user_id`, fungsi
+      `delete_child_data()` satu transaksi) + Edge Function `child-data`
+      (`GET` ekspor JSON, `DELETE` hapus). Tab Lainnya punya layar **Data anak**
+      dengan tombol ekspor (berkas disimpan lewat pemilih berkas sistem/SAF) dan
+      hapus permanen dengan dialog konfirmasi. *(diverifikasi di Postgres lokal:
+      anak + aturan + jadwal + event + pemakaian + alert terhapus semua,
+      `audit_log` berisi satu baris penghapusan, panggilan kedua → `null`;
+      13 test repository + 13 test ViewModel; Edge Function lolos esbuild — belum
+      diuji ke Supabase nyata)*
 - [x] **UI pairing dua sisi** — kode 6 digit dibuat di tab *Lainnya* app orang tua,
       dimasukkan di app anak → `pair-redeem` → token perangkat tersimpan
       *(diverifikasi di emulator: kode → token → `GET /policy` 200)*
@@ -204,6 +215,23 @@
 >    lokal: event Oktober terhapus, event Desember utuh, angka lama bertahan.
 >    Perangkat klien lama yang belum mengirim `local_day` masih dikelompokkan
 >    memakai tanggal UTC.
+> 10. **Hak subjek data (FR-15) sudah berjalan, tetapi belum semua janji
+>     `SECURITY-PRIVACY.md` §5 tertutup.** Ekspor JSON dan hapus permanen data
+>     anak kini ada di layar **Data anak** (tab Lainnya) lewat Edge Function
+>     `child-data`. Yang belum:
+>     - **Belum diuji ke Supabase nyata** — verifikasi baru di Postgres lokal +
+>       esbuild (sama seperti celah 1). Penghapusan akun auth perangkat lewat
+>       Admin API belum pernah dijalankan sungguhan.
+>     - **Ekspor memotong event mentah di 2000 baris per jenis** (`events_truncated`
+>       + `events_total` ikut ditulis di berkas). Cukup untuk berkas yang bisa
+>       dibuka HP, tetapi bukan salinan penuh bila anak sangat aktif.
+>     - **Belum ada halaman/teks Kebijakan Privasi lengkap** yang menyebut hak
+>       ekspor & hapus ini (masih celah 5).
+>     - **Penghapusan belum mencakup akun orang tua** (menghapus akun Supabase
+>       Auth orang tua sendiri belum ada jalurnya).
+>     - **Cadangan (backup) belum ikut terhapus** — baris yang sudah dihapus
+>       masih ada di dump mingguan (`DATABASE.md` §9) sampai masa simpan backup
+>       habis; kebijakan retensi backup belum ditulis.
 
 ### Fase 3 — Izin & Jadwal
 - [x] Permintaan izin end-to-end *(dipindah ke Fase 2 — sudah jalan)*

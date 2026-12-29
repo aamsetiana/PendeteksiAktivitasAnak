@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +29,7 @@ import id.penjagaanak.core.ui.component.SectionNote
 import id.penjagaanak.core.ui.theme.Space
 
 /** Tujuan yang bisa dibuka dari tab Lainnya. */
-enum class MoreDestination { PerangkatAnak, Privasi }
+enum class MoreDestination { PerangkatAnak, Privasi, DataAnak }
 
 /**
  * Tab "Lainnya" (`desain/ui/orangtua-lainnya.png`, FR-15).
@@ -69,11 +70,17 @@ fun MoreScreen(
                 icon = Icons.Outlined.Balance,
                 onClick = { onOpen(MoreDestination.Privasi) },
             )
+            MoreRow(
+                title = "Data anak",
+                subtitle = "Ekspor salinan data anak atau hapus permanen",
+                icon = Icons.Outlined.FolderOpen,
+                onClick = { onOpen(MoreDestination.DataAnak) },
+            )
         }
 
         SectionNote(
-            "Filter web, notifikasi, kata sandi proteksi, dan ekspor data anak " +
-                "belum tersedia — akan muncul di tab ini setelah fiturnya selesai.",
+            "Filter web, notifikasi, dan kata sandi proteksi belum tersedia — akan " +
+                "muncul di tab ini setelah fiturnya selesai.",
         )
     }
 }

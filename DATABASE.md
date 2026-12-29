@@ -69,6 +69,13 @@ create index idx_app_events_local_day on app_events (local_day);
 -- harus mengetik ulang hari dan jamnya. Trigger 0003 yang sudah terpasang ikut
 -- menaikkan policy_meta.version dan mencatat perubahan di audit_log.
 alter table schedules add column enabled boolean not null default true;
+
+-- devices: akun auth perangkat (migrasi 0011).
+-- Diisi `pair-redeem` dari `auth.admin.createUser`. Tanpa kolom ini, akun auth
+-- perangkat tidak bisa ditelusuri dari anaknya — dan saat orang tua menghapus
+-- data anak (FR-15 AC2), akun itu tertinggal; token perangkat yang sudah bocor
+-- tetap bisa di-refresh selamanya.
+alter table devices add column auth_user_id uuid references auth.users (id) on delete set null;
 ```
 
 ### 3.2 Tabel baru
@@ -220,6 +227,12 @@ returns trigger language plpgsql as $$
 declare cid uuid;
 begin
   cid := coalesce(new.child_id, old.child_id);
+  -- Anak sudah tidak ada (baris ikut terhapus lewat cascade)? Tidak ada versi
+  -- aturan yang perlu dinaikkan, dan `policy_meta` punya FK ke `children` —
+  -- menulis ke sana justru menggagalkan seluruh penghapusan anak (migrasi 0011).
+  if not exists (select 1 from children where id = cid) then
+    return coalesce(new, old);
+  end if;
   insert into policy_meta (child_id, version, updated_at)
     values (cid, 1, now())
   on conflict (child_id) do update
@@ -239,6 +252,12 @@ create trigger trg_app_rules_ver after insert or update or delete on app_rules
 create or replace function log_policy_change()
 returns trigger language plpgsql as $$
 begin
+  -- Sama seperti 5.1: baris yang anaknya sudah tidak ada dilewati. `to_jsonb(old)`
+  -- memuat nama paket, nama jadwal, dan `child_id` — menulisnya saat penghapusan
+  -- berarti data anak tetap tersimpan setelah orang tua meminta hapus permanen.
+  if not exists (select 1 from children where id = coalesce(new.child_id, old.child_id)) then
+    return coalesce(new, old);
+  end if;
   insert into audit_log (actor_id, family_id, action, target, detail)
   values (auth.uid(), child_family(coalesce(new.child_id, old.child_id)),
           tg_op, tg_table_name, to_jsonb(coalesce(new, old)));
@@ -282,6 +301,41 @@ penulisan mana pun — termasuk skrip perbaikan manual.
 `unique (user_id, policy_version)` membuat pengulangan permintaan (retry setelah
 jaringan putus) idempoten; `consented_at` yang lama **tidak ditimpa** karena
 waktu persetujuan pertama itulah yang berlaku.
+
+### 5.5 Hapus permanen data anak: satu transaksi, satu fungsi
+
+`delete_child_data(p_child uuid, p_actor uuid)` (migrasi `0011`) menghapus
+seluruh data satu anak dalam **satu transaksi** dan mengembalikan jumlah baris
+terhapus per tabel (`jsonb`). Dipanggil Edge Function `child-data` (API.md §6b).
+
+- **Satu fungsi, bukan sederet `DELETE` dari Edge Function:** penghapusan yang
+  terputus di tengah meninggalkan data anak setengah terhapus sementara orang tua
+  mengira sudah selesai.
+- **`p_actor` dikirim eksplisit**, bukan `auth.uid()`: Edge Function memakai
+  service role tanpa JWT pengguna. Karena itu EXECUTE dicabut dari
+  `public`/`anon`/`authenticated` dan hanya diberikan ke `service_role` — kalau
+  tidak, siapa pun bisa menghapus data anak orang lain dengan mengarang `p_actor`.
+- **Yang ikut terhapus lewat cascade dari `children`:** devices, pairing_codes,
+  app_rules, category_rules, web_rules, web_category_policy, schedules,
+  policy_meta, daily_limits, access_requests, time_grants, usage_daily, alerts,
+  app_events, web_events, device_tokens.
+- **Baris `audit_log` milik anak** (`detail->>'child_id'`) ikut dihapus — isinya
+  salinan baris aturan (nama paket, nama jadwal) yang tidak boleh tertinggal.
+  Indeks `idx_audit_log_child_detail` mempercepat pencarian itu.
+- **Satu baris `audit_log` sengaja DIBUAT** untuk penghapusan itu sendiri (aktor,
+  waktu, jumlah baris, `child_id` saja) sebagai bukti bahwa permintaan telah
+  dijalankan (`SECURITY-PRIVACY.md` §2). UUID saja tidak mengidentifikasi anak.
+- Mengembalikan `null` bila anak tidak ada → Edge Function menjawab `404`, bukan
+  `200` yang mengarang keberhasilan.
+- **Akun auth perangkat** (`devices.auth_user_id`) dihapus terpisah lewat Admin
+  API oleh Edge Function, setelah data terhapus. Bila gagal, jumlahnya dilaporkan
+  apa adanya ke orang tua.
+
+Karena `delete from children` memicu cascade ke semua tabel aturan, trigger
+`bump_policy_version` dan `log_policy_change` **wajib** melewati baris yang
+anaknya sudah tidak ada (§5.1, §5.2). Tanpa itu penghapusan anak gagal dengan
+`violates foreign key constraint "policy_meta_child_id_fkey"` — hak hapus di UU
+PDP tidak bisa dijalankan sama sekali, bahkan oleh operator.
 
 ---
 
@@ -351,6 +405,8 @@ create index on usage_daily (child_id, day);
 create index on access_requests (child_id, status, created_at desc);
 create index on alerts (child_id, seen, created_at desc);
 create index on devices (child_id);
+-- Pencarian baris audit milik satu anak saat penghapusan (migrasi 0011).
+create index on audit_log ((detail ->> 'child_id'));
 ```
 
 ---

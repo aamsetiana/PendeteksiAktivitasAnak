@@ -35,10 +35,13 @@ PendeteksiAktivitasAnak/
 │       │   ├── PairingViewModel.kt  # kode + hitung mundur
 │       │   └── PairingScreen.kt     # kode 6 digit, salin, keluar
 │       ├── lainnya/             # ★ tab Lainnya (daftar tujuan yang berfungsi)
-│       │   └── MoreScreen.kt        # Perangkat anak, Privasi & persetujuan
+│       │   └── MoreScreen.kt        # Perangkat anak, Privasi, Data anak
 │       ├── privasi/             # ★ layar "Privasi & persetujuan"
 │       │   ├── PrivacyViewModel.kt  # status versi + riwayat persetujuan
 │       │   └── PrivacyScreen.kt     # riwayat (versi + tanggal utuh)
+│       ├── dataanak/            # ★ layar "Data anak" (FR-15)
+│       │   ├── ChildDataViewModel.kt # ekspor + hapus permanen
+│       │   └── ChildDataScreen.kt    # SAF CreateDocument + dialog hapus
 │       ├── home/                # ★ layar Beranda
 │       │   ├── HomeViewModel.kt # Section (memuat/berhasil/gagal)
 │       │   └── HomeScreen.kt
@@ -66,6 +69,8 @@ PendeteksiAktivitasAnak/
 │       │                        # (masuk/daftar/refresh token)
 │       ├── consent/             # ★ PrivacyConsentRepository + PrivacyPolicy.VERSION
 │       │                        # (FR-01 AC2, catatan persetujuan di server)
+│       ├── privacy/             # ★ ChildDataRepository + ExportFileName
+│       │                        # (FR-15, ekspor + hapus permanen data anak)
 │       ├── pairing/             # ★ ParentPairingRepository (profil anak + kode),
 │       │                        # ChildPairingRepository (tukar kode → token)
 │       ├── home/                # HomeRepository, ChildRequestRepository
@@ -98,7 +103,8 @@ PendeteksiAktivitasAnak/
 │   │   ├── 0007_daily_limit_total.sql # batas total semua aplikasi per hari
 │   │   ├── 0008_schedules_enabled.sql # sakelar aktif/nonaktif jadwal
 │   │   ├── 0009_retensi_event.sql # prune_events + purge_old_alerts
-│   │   └── 0010_privacy_consent.sql # persetujuan privasi (FR-01 AC2)
+│   │   ├── 0010_privacy_consent.sql # persetujuan privasi (FR-01 AC2)
+│   │   └── 0011_child_data_rights.sql # hapus permanen data anak (FR-15 AC2)
 │   └── functions/               # Edge Functions (Deno)
 │       ├── _shared/             # cors.ts, auth.ts
 │       ├── pair-create/  pair-redeem/
@@ -107,7 +113,8 @@ PendeteksiAktivitasAnak/
 │       ├── schedules/           # ★ POST/PUT/DELETE jadwal (FR-08)
 │       ├── events-batch/  heartbeat/
 │       ├── access-requests/  reports-daily/
-│       └── privacy-consent/     # ★ GET/POST persetujuan privasi
+│       ├── privacy-consent/     # ★ GET/POST persetujuan privasi
+│       └── child-data/          # ★ GET ekspor / DELETE hapus data anak (FR-15)
 ├── automasi/                   # Otomatisasi lokal
 │   ├── setup.sh                 # setup sekali
 │   ├── check.sh                 # verifikasi (cepat / --full)
@@ -191,6 +198,7 @@ token mana pun yang tersedia, sehingga klien API yang sama bisa dipakai kedua ap
 | Kontrak API | `API.md` **lalu** `core-data/…/remote/` & `supabase/functions/` |
 | Masuk/daftar orang tua | `core-data/…/auth/` + `app-parent/…/auth/` |
 | Persetujuan privasi | `core-data/…/consent/` + `supabase/functions/privacy-consent/` + `app-parent/…/privasi/` |
+| Ekspor & hapus data anak | `core-data/…/privacy/` + `supabase/functions/child-data/` + `app-parent/…/dataanak/` |
 | Alur pairing perangkat | `core-data/…/pairing/` + `app-parent/…/pairing/` + `app-child/…/pairing/` |
 | Tema / komponen UI bersama | `core-ui/` |
 | Versi dependensi | `gradle/libs.versions.toml` |

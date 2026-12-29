@@ -55,13 +55,29 @@ Deno.serve(async (req) => {
   // Buat "user" perangkat lewat Admin API (email sintetis + klaim di app_metadata).
   const email = `device-${dev.id}@penjagaanak.internal`;
   const password = crypto.randomUUID() + crypto.randomUUID();
-  const { error: authErr } = await db.auth.admin.createUser({
+  const { data: authUser, error: authErr } = await db.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
     app_metadata: { device_id: dev.id, child_id: pc.child_id, role: "device" },
   });
-  if (authErr) return error(500, "internal", authErr.message);
+  if (authErr || !authUser?.user) return error(500, "internal", authErr?.message);
+
+  // Simpan akun auth perangkat di baris `devices`. Tanpa ini, penghapusan anak
+  // (FR-15 AC2) meninggalkan akun auth yatim: token perangkat yang sudah bocor
+  // masih bisa di-refresh selamanya, dan `app_metadata`-nya masih menyebut
+  // `child_id` anak yang sudah dihapus.
+  //
+  // Kegagalan di sini TIDAK boleh diabaikan: pairing yang tetap "berhasil"
+  // padahal akun auth-nya tidak tercatat menghasilkan akun yang tidak bisa
+  // ditemukan saat orang tua meminta hapus permanen. Akun yang sudah terlanjur
+  // dibuat langsung dihapus lagi supaya tidak ada yang yatim.
+  const { error: simpanErr } = await db
+    .from("devices").update({ auth_user_id: authUser.user.id }).eq("id", dev.id);
+  if (simpanErr) {
+    await db.auth.admin.deleteUser(authUser.user.id);
+    return error(500, "internal", simpanErr.message);
+  }
 
   // Login untuk memperoleh access token (membawa klaim app_metadata).
   const anon = createClient(
