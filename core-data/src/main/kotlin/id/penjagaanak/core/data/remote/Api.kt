@@ -1,5 +1,7 @@
 package id.penjagaanak.core.data.remote
 
+import kotlinx.serialization.json.JsonObject
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -162,7 +164,44 @@ interface ParentApi {
      */
     @POST("privacy-consent")
     suspend fun recordConsent(@Body body: ConsentRequest): ConsentRecordResponse
+
+    /**
+     * Ekspor seluruh data anak (FR-15 AC1, API.md §6b).
+     *
+     * Dikembalikan sebagai teks mentah, bukan DTO: berkas ekspor harus memuat
+     * **semua** yang dikirim server. DTO dengan `ignoreUnknownKeys` akan
+     * membuang field yang belum dikenal aplikasi versi ini — berkas yang tampak
+     * lengkap padahal ada yang hilang.
+     */
+    @GET("child-data")
+    suspend fun childDataExport(@Query("child_id") childId: String): ResponseBody
+
+    /**
+     * Hapus permanen seluruh data anak (FR-15 AC2).
+     *
+     * Mengembalikan jumlah baris yang dihapus + berapa akun perangkat yang
+     * gagal dihapus, supaya layar bisa menyebut angka sebenarnya (Larangan L8).
+     */
+    @DELETE("child-data")
+    suspend fun deleteChildData(@Query("child_id") childId: String): ChildDataDeleteResponse
 }
+
+/** Respons `DELETE /child-data` (API.md §6b). */
+@kotlinx.serialization.Serializable
+data class ChildDataDeleteResponse(
+    /** Jumlah baris terhapus per tabel; nama tabel → jumlah. */
+    val deleted: JsonObject = JsonObject(emptyMap()),
+    @kotlinx.serialization.SerialName("device_accounts_deleted")
+    val deviceAccountsDeleted: Int = 0,
+    /**
+     * Akun auth perangkat yang gagal dihapus.
+     *
+     * Bukan nol berarti token perangkat yang sudah bocor masih bisa diperbarui —
+     * layar wajib menyebutkannya, bukan mengklaim penghapusan tuntas.
+     */
+    @kotlinx.serialization.SerialName("device_accounts_failed")
+    val deviceAccountsFailed: Int = 0,
+)
 
 /** Payload `POST /privacy-consent` (API.md §6a). */
 @kotlinx.serialization.Serializable

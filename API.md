@@ -542,6 +542,105 @@ Riwayat persetujuan akun ini, terbaru dulu. Dipakai layar **Privasi & persetujua
 
 ---
 
+## 6b. Hak Subjek Data Anak (Ekspor & Hapus)
+
+Dua hak yang dijamin UU PDP No. 27/2022 (FR-15, `RANCANGAN.md` §10.1). Keduanya
+dilayani satu Edge Function `child-data` karena berbagi pemeriksaan kepemilikan
+yang sama — dua function terpisah menggandakan bagian yang paling mahal bila salah.
+
+**Keduanya butuh sesi orang tua.** Sesi perangkat ditolak `401`: HP anak tidak
+boleh mengekspor atau menghapus datanya sendiri.
+
+### GET `/child-data?child_id=<uuid>` (orang tua)
+Ekspor seluruh data satu anak sebagai satu berkas JSON. Dipakai tombol
+**Ekspor data** di layar "Data anak" (tab Lainnya).
+
+**Response 200** — struktur berkas:
+```json
+{
+  "exported_at": "2026-12-29T10:00:00Z",
+  "format_version": 1,
+  "child": { "id": "…", "name": "Aisyah", "birth_year": 2018, "age_profile": "sd_awal", "created_at": "…" },
+  "devices": [
+    { "id": "…", "model": "Redmi 9A", "agent_version": "0.1.0", "mode": "standard",
+      "last_seen": "…", "protection_ok": true, "policy_version_applied": 42, "created_at": "…" }
+  ],
+  "rules": {
+    "apps": [ { "package_name": "com.game.x", "app_label": "Game X", "category": "game", "status": "blocked", "daily_limit_min": 30 } ],
+    "categories": [ { "category": "game", "status": "limited", "daily_limit_min": 60 } ],
+    "web_domains": [ { "domain": "contoh.id", "status": "block" } ],
+    "web_categories": [ { "category": "adult", "action": "block" } ],
+    "schedules": [ { "id": "…", "name": "Jam belajar", "days": [1,2,3,4,5],
+                     "start_time": "18:00", "end_time": "20:00", "mode": "lock_all",
+                     "allowed_packages": [], "enabled": true } ],
+    "daily_limit_min": 120
+  },
+  "access_requests": [ … ],
+  "time_grants": [ … ],
+  "usage_daily": [ { "day": "2026-12-28", "package_name": "com.game.x", "total_ms": 3600000 } ],
+  "alerts": [ { "type": "vpn_revoked", "detail": { }, "created_at": "…", "seen": false } ],
+  "app_events": [ { "package_name": "com.game.x", "event": "session", "duration_ms": 120000, "local_day": "2026-12-28", "ts": "…" } ],
+  "web_events": [ { "domain": "contoh.id", "action": "block", "ts": "…" } ],
+  "events_truncated": false,
+  "events_total": { "app": 812, "web": 34 }
+}
+```
+
+Aturan:
+- **Kepemilikan diperiksa eksplisit** (anak → keluarga → `owner_id = claims.sub`).
+  Bukan milik akun ini → `403 forbidden`; `child_id` tidak ada → juga `403`, bukan
+  `404` — membedakannya memberi tahu penyerang anak mana yang ada.
+- `child_id` wajib; tanpa itu `400 bad_request`.
+- **`devices.fcm_token` tidak pernah ikut diekspor.** Itu kredensial push perangkat,
+  bukan data tentang anak; berkas ekspor yang dibagikan ke mana saja tidak boleh
+  menjadi kunci untuk mengirim notifikasi ke HP anak.
+- `events_total` berisi jumlah **sebenarnya** di server; `events_truncated: true`
+  berarti berkas memuat `MAX_EVENTS = 2000` baris terbaru per jenis. Yang dipotong
+  **dinyatakan**, bukan disembunyikan (Larangan L8).
+- Event mentah hanya mencakup rentang retensi (7–30 hari, `DATABASE.md` §6); yang
+  lebih lama memang sudah dipangkas. Agregat `usage_daily` disimpan lebih lama.
+- `daily_limit_min: null` berarti orang tua belum menetapkan batas total — **bukan**
+  nol.
+- Gagal membaca salah satu bagian → `500 internal`, bukan berkas yang tampak
+  lengkap padahal isinya bolong.
+- Bentuk JSON di atas adalah kontrak berkas, bukan DTO di klien: `core-data`
+  menyimpan `ResponseBody` mentah agar field yang belum dikenal aplikasi versi ini
+  tidak terbuang saat berkas ditulis.
+
+### DELETE `/child-data?child_id=<uuid>` (orang tua)
+Hapus permanen seluruh data satu anak (FR-15 AC2). Tidak bisa dibatalkan.
+
+**Response 200**
+```json
+{
+  "deleted": { "children": 1, "app_rules": 3, "schedules": 2, "devices": 1, "app_events": 812 },
+  "device_accounts_deleted": 1,
+  "device_accounts_failed": 0
+}
+```
+
+Aturan:
+- Penghapusan dijalankan **satu transaksi** lewat RPC `delete_child_data(p_child, p_actor)`
+  (`DATABASE.md` §5.5): anak, perangkat, aturan, jadwal, event, pemakaian harian,
+  permintaan izin, dan alert ikut terhapus — atau tidak sama sekali. Baris
+  `families` (wadah akun orang tua) tetap ada; yang dihapus adalah anak beserta
+  seluruh datanya.
+- `p_actor` dikirim eksplisit karena Edge Function memakai service role tanpa JWT
+  pengguna; aktor tetap harus tercatat di audit.
+- **Satu baris `audit_log` dibuat** untuk penghapusan ini sendiri (aktor, waktu,
+  jumlah baris, `child_id` saja) sebagai bukti; baris audit lama milik anak dihapus.
+- Anak tidak ada / sudah dihapus lebih dulu → `404 not_found` (RPC mengembalikan
+  `null`), bukan `200` karangan.
+- **Akun auth perangkat** (`devices.auth_user_id`) ikut dihapus lewat Admin API
+  setelah data terhapus. `device_accounts_failed > 0` berarti ada token perangkat
+  yang masih bisa di-refresh — klien wajib menyebut angka itu apa adanya
+  (Larangan L8), bukan mengklaim penghapusan tuntas.
+- Urutan sengaja: data dulu, akun auth terakhir. Bila penghapusan data gagal, HP
+  anak masih punya kredensial yang berfungsi dan orang tua cukup mengulang.
+- Sesi perangkat ditolak `401`; bukan milik akun ini ditolak `403`.
+
+---
+
 ## 7. Otorisasi per Endpoint
 
 | Endpoint | Orang tua | Perangkat anak | Service role |
@@ -562,6 +661,8 @@ Riwayat persetujuan akun ini, terbaru dulu. Dipakai layar **Privasi & persetujua
 | `/access-requests/{id}/decision` | ✔ | — | ✔ |
 | `/reports/daily` | ✔ | — | ✔ |
 | `/privacy-consent` (GET/POST) | ✔ (riwayat sendiri) | — | ✔ |
+| `/child-data` (GET) | ✔ (anak sendiri) | — | ✔ |
+| `/child-data` (DELETE) | ✔ (anak sendiri) | — | ✔ |
 
 ---
 

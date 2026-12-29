@@ -5,6 +5,68 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Ekspor & hapus permanen data anak (FR-15 AC1–AC2, UU PDP No. 27/2022)** —
+  `PRD.md` FR-15, `RANCANGAN.md` §10.1, dan `SECURITY-PRIVACY.md` §5 menjanjikan
+  hak subjek data: orang tua bisa meminta salinan data anaknya dan menghapusnya
+  permanen. Tidak ada satu pun jalurnya — dan ternyata **tombol hapus tidak bisa
+  dibuat** tanpa perbaikan di bawah: `delete from children` gagal dengan
+  `insert or update on table "policy_meta" violates foreign key constraint
+  "policy_meta_child_id_fkey"` karena trigger `bump_policy_version` (0003)
+  menulis `policy_meta` untuk anak yang sedang dihapus. Sekarang:
+  - Migrasi `0011`: `bump_policy_version` dan `log_policy_change` melewati baris
+    yang anaknya sudah tidak ada. Diperbaiki **di fungsi trigger**, bukan dengan
+    mematikan trigger: yang salah hanya perilakunya saat cascade — mematikan
+    trigger membuat perubahan aturan lain kehilangan jejak audit. Audit juga
+    dilewati saat cascade karena `to_jsonb(old)` memuat nama paket, nama jadwal,
+    dan `child_id` — data anak tidak boleh tertinggal setelah penghapusan.
+  - Migrasi `0011`: kolom `devices.auth_user_id` (diisi `pair-redeem` dari
+    `auth.admin.createUser`). Tanpa ini akun auth perangkat yatim: token
+    perangkat yang sudah bocor bisa di-refresh selamanya dan `app_metadata` masih
+    menyebut `child_id` yang sudah dihapus.
+  - Migrasi `0011`: fungsi `delete_child_data(p_child, p_actor)` — **satu
+    transaksi** untuk semua tabel anak (bukan sederet `DELETE` yang bisa terputus
+    di tengah). `p_actor` dikirim eksplisit karena Edge Function memakai service
+    role tanpa JWT pengguna; karena itu EXECUTE dicabut dari
+    `public`/`anon`/`authenticated`, hanya `service_role`. Mengembalikan `null`
+    bila anak tidak ada → pemanggil menjawab `404`, bukan `200` karangan. Satu
+    baris `audit_log` **dibuat** untuk penghapusan itu sendiri (aktor, waktu,
+    jumlah baris, `child_id` saja) sebagai bukti; baris audit lama milik anak
+    (yang memuat salinan aturan) dihapus.
+  - Edge Function `child-data`: `GET /child-data?child_id=` (ekspor JSON) dan
+    `DELETE /child-data?child_id=` (hapus). Satu function karena keduanya hak
+    subjek data yang sama dan berbagi pemeriksaan kepemilikan. Sesi perangkat
+    ditolak `401` — HP anak tidak boleh mengekspor/menghapus datanya sendiri.
+    Ekspor **tidak** menyertakan `devices.fcm_token` (kredensial push, bukan data
+    anak); event mentah dibatasi 2000 baris per jenis dan pemotongannya
+    dinyatakan (`events_truncated`, `events_total`), bukan disembunyikan.
+    Penghapusan akun auth perangkat dilakukan setelah data terhapus; jumlah yang
+    gagal dilaporkan apa adanya.
+  - `ChildDataRepository` + `ParentApi.childDataExport/deleteChildData` + DTO
+    `ChildDataDeleteResponse` + binding Hilt. Ekspor di klien memakai
+    `ResponseBody` mentah (bukan DTO) supaya field yang belum dikenal aplikasi
+    tidak terbuang saat berkas ditulis; berkas kosong / bukan JSON →
+    `LoadResult.Failure`, bukan berkas "kosong". Nama berkas dibersihkan
+    (`ExportFileName.of`) — nama anak berasal dari isian orang tua, `../` tidak
+    boleh menjadi path. Penghapusan yang berhasil mengosongkan `ProfileStore`
+    (`setChild(null, null)`); yang gagal tidak.
+  - Tab **Lainnya** dapat baris **Data anak** → layar `ChildDataScreen`: pilih
+    anak, tombol **Ekspor data** (berkas disimpan lewat pemilih berkas sistem/SAF
+    `CreateDocument`, tanpa izin penyimpanan dan tanpa FileProvider), dan **Hapus
+    permanen data anak** dengan dialog konfirmasi. `deviceAccountsFailed > 0`
+    disebut apa adanya di layar — menyembunyikannya membuat orang tua mengira
+    penghapusan tuntas (Larangan L8).
+  - 26 unit test baru (`ChildDataRepositoryTest` 13,
+    `ChildDataViewModelTest` 13; fake `ParentApi` diperbarui di empat test lama).
+    Uji mutasi: pesan "tersimpan" yang dipaksa muncul saat ekspor dibatalkan dan
+    pesan "dihapus permanen" yang dipaksa muncul saat akun perangkat gagal
+    dihapus — keduanya membuat test gagal.
+  - `API.md` §6b + baris tabel otorisasi §7, `DATABASE.md`
+    §3.1/§5.1/§5.2/§5.5/§7, `ROADMAP.md` (Fase 2 + celah 10),
+    `RANCANGAN.md` §10.1, `SECURITY-PRIVACY.md` §5/§7, `STRUKTUR.md`.
+  - Diverifikasi di Postgres lokal `penjaga_test`: anak + app_rules + schedules +
+    app_events + usage_daily + alerts semuanya 0 setelah `delete_child_data`,
+    `audit_log` berisi satu baris `action='delete'`, panggilan kedua → `null`.
+    Edge Function lolos `esbuild`; belum diuji terhadap Supabase nyata (celah 1).
 - **Persetujuan privasi kini tercatat di server (FR-01 AC2, UU PDP)** —
   `RANCANGAN.md` §10.1, `PRD.md` FR-01 AC2, dan `SECURITY-PRIVACY.md` §2 sudah
   menjanjikan persetujuan orang tua **dicatat** (versi kebijakan + waktu +
@@ -33,11 +95,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
     orang tua bisa menutup lalu membuka aplikasi dan langsung masuk dengan
     persetujuan yang tak pernah tersimpan. Pesannya menyebut "belum tersimpan"
     dan langkah berikutnya, dan sandi tidak tertinggal di state.
-  - Tab **Lainnya** kini berupa daftar tujuan (`MoreScreen`) dengan dua baris
-    yang benar-benar berfungsi — "Perangkat anak" dan "Privasi & persetujuan".
-    Baris lain dari desain (Filter web, Notifikasi, Kata sandi proteksi, Ekspor
-    data anak) **tidak** ditampilkan sebagai baris mati; ada catatan jujur bahwa
-    fiturnya belum ada (Larangan L8).
+  - Tab **Lainnya** kini berupa daftar tujuan (`MoreScreen`) dengan baris-baris
+    yang benar-benar berfungsi — "Perangkat anak" dan "Privasi & persetujuan"
+    (menyusul "Data anak" di entri FR-15 di atas). Baris lain dari desain (Filter
+    web, Notifikasi, Kata sandi proteksi) **tidak** ditampilkan sebagai baris
+    mati; ada catatan jujur bahwa fiturnya belum ada (Larangan L8).
   - Layar **Privasi & persetujuan** (`PrivacyScreen`): status versi aplikasi
     tercatat/belum, tombol "Setujui versi ini", dan riwayat persetujuan dengan
     tanggal utuh (`ConsentDateFormat`, bukan "3 hari lalu" — catatan kepatuhan

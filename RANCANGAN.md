@@ -575,6 +575,7 @@ Respons: `200 {"accepted": n, "duplicates": m, "policy_version": 42}`. Jika `pol
   *Tercatat di tabel `privacy_consents` (`DATABASE.md` §5.4, kontrak `API.md` §6a); yang belum: teks Kebijakan Privasi lengkap di aplikasi + halaman publiknya (`ROADMAP.md` celah 5).*
 - **Data minimal:** nama aplikasi, domain, durasi — tidak ada isi pesan/layar/suara.
 - **Hak subjek data:** akses (ekspor), hapus (hapus data anak), retensi terbatas (7–30 hari event).
+  *Ekspor & hapus permanen ada di layar **Data anak** (tab Lainnya) lewat Edge Function `child-data` (`API.md` §6b, `DATABASE.md` §5.5); retensi lewat `prune_events` (migrasi `0009`). Yang belum: kebijakan retensi cadangan dan penghapusan akun orang tua sendiri (`ROADMAP.md` celah 10).*
 - **Transparansi:** kebijakan privasi ringkas + bagian "data apa yang kami simpan".
 - **Keamanan:** TLS, RLS, token perangkat tercakup, hash PIN.
 
