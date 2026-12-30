@@ -24,4 +24,16 @@ abstract class OnboardingModule {
     @Binds
     @Singleton
     abstract fun bindOnboardingStore(impl: PrefsOnboardingStore): OnboardingStore
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceVendorDetector(
+        impl: AndroidDeviceVendorDetector,
+    ): DeviceVendorDetector
+
+    @Binds
+    @Singleton
+    abstract fun bindVendorGuideOpener(
+        impl: AndroidVendorGuideOpener,
+    ): VendorGuideOpener
 }

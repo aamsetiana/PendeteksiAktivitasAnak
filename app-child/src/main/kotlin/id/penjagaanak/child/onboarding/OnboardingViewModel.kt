@@ -21,6 +21,14 @@ data class OnboardingUiState(
      * sama sekali hanya karena merek HP tidak punya layar pengaturan tertentu.
      */
     val allRequiredGranted: Boolean = false,
+    /** Merek HP yang terdeteksi otomatis dari perangkat. */
+    val detectedVendor: DeviceVendor = DeviceVendor.OTHER,
+    /** Merek HP yang sedang ditampilkan panduannya (bisa diganti manual). */
+    val selectedVendor: DeviceVendor = DeviceVendor.OTHER,
+    /** Isi panduan Autostart dan baterai untuk [selectedVendor]. */
+    val vendorGuide: VendorBatteryGuide = VendorBatteryGuides.guideFor(DeviceVendor.OTHER),
+    /** Hasil terakhir saat orang tua menekan tombol buka pengaturan merek HP. */
+    val vendorOpenResult: VendorOpenResult? = null,
 )
 
 /**
@@ -39,9 +47,34 @@ data class OnboardingUiState(
 class OnboardingViewModel @Inject constructor(
     private val checker: PermissionChecker,
     private val opener: PermissionSettingsOpener,
+    private val vendorDetector: DeviceVendorDetector,
+    private val vendorOpener: VendorGuideOpener,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(OnboardingUiState())
+    /** Konstruktor ringkas untuk test lama yang hanya menguji daftar izin. */
+    constructor(
+        checker: PermissionChecker,
+        opener: PermissionSettingsOpener,
+    ) : this(
+        checker = checker,
+        opener = opener,
+        vendorDetector = object : DeviceVendorDetector {
+            override fun detect(): DeviceVendor = DeviceVendor.OTHER
+        },
+        vendorOpener = object : VendorGuideOpener {
+            override fun open(guide: VendorBatteryGuide): VendorOpenResult =
+                VendorOpenResult.OPENED_SYSTEM_FALLBACK
+        },
+    )
+
+    private val initialVendor = vendorDetector.detect()
+    private val _state = MutableStateFlow(
+        OnboardingUiState(
+            detectedVendor = initialVendor,
+            selectedVendor = initialVendor,
+            vendorGuide = VendorBatteryGuides.guideFor(initialVendor),
+        ),
+    )
     val state: StateFlow<OnboardingUiState> = _state.asStateFlow()
 
     init {
@@ -74,6 +107,23 @@ class OnboardingViewModel @Inject constructor(
     /** Buka layar pengaturan sistem untuk satu izin. */
     fun openSettings(kind: PermissionKind) {
         opener.open(kind)
+    }
+
+    /** Pilih merek HP lain secara manual untuk melihat langkah yang sesuai. */
+    fun selectVendor(vendor: DeviceVendor) {
+        _state.update {
+            it.copy(
+                selectedVendor = vendor,
+                vendorGuide = VendorBatteryGuides.guideFor(vendor),
+                vendorOpenResult = null,
+            )
+        }
+    }
+
+    /** Coba buka layar Autostart/Baterai merek HP yang sedang dipilih beserta fallback aman. */
+    fun openVendorSettings() {
+        val result = vendorOpener.open(_state.value.vendorGuide)
+        _state.update { it.copy(vendorOpenResult = result) }
     }
 }
 
