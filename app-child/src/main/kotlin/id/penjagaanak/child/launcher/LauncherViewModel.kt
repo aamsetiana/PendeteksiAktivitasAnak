@@ -121,6 +121,8 @@ data class LauncherUiState(
     val policySource: PolicySource = PolicySource.Unknown,
     /** Versi aturan dari server; 0 = belum pernah menerima. */
     val policyVersion: Int = 0,
+    /** Jadwal yang sedang aktif saat ini agar anak paham alasan aturan berlaku. */
+    val activeSchedule: ActiveScheduleInfo? = null,
 ) {
     /** Sisa waktu bermain; `null` bila orang tua belum menetapkan batas total. */
     val remainingMs: Long?
@@ -181,6 +183,12 @@ class LauncherViewModel @Inject constructor(
      * harus tetap berjalan walau jaringan sedang putus.
      */
     private var grantExpiryJob: Job? = null
+
+    /**
+     * Tugas satu kali jalan yang menyegarkan indikator dan daftar aplikasi tepat
+     * saat jadwal mulai atau berakhir, juga saat jaringan sedang putus.
+     */
+    private var scheduleBoundaryJob: Job? = null
 
     /**
      * Pengunci satu putaran muat aturan.
@@ -274,6 +282,7 @@ class LauncherViewModel @Inject constructor(
             }
         }
         scheduleGrantExpiry()
+        scheduleNextScheduleBoundary()
         loadApps()
         refreshBlockedApp()
     }
@@ -306,6 +315,28 @@ class LauncherViewModel @Inject constructor(
             // Minimal 1 ms: `delay(0)` akan langsung bangun tanpa jeda bila jam
             // perangkat tepat di detik kedaluwarsa.
             delay((nextExpiryMs - nowMs).coerceAtLeast(1L))
+            loadApps()
+            refreshBlockedApp()
+        }
+    }
+
+    /**
+     * Segarkan indikator jadwal dan daftar ikon tepat saat jadwal mulai atau berakhir.
+     *
+     * Satu kali jalan (bukan loop) agar tidak memicu pengulangan tanpa batas pada
+     * coroutine test yang memakai waktu virtual; pemuatan aturan berikutnya akan
+     * menjadwalkan ulang batas selanjutnya.
+     */
+    private fun scheduleNextScheduleBoundary() {
+        scheduleBoundaryJob?.cancel()
+        val delayMs = ActiveScheduleResolver.nextBoundaryDelayMs(
+            schedules = rules.schedules,
+            now = now(),
+            zone = clock.zone(),
+        ) ?: return
+
+        scheduleBoundaryJob = viewModelScope.launch {
+            delay(delayMs)
             loadApps()
             refreshBlockedApp()
         }
@@ -413,6 +444,8 @@ class LauncherViewModel @Inject constructor(
     }
 
     private fun loadApps() {
+        val currentNow = now()
+        val currentZone = clock.zone()
         val installed = installedApps ?: appsReader.launchable().also { installedApps = it }
         val entries = LauncherFilter.entries(
             installed = installed,
@@ -420,9 +453,10 @@ class LauncherViewModel @Inject constructor(
             grants = grants,
             usageByPackage = usageByPackage,
             totalUsageTodayMs = _state.value.usageTodayMs,
-            now = now(),
-            zone = clock.zone(),
+            now = currentNow,
+            zone = currentZone,
         )
+        val activeSchedule = ActiveScheduleResolver.resolve(rules, currentNow, currentZone)
         _state.update {
             it.copy(
                 // Aplikasi LIMITED yang waktunya habis tetap tampil supaya anak
@@ -431,6 +465,7 @@ class LauncherViewModel @Inject constructor(
                 // Daftar kosong padahal perangkat punya aplikasi = kemungkinan izin
                 // belum aktif. Tampilkan pesan yang bisa ditindaklanjuti.
                 appsLoadFailed = installed.isEmpty(),
+                activeSchedule = activeSchedule,
             )
         }
     }
@@ -626,6 +661,10 @@ class LauncherViewModel @Inject constructor(
 
     override fun onCleared() {
         stopPolling()
+        grantExpiryJob?.cancel()
+        grantExpiryJob = null
+        scheduleBoundaryJob?.cancel()
+        scheduleBoundaryJob = null
         super.onCleared()
     }
 
