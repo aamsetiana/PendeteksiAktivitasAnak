@@ -58,6 +58,10 @@ sealed interface WebFilterDecision {
 /**
  * Mesin keputusan filter web DNS lokal (RANCANGAN §3.3, PRD FR-10, ADR-005).
  *
+ * TODO(fase-4): belum ada pemanggil di produksi. Mesin ini baru akan dipakai
+ * `VpnDnsService` saat filter web diaktifkan (ROADMAP Fase 4: "VPN DNS lokal +
+ * blocklist"). Sampai saat itu ia hanya diuji unit test.
+ *
  * Urutan evaluasi dibuat deterministik dan fail-safe (Larangan L6):
  * 1. Domain rusak/tidak valid -> `Block(UNKNOWN_TARGET)`
  * 2. Allowlist darurat -> `Allow(EMERGENCY_ALLOWLIST)` (menang bahkan saat tamper)
