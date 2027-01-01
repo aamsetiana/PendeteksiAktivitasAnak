@@ -11,6 +11,11 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Pendeteksi tamper lokal yang menyatukan status izin, waktu tepercaya, dan antrean
  * sinyal alert (`RANCANGAN.md` §3.4 & §3.7, `PRD.md` FR-12).
+ *
+ * TODO(fase-5): belum dipanggil dari layanan mana pun. Pemanggil yang dituju
+ * adalah `MonitorService` (evaluasi berkala) dan pengirim alert/FCM, sesuai
+ * ROADMAP Fase 5 ("Semua jalur tamper memicu alert"). Sampai saat itu kelas ini
+ * hanya tercakup unit test.
  */
 interface TamperGuard {
     val status: StateFlow<ProtectionStatusSnapshot>
