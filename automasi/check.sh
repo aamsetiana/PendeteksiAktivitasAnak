@@ -45,8 +45,14 @@ run() { # run "nama" "perintah"
 }
 
 has_gradle() { [ -x "./gradlew" ] || [ -f "./settings.gradle" ] || [ -f "./settings.gradle.kts" ]; }
-has_kt() { find . -type f -name '*.kt' -not -path './.git/*' -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' -not -path '*/build/*' | grep -q .; }
-has_sql() { find . -type f -name '*.sql' -path '*/supabase/*' -not -path '*/build/*' | grep -q .; }
+# `grep -q` keluar begitu menemukan baris pertama, sehingga `find` di sisi kiri
+# pipa menerima SIGPIPE (exit 141). Dengan `set -o pipefail` seluruh pipa
+# dianggap gagal — padahal file-nya ada. Akibatnya blok pemeriksaan Android
+# dilewati diam-diam sementara skrip tetap melaporkan LULUS. Pakai `grep -m1`
+# yang membaca sampai habis, atau `head -1` lewat variabel, agar tidak SIGPIPE.
+has_kt() { [ -n "$(find . -type f -name '*.kt' -not -path './.git/*' -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' -not -path '*/build/*' -print -quit)" ]; }
+has_sql() { [ -n "$(find . -type f -name '*.sql' -path '*/supabase/*' -not -path '*/build/*' -print -quit)" ]; }
+has_web() { [ -n "$(find . -type f \( -name '*.html' -o -name '*.tsx' -o -name '*.jsx' \) -not -path './.git/*' -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' -not -path './graphify-out/*' -not -path '*/build/*' -not -path '*/node_modules/*' -print -quit)" ]; }
 
 echo -e "${BLUE}══════════════════════════════════════════════════════════${NC}"
 echo -e "${BLUE}  Penjaga Anak — Pemeriksaan Otomatis $([ $FULL -eq 1 ] && echo '(FULL)' || echo '(cepat)')${NC}"
@@ -65,8 +71,13 @@ if [ -z "$MISSING" ]; then ok "semua dokumen inti ada"; else bad "dokumen hilang
 # 2. Android: format + lint + unit test
 # ---------------------------------------------------------------------------
 if has_gradle && has_kt; then
+  # Keluaran `gradlew :tasks --all` ditampung dulu, bukan dialirkan ke `grep -qi`:
+  # `grep -q` keluar pada kecocokan pertama sehingga Gradle kena SIGPIPE, dan
+  # dengan `set -o pipefail` hasilnya dianggap gagal — gerbang ktlint/cakupan
+  # terlewati diam-diam. Variabel menghilangkan pipa sepenuhnya.
+  GRADLE_TASKS="$(./gradlew :tasks --all 2>/dev/null || true)"
   # ktlint opsional (tidak dikonfigurasi di scaffold awal).
-  if ./gradlew :tasks --all 2>/dev/null | grep -qi ktlintCheck; then
+  if grep -qi ktlintCheck <<<"$GRADLE_TASKS"; then
     run "ktlint" ./gradlew --quiet ktlintCheck
   else
     warn "ktlint belum dikonfigurasi (lewati)"
@@ -76,7 +87,8 @@ if has_gradle && has_kt; then
   # Cakupan core-policy (bila ada task-nya)
   if [ -d core-policy ]; then
     step "Cakupan core-policy"
-    if ./gradlew :core-policy:tasks --all 2>/dev/null | grep -qi jacocoTestReport; then
+    CORE_TASKS="$(./gradlew :core-policy:tasks --all 2>/dev/null || true)"
+    if grep -qi jacocoTestReport <<<"$CORE_TASKS"; then
       ./gradlew --quiet :core-policy:jacocoTestReport >/dev/null 2>&1 && ok "laporan cakupan dibuat" || warn "jacoco gagal"
       # Gerbang cakupan ≥ 90% (INSTRUCTION).
       if command -v python3 >/dev/null 2>&1 && [ -f core-policy/build/reports/jacoco/test/jacocoTestReport.xml ]; then
@@ -151,7 +163,7 @@ fi
 # 4. Design detector (impeccable) — hanya bila ada UI web/HTML; Compose = manual
 # ---------------------------------------------------------------------------
 if command -v node >/dev/null 2>&1 && ls .opencode/skills/impeccable/scripts/impeccable >/dev/null 2>&1; then
-  if find . -type f \( -name '*.html' -o -name '*.tsx' -o -name '*.jsx' \) -not -path './.git/*' -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' -not -path './graphify-out/*' -not -path '*/build/*' -not -path '*/node_modules/*' | grep -q .; then
+  if has_web; then
     step "Design detector (impeccable)"
     .opencode/skills/impeccable/scripts/impeccable detect --json . >/tmp/impeccable-detect.json 2>/dev/null \
       && ok "detector bersih" || { warn "detector menemukan isu (lihat /tmp/impeccable-detect.json)"; }
