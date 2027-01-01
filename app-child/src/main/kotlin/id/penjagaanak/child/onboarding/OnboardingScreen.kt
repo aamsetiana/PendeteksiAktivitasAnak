@@ -1,17 +1,21 @@
 package id.penjagaanak.child.onboarding
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,11 +29,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.penjagaanak.core.ui.component.BannerTone
 import id.penjagaanak.core.ui.component.PenjagaCard
+import id.penjagaanak.core.ui.component.PenjagaOutlinedButton
 import id.penjagaanak.core.ui.component.PenjagaPrimaryButton
 import id.penjagaanak.core.ui.component.PenjagaTextButton
 import id.penjagaanak.core.ui.component.StatusBanner
-import id.penjagaanak.core.ui.component.BannerTone
 import id.penjagaanak.core.ui.theme.Space
 
 /**
@@ -59,6 +64,8 @@ fun OnboardingScreen(
     OnboardingContent(
         state = state,
         onOpenSettings = viewModel::openSettings,
+        onSelectVendor = viewModel::selectVendor,
+        onOpenVendorSettings = viewModel::openVendorSettings,
         onRefresh = viewModel::refresh,
         onDone = onDone,
         modifier = modifier,
@@ -71,6 +78,8 @@ internal fun OnboardingContent(
     onOpenSettings: (PermissionKind) -> Unit,
     onRefresh: () -> Unit,
     onDone: () -> Unit,
+    onSelectVendor: (DeviceVendor) -> Unit = {},
+    onOpenVendorSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val belum = state.permissions.filter { it.required && !it.granted }
@@ -115,6 +124,15 @@ internal fun OnboardingContent(
                     "dipakai — batas waktu tidak akan berjalan.",
             )
         }
+
+        VendorBatteryGuideCard(
+            detectedVendor = state.detectedVendor,
+            selectedVendor = state.selectedVendor,
+            guide = state.vendorGuide,
+            openResult = state.vendorOpenResult,
+            onSelectVendor = onSelectVendor,
+            onOpenVendorSettings = onOpenVendorSettings,
+        )
 
         PenjagaPrimaryButton(
             text = if (state.allRequiredGranted) "Lanjut" else "Lanjut tanpa izin",
@@ -179,6 +197,134 @@ private fun PermissionRow(
                 text = "Atur",
                 onClick = { onOpenSettings(permission.kind) },
             )
+        }
+    }
+}
+
+/**
+ * Panduan Autostart dan penghemat baterai per merek HP (PRD FR-03 AC2, RANCANGAN §3.5).
+ *
+ * Tidak menampilkan centang palsu untuk Mulai Otomatis karena Android tidak
+ * menyediakan API publik untuk memeriksanya (Larangan L8).
+ */
+@Composable
+private fun VendorBatteryGuideCard(
+    detectedVendor: DeviceVendor,
+    selectedVendor: DeviceVendor,
+    guide: VendorBatteryGuide,
+    openResult: VendorOpenResult?,
+    onSelectVendor: (DeviceVendor) -> Unit,
+    onOpenVendorSettings: () -> Unit,
+) {
+    PenjagaCard {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(
+                text = "Panduan merek HP",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (selectedVendor == detectedVendor) {
+                    "Terdeteksi: ${guide.brandDisplayName} (${guide.systemUiName})"
+                } else {
+                    "Menampilkan panduan: ${guide.brandDisplayName} (${guide.systemUiName})"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        ) {
+            DeviceVendor.entries.forEach { vendor ->
+                val itemGuide = VendorBatteryGuides.guideFor(vendor)
+                val selected = vendor == selectedVendor
+                FilterChip(
+                    selected = selected,
+                    onClick = { onSelectVendor(vendor) },
+                    label = { Text(itemGuide.shortChipLabel) },
+                    leadingIcon = if (selected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.heightIn(min = Space.touchTarget),
+                )
+            }
+        }
+
+        Text(
+            text = guide.summary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            guide.steps.forEachIndexed { index, step ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        text = "${index + 1}.",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = step.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = step.detail,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = "Sistem Android tidak dapat memeriksa status Mulai Otomatis merek HP secara otomatis. Pastikan langkah di atas sudah diterapkan.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        PenjagaOutlinedButton(
+            text = guide.actionLabel,
+            onClick = onOpenVendorSettings,
+        )
+
+        when (openResult) {
+            VendorOpenResult.OPENED_SYSTEM_FALLBACK -> StatusBanner(
+                tone = BannerTone.INFO,
+                title = "Membuka pengaturan baterai sistem",
+                message = guide.fallbackNote,
+            )
+
+            VendorOpenResult.FAILED -> StatusBanner(
+                tone = BannerTone.WARNING,
+                title = "Layar pengaturan tidak bisa dibuka otomatis",
+                message = guide.fallbackNote,
+            )
+
+            VendorOpenResult.OPENED_VENDOR_SCREEN, null -> Unit
         }
     }
 }
