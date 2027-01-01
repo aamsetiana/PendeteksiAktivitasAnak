@@ -22,7 +22,15 @@ sealed interface BlocklistSyncResult {
     data class Rejected(val reason: String) : BlocklistSyncResult
 }
 
-/** Mengelola pemuatan awal, cache lokal atomik, dan pembaruan mingguan blocklist. */
+/**
+ * Mengelola pemuatan awal, cache lokal atomik, dan pembaruan mingguan blocklist.
+ *
+ * TODO(fase-4): belum dipanggil dari layar/layanan mana pun. Pemanggil yang
+ * dituju: `VpnDnsService` (sumber [current] untuk keputusan filter) dan
+ * penjadwalan [BlocklistSyncWorker.schedule] saat aplikasi pertama kali jalan
+ * (ROADMAP Fase 4). `DefaultBlocklistSyncConfig` juga masih mengembalikan `null`
+ * karena URL CDN resmi belum ditetapkan — sinkronisasi belum pernah mengunduh.
+ */
 interface BlocklistRepository {
     val current: StateFlow<DomainBlocklist>
     val metadata: StateFlow<BlocklistMetadata>
