@@ -79,4 +79,28 @@ class DomainBlocklistTest {
         assertEquals(0, DomainBlocklist.EMPTY.size)
         assertNull(DomainBlocklist.EMPTY.match("example.com"))
     }
+
+    @Test
+    fun `entri paling spesifik menang saat induk dan subdomain sama-sama terdaftar`() {
+        // Penelusuran trie berjalan dari TLD ke dalam, sehingga kecocokan pertama
+        // yang ditemukan justru yang paling umum. Mengembalikannya membuat kategori
+        // `adult` pada subdomain tertutup oleh kategori `ads` milik induknya.
+        val list = DomainBlocklist.Builder()
+            .add("example.com", category = "ads")
+            .add("badsite.example.com", category = "adult")
+            .build()
+
+        assertEquals(
+            BlocklistMatch("badsite.example.com", "adult"),
+            list.match("badsite.example.com"),
+        )
+        assertEquals(
+            BlocklistMatch("badsite.example.com", "adult"),
+            list.match("cdn.badsite.example.com"),
+        )
+        assertEquals(
+            BlocklistMatch("example.com", "ads"),
+            list.match("lain.example.com"),
+        )
+    }
 }

@@ -21,25 +21,34 @@ class DomainBlocklist private constructor(
 ) {
 
     /**
-     * Kembalikan entri blocklist pertama yang cocok pada batas label, atau `null`.
+     * Kembalikan entri blocklist **paling spesifik** yang cocok pada batas label,
+     * atau `null` bila tidak ada.
+     *
+     * Penelusuran berjalan dari TLD ke dalam, jadi kecocokan yang ditemukan lebih
+     * dulu justru yang paling umum (`example.com`). Mengembalikannya begitu saja
+     * membuat entri khusus (`badsite.example.com` berkategori `adult`) tertutup
+     * oleh induknya yang berkategori `ads` — kategori salah, dan pengecualian
+     * `ALLOWED` untuk kategori `adult` tidak pernah berlaku.
      */
     fun match(domain: String): BlocklistMatch? {
         val normalized = DomainName.normalize(domain) ?: return null
         val labels = normalized.split('.')
         var node = root
         var matchedLabels = 0
+        var best: BlocklistMatch? = null
         for (i in labels.lastIndex downTo 0) {
-            val next = node.children[labels[i]] ?: return null
+            // Label yang tidak ada di trie berarti tidak ada kecocokan lebih dalam.
+            val next = node.children[labels[i]] ?: return best
             node = next
             matchedLabels++
             val category = node.category
             if (category != null) {
                 val matchedDomain = labels.subList(labels.size - matchedLabels, labels.size)
                     .joinToString(".")
-                return BlocklistMatch(matchedDomain = matchedDomain, category = category)
+                best = BlocklistMatch(matchedDomain = matchedDomain, category = category)
             }
         }
-        return null
+        return best
     }
 
     operator fun contains(domain: String): Boolean = match(domain) != null
