@@ -193,4 +193,52 @@ class PinGateManagerTest {
         assertEquals(PinVerificationResult.MalformedInput, manager.verify("12ab", PinGateMode.PIN))
         assertEquals(0, manager.status().failedAttempts)
     }
+
+    @Test
+    fun `setPin dan registerOtp gagal tertutup saat penyimpanan gagal menulis`() {
+        // `EncryptedPinStore` menelan kegagalan enkripsi (AndroidKeyStore terkunci)
+        // tanpa sinyal. Tanpa verifikasi baca-balik, manager melaporkan "berhasil"
+        // padahal PIN/OTP tidak pernah tersimpan — layar proteksi jadi tanpa kunci.
+        val store = object : PinStore {
+            override fun loadPinHash(): PinHashRecord? = null
+            override fun savePinHash(record: PinHashRecord) = Unit
+            override fun clearPinHash() = Unit
+            override fun loadOtp(): OtpRecord? = null
+            override fun saveOtp(record: OtpRecord) = Unit
+            override fun clearOtp() = Unit
+            override fun loadLockout(): LockoutState = LockoutState()
+            override fun saveLockout(state: LockoutState) = Unit
+        }
+        val clock = FakePinClock()
+        val manager = DefaultPinGateManager(store = store, hasher = fastHasher, clock = clock)
+
+        assertFalse("PIN yang gagal tersimpan tidak boleh dilaporkan berhasil", manager.setPin("246810"))
+        assertFalse(manager.status().pinConfigured)
+        assertFalse(
+            "OTP yang gagal tersimpan tidak boleh dilaporkan berhasil",
+            manager.registerOtp("654321", clock.wallMs + 10 * 60_000L),
+        )
+        assertFalse(manager.status().otpAvailable)
+    }
+
+    @Test
+    fun `setPin tidak menganggap rekaman lama sebagai penyimpanan berhasil`() {
+        // Penyimpanan yang gagal menimpa tetapi masih memuat PIN lama tidak boleh
+        // dilaporkan sukses: orang tua mengira PIN baru aktif padahal yang berlaku lama.
+        val store = InMemoryPinStore()
+        val manager = newManager(store)
+        assertTrue(manager.setPin("111111"))
+        val lama = store.pin
+
+        val storeMembeku = object : PinStore by store {
+            override fun savePinHash(record: PinHashRecord) = Unit
+        }
+        val managerMembeku = DefaultPinGateManager(
+            store = storeMembeku,
+            hasher = fastHasher,
+            clock = FakePinClock(),
+        )
+        assertFalse(managerMembeku.setPin("222222"))
+        assertEquals(lama, store.pin)
+    }
 }

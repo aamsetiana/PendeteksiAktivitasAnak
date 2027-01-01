@@ -73,14 +73,22 @@ class DefaultPinGateManager @Inject constructor(
     override fun setPin(pin: String): Boolean = synchronized(lock) {
         val hashed = hasher.hash(pin) ?: return false
         store.savePinHash(hashed)
-        true
+        // `PinStore.savePinHash` tidak bisa memberi sinyal gagal (mis. AndroidKeyStore
+        // terkunci sehingga enkripsi gagal diam-diam). Tanpa membaca balik, pemanggil
+        // diberi tahu "PIN tersimpan" padahal layar proteksi masih memakai PIN lama
+        // atau belum punya PIN sama sekali. Perbandingan penuh dipakai agar rekaman
+        // lama yang tertinggal tidak dianggap sebagai keberhasilan.
+        store.loadPinHash() == hashed
     }
 
     override fun registerOtp(otp: String, expiresAtEpochMs: Long): Boolean = synchronized(lock) {
         if (expiresAtEpochMs <= clock.nowMs()) return false
         val hashed = hasher.hash(otp) ?: return false
-        store.saveOtp(OtpRecord(hash = hashed, expiresAtEpochMs = expiresAtEpochMs))
-        true
+        val record = OtpRecord(hash = hashed, expiresAtEpochMs = expiresAtEpochMs)
+        store.saveOtp(record)
+        // Sama seperti [setPin]: OTP yang gagal tersimpan tidak boleh dilaporkan
+        // berhasil, kalau tidak orang tua mengira kode darurat sudah aktif.
+        store.loadOtp() == record
     }
 
     override fun verify(code: String, mode: PinGateMode): PinVerificationResult = synchronized(lock) {
