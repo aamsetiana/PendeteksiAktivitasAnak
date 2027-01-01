@@ -283,6 +283,44 @@ class ActiveScheduleIndicatorTest {
     }
 
     @Test
+    fun `nextBoundaryDelayMs jadwal sepanjang hari berbatas awal hari bukan jam mulainya`() {
+        // `startTime == endTime` berarti aktif sepanjang hari kalender itu saja
+        // (`Schedule.isActiveAt`), sehingga batas berikutnya adalah pukul 00:00
+        // hari berikutnya. Jika dihitung sebagai "08:00 sampai 08:00 besok",
+        // banner masih menyala pukul 00:00-08:00 padahal jadwal sudah berakhir.
+        val seharian = Schedule(
+            id = "libur",
+            name = "Hari tanpa layar",
+            days = setOf(DayOfWeek.SUNDAY),
+            startTime = LocalTime.of(8, 0),
+            endTime = LocalTime.of(8, 0),
+            mode = ScheduleMode.LOCK_ALL,
+        )
+
+        // Minggu 12:00 WIB -> 12 jam lagi ke Senin 00:00 WIB (bukan 20 jam ke 08:00).
+        val mingguSiang = Instant.parse("2026-12-06T05:00:00Z")
+        assertEquals(
+            12 * 60 * 60_000L,
+            ActiveScheduleResolver.nextBoundaryDelayMs(listOf(seharian), mingguSiang, zone),
+        )
+
+        // Sabtu 23:00 WIB -> 1 jam lagi ke Minggu 00:00 WIB (bukan 9 jam ke 08:00).
+        val sabtuMalam = Instant.parse("2026-12-05T16:00:00Z")
+        assertEquals(
+            60 * 60_000L,
+            ActiveScheduleResolver.nextBoundaryDelayMs(listOf(seharian), sabtuMalam, zone),
+        )
+
+        // Tepat Senin 00:00 WIB: jadwal Minggu sudah berakhir, batas berikutnya
+        // adalah Minggu 00:00 berikutnya (6 hari), bukan Minggu 08:00.
+        val seninDiniHari = Instant.parse("2026-12-06T17:00:00Z")
+        assertEquals(
+            6 * 24 * 60 * 60_000L,
+            ActiveScheduleResolver.nextBoundaryDelayMs(listOf(seharian), seninDiniHari, zone),
+        )
+    }
+
+    @Test
     fun `nextBoundaryDelayMs selalu minimal 1 ms`() {
         val tepatBatas = Instant.parse("2026-12-07T11:00:00Z") // Senin 18:00:00.000 WIB
         val belajar = Schedule(

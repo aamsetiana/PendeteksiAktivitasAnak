@@ -74,9 +74,22 @@ object ActiveScheduleResolver {
             val dayOfWeek = date.dayOfWeek
             for (schedule in enabledSchedules) {
                 if (dayOfWeek !in schedule.days) continue
-                val startInstant = date.atTime(schedule.startTime).atZone(zone).toInstant()
-                val endDate = if (schedule.endTime > schedule.startTime) date else date.plusDays(1)
-                val endInstant = endDate.atTime(schedule.endTime).atZone(zone).toInstant()
+                // `startTime == endTime` berarti jadwal aktif **sepanjang hari**
+                // kalender itu (lihat `Schedule.isActiveAt`): batasnya adalah awal
+                // hari dan awal hari berikutnya. Menghitungnya sebagai
+                // "08:00 sampai 08:00 besok" membuat banner tetap menyala sampai
+                // pukul 08:00 keesokan hari padahal jadwal sudah berakhir pukul
+                // 00:00 — anak melihat alasan yang sudah tidak berlaku (Larangan L8).
+                val startInstant: Instant
+                val endInstant: Instant
+                if (schedule.startTime == schedule.endTime) {
+                    startInstant = date.atStartOfDay(zone).toInstant()
+                    endInstant = date.plusDays(1).atStartOfDay(zone).toInstant()
+                } else {
+                    startInstant = date.atTime(schedule.startTime).atZone(zone).toInstant()
+                    val endDate = if (schedule.endTime > schedule.startTime) date else date.plusDays(1)
+                    endInstant = endDate.atTime(schedule.endTime).atZone(zone).toInstant()
+                }
 
                 if (startInstant.isAfter(now) && (nearest == null || startInstant.isBefore(nearest))) {
                     nearest = startInstant
