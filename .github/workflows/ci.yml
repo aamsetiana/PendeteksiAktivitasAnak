@@ -53,7 +53,11 @@ jobs:
       - name: ktlint (opsional)
         if: steps.detect.outputs.ready == 'true'
         run: |
-          if ./gradlew :tasks --all | grep -qi ktlintCheck; then
+          # Tampung keluaran dulu: `| grep -qi` membuat Gradle kena SIGPIPE dan
+          # `bash -e -o pipefail` menganggap kondisinya salah — ktlint terlewati
+          # diam-diam padahal terkonfigurasi.
+          GRADLE_TASKS="$(./gradlew :tasks --all 2>/dev/null || true)"
+          if grep -qi ktlintCheck <<<"$GRADLE_TASKS"; then
             ./gradlew --no-daemon ktlintCheck
           else
             echo "ktlint belum dikonfigurasi — lewati"
@@ -109,8 +113,11 @@ jobs:
       - name: Deteksi UI web
         id: web
         run: |
-          if find . -type f \( -name '*.html' -o -name '*.tsx' -o -name '*.jsx' \) \
-             -not -path './node_modules/*' -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' | grep -q .; then
+          # Jangan pakai `| grep -q .`: `grep -q` keluar pada kecocokan pertama,
+          # `find` kena SIGPIPE, dan `bash -e -o pipefail` (default Actions)
+          # menganggap langkah ini gagal. `-print -quit` berhenti di file pertama.
+          if [ -n "$(find . -type f \( -name '*.html' -o -name '*.tsx' -o -name '*.jsx' \) \
+             -not -path './node_modules/*' -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' -print -quit)" ]; then
             echo "has=true" >> "$GITHUB_OUTPUT"
           else
             echo "has=false" >> "$GITHUB_OUTPUT"
@@ -134,8 +141,10 @@ jobs:
       - name: Deteksi kode
         id: code
         run: |
-          if find . -type f \( -name '*.kt' -o -name '*.sql' \) \
-             -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' | grep -q .; then
+          # Sama seperti job design-detector: `| grep -q .` memicu SIGPIPE pada
+          # `find` dan menggagalkan langkah di bawah `bash -e -o pipefail`.
+          if [ -n "$(find . -type f \( -name '*.kt' -o -name '*.sql' \) \
+             -not -path './.agents/*' -not -path './.claude/*' -not -path './.opencode/*' -print -quit)" ]; then
             echo "has=true" >> "$GITHUB_OUTPUT"
           else
             echo "has=false" >> "$GITHUB_OUTPUT"
