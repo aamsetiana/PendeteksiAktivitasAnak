@@ -1,0 +1,24 @@
+# Daftar awal blocklist Penjaga Anak (RANCANGAN §3.3, PRD FR-10, ADR-005).
+#
+# Berkas ini hanya berisi domain uji/sinkhole standar agar filter lokal dapat
+# diuji secara offline tanpa memuat URL pihak ketiga sebelum CDN statis resmi
+# (GitHub Pages) dikonfigurasi oleh pemilik proyek.
+#
+# Format didukung:
+# - Direktif kategori: `# category: <slug>`
+# - Domain polos: `contoh.invalid`
+# - Format hosts: `0.0.0.0 contoh.invalid`
+# - Format AdBlock: `||contoh.invalid^`
+
+# category: malware
+malware.testing.google.test
+malware.wicar.org
+
+# category: phishing
+phishing.testing.google.test
+
+# category: adult
+adult-filter.invalid
+
+# category: gambling
+gambling-filter.invalid
