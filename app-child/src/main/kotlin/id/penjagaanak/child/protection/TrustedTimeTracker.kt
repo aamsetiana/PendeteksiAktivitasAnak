@@ -107,7 +107,14 @@ class DefaultTrustedTimeTracker @Inject constructor(
 
         val rebooted = isRebootDetected(anchor.elapsedRealtimeMs, elapsedNow, anchor.bootCount, bootNow)
         if (rebooted) {
-            return evaluateAfterReboot(wallNow, highWater, anchor.serverEpochMs, zone)
+            return evaluateAfterReboot(
+                wallNow = wallNow,
+                elapsedNow = elapsedNow,
+                bootNow = bootNow,
+                highWater = highWater,
+                anchorServerMs = anchor.serverEpochMs,
+                zone = zone,
+            )
         }
 
         val elapsedDelta = safeSubtract(elapsedNow, anchor.elapsedRealtimeMs).coerceAtLeast(0L)
@@ -150,6 +157,8 @@ class DefaultTrustedTimeTracker @Inject constructor(
 
     private fun evaluateAfterReboot(
         wallNow: Long,
+        elapsedNow: Long,
+        bootNow: Int?,
         highWater: Long,
         anchorServerMs: Long,
         zone: ZoneId,
@@ -198,6 +207,19 @@ class DefaultTrustedTimeTracker @Inject constructor(
         if (trustedNow > highWater) {
             store.saveHighWaterMs(trustedNow)
         }
+        // Jangkar wajib dipindahkan ke sesi boot yang baru. Tanpa ini,
+        // `isRebootDetected` akan terus bernilai true untuk selamanya dan
+        // `evaluateAfterReboot` mengambil alih seluruh evaluasi — sehingga
+        // deteksi manipulasi jam di dalam sesi ini (`CLOCK_MOVED_*`) tidak
+        // pernah berjalan: anak cukup me-reboot HP lalu memajukan jam.
+        store.saveAnchor(
+            TrustedTimeAnchor(
+                serverEpochMs = trustedNow,
+                elapsedRealtimeMs = elapsedNow,
+                wallClockMs = wallNow,
+                bootCount = bootNow,
+            ),
+        )
         return TrustedTimeReading(
             trustedNowMs = trustedNow,
             wallClockNowMs = wallNow,

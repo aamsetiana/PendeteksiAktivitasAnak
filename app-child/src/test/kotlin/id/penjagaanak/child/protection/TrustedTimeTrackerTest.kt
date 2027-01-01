@@ -169,6 +169,34 @@ class TrustedTimeTrackerTest {
     }
 
     @Test
+    fun `setelah reboot normal deteksi manipulasi jam tetap berjalan di sesi boot baru`() {
+        // Tanpa memindahkan jangkar ke sesi boot baru, `isRebootDetected` akan
+        // bernilai true selamanya sehingga seluruh evaluasi jatuh ke jalur
+        // `evaluateAfterReboot` — anak cukup me-reboot HP lalu memajukan jam
+        // untuk melewati jadwal tanpa terdeteksi.
+        val clock = FakeMonotonicClock(wallMs = baseEpochMs, elapsedMs = 500_000L, boot = 10)
+        val store = InMemoryTrustedTimeStore()
+        val tracker = newTracker(clock, store)
+        tracker.recordServerTime(baseEpochMs)
+
+        // Reboot normal: elapsed reset, jam wajar (+5 menit).
+        clock.boot = 11
+        clock.elapsedMs = 20_000L
+        clock.wallMs = baseEpochMs + 5 * 60_000L
+        assertEquals(TrustedTimeStatus.UNVERIFIED_AFTER_REBOOT, tracker.evaluate().status)
+
+        // Di sesi boot yang sama, anak memajukan jam 3 jam.
+        clock.elapsedMs += 60_000L
+        clock.wallMs += 3 * 60 * 60_000L
+        val tampered = tracker.evaluate()
+
+        assertEquals(TrustedTimeStatus.TAMPERED, tampered.status)
+        assertEquals(ClockTamperReason.CLOCK_MOVED_FORWARD, tampered.tamperReason)
+        assertTrue(tampered.requiresFailSafeLock)
+        assertNotNull(store.incident)
+    }
+
+    @Test
     fun `reboot wajar berstatus UNVERIFIED_AFTER_REBOOT dan menjaga batas bawah monotonik`() {
         val clock = FakeMonotonicClock(wallMs = baseEpochMs, elapsedMs = 500_000L, boot = 10)
         val store = InMemoryTrustedTimeStore()
