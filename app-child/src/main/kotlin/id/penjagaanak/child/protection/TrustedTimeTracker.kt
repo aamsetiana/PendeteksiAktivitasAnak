@@ -23,6 +23,12 @@ annotation class TrustedClock
  *
  * Mencegah manipulasi jam sistem oleh anak untuk melewati jadwal atau memperpanjang
  * izin sementara (`SECURITY-PRIVACY.md` T6).
+ *
+ * TODO(fase-5): `recordServerTime()` belum dipanggil dari mana pun — belum ada
+ * kode yang meneruskan header `Date` respons server ke sini, sehingga status
+ * waktu masih `UNSYNCED` di perangkat nyata dan `@TrustedClock` belum dipakai
+ * layar mana pun. Pemanggil yang dituju: `ChildApi` (saat `/policy` atau
+ * `/heartbeat` dibalas) dan `TamperGuard` (ROADMAP Fase 5).
  */
 interface TrustedTimeTracker {
     val state: StateFlow<TrustedTimeReading>
