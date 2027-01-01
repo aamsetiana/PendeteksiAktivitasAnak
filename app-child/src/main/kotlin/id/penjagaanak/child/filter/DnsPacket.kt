@@ -113,7 +113,7 @@ object DnsPacket {
 
                 val pointerLow = packet[offset + 1].toInt() and 0xFF
                 val target = ((len and POINTER_OFFSET_MASK) shl 8) or pointerLow
-                if (target < 0 || target >= length) return null
+                if (target < DNS_HEADER_SIZE || target >= length) return null
 
                 if (!jumped) {
                     questionEndAfterName = offset + 2
@@ -194,15 +194,39 @@ object DnsPacket {
 
     /** Bangun respons `NXDOMAIN` yang mempertahankan ID, bit RD, dan question asli. */
     fun buildNxDomainResponse(query: DnsQuery): ByteArray {
-        val questionBytes = query.rawPacket.copyOfRange(DNS_HEADER_SIZE, query.question.questionEndOffset)
-        val out = ByteArrayOutputStream(DNS_HEADER_SIZE + questionBytes.size)
+        val questionBytes = encodeQuestionSection(query)
+        val out = ByteArrayOutputStream(DNS_HEADER_SIZE + (questionBytes?.size ?: 0))
         writeU16(out, query.transactionId)
         writeU16(out, FLAG_RESPONSE_BASE or (query.flags and FLAG_RD_MASK) or RCODE_NXDOMAIN)
-        writeU16(out, 1) // QDCOUNT
+        // QDCOUNT=0 hanya bila question tidak dapat di-encode ulang. Untuk query hasil
+        // `parseQuery` cabang ini mustahil; bila terjadi, resolver membuang respons
+        // tanpa question — fail-closed, bukan membuka jalan.
+        writeU16(out, if (questionBytes != null) 1 else 0) // QDCOUNT
         writeU16(out, 0) // ANCOUNT
         writeU16(out, 0) // NSCOUNT
         writeU16(out, 0) // ARCOUNT
-        out.write(questionBytes)
+        if (questionBytes != null) out.write(questionBytes)
+        return out.toByteArray()
+    }
+
+    /**
+     * Bangun ulang section question (QNAME + QTYPE + QCLASS) dari data yang sudah
+     * di-parse, **tanpa** menyalin byte mentah query.
+     *
+     * **Mengapa tidak menyalin byte mentah:** query dari klien boleh memakai pointer
+     * kompresi RFC 1035 di dalam QNAME-nya. Offset pointer itu menunjuk posisi di
+     * paket **query**; setelah question disalin ke paket respons yang lebih pendek,
+     * offset yang sama bisa menunjuk ke luar batas paket atau ke byte acak. Resolver
+     * lalu menolak respons atau menafsirkan nama lain — sehingga pemblokiran gagal.
+     * Meng-encode ulang QNAME dari domain yang sudah dinormalisasi selalu
+     * menghasilkan section question yang sah dan mandiri.
+     */
+    private fun encodeQuestionSection(query: DnsQuery): ByteArray? {
+        val encodedName = encodeDomainName(query.question.domain) ?: return null
+        val out = ByteArrayOutputStream(encodedName.size + QUESTION_TAIL_SIZE)
+        out.write(encodedName)
+        writeU16(out, query.question.qtype)
+        writeU16(out, query.question.qclass)
         return out.toByteArray()
     }
 
@@ -218,31 +242,38 @@ object DnsPacket {
         ipv6Addresses: List<ByteArray> = emptyList(),
         ttlSeconds: Int = 60,
     ): ByteArray {
-        val questionBytes = query.rawPacket.copyOfRange(DNS_HEADER_SIZE, query.question.questionEndOffset)
+        // Question di-encode ulang (bukan disalin) supaya pointer kompresi pada
+        // query asli tidak menjadi offset liar di paket respons. Lihat
+        // [encodeQuestionSection].
+        val questionBytes = encodeQuestionSection(query)
         val answers = when (query.question.qtype) {
             TYPE_A -> ipv4Addresses.filter { it.size == 4 }
             TYPE_AAAA -> ipv6Addresses.filter { it.size == 16 }
             else -> emptyList()
         }
         val safeTtl = ttlSeconds.coerceAtLeast(0)
-        val out = ByteArrayOutputStream(DNS_HEADER_SIZE + questionBytes.size + answers.size * 28)
+        val out = ByteArrayOutputStream(
+            DNS_HEADER_SIZE + (questionBytes?.size ?: 0) + answers.size * 28,
+        )
 
         writeU16(out, query.transactionId)
         writeU16(out, FLAG_RESPONSE_BASE or (query.flags and FLAG_RD_MASK) or RCODE_NOERROR)
-        writeU16(out, 1) // QDCOUNT
-        writeU16(out, answers.size) // ANCOUNT
+        writeU16(out, if (questionBytes != null) 1 else 0) // QDCOUNT
+        writeU16(out, if (questionBytes != null) answers.size else 0) // ANCOUNT
         writeU16(out, 0) // NSCOUNT
         writeU16(out, 0) // ARCOUNT
-        out.write(questionBytes)
+        if (questionBytes != null) out.write(questionBytes)
 
-        for (addr in answers) {
-            // Pointer kompresi menunjuk langsung ke awal QNAME pada offset 12.
-            writeU16(out, 0xC00C)
-            writeU16(out, query.question.qtype)
-            writeU16(out, CLASS_IN)
-            writeI32(out, safeTtl)
-            writeU16(out, addr.size)
-            out.write(addr)
+        if (questionBytes != null) {
+            for (addr in answers) {
+                // Pointer kompresi menunjuk langsung ke awal QNAME pada offset 12.
+                writeU16(out, 0xC00C)
+                writeU16(out, query.question.qtype)
+                writeU16(out, CLASS_IN)
+                writeI32(out, safeTtl)
+                writeU16(out, addr.size)
+                out.write(addr)
+            }
         }
         return out.toByteArray()
     }

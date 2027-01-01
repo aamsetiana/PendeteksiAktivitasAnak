@@ -201,6 +201,49 @@ class DnsPacketTest {
         }
     }
 
+    @Test
+    fun `buildNxDomainResponse menulis ulang question sehingga pointer kompresi query tidak liar`() {
+        // Query dengan QNAME berpointer kompresi (offset 22 menunjuk suffix "example.com").
+        val pkt = byteArrayOf(
+            0xAB.toByte(), 0xCD.toByte(), 0x01, 0x00,
+            0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x03, 'w'.code.toByte(), 'w'.code.toByte(), 'w'.code.toByte(),
+            0xC0.toByte(), 0x16,
+            0x00, 0x01, 0x00, 0x01, // QTYPE=A, QCLASS=IN (end offset = 22)
+            0x07, 'e'.code.toByte(), 'x'.code.toByte(), 'a'.code.toByte(),
+            'm'.code.toByte(), 'p'.code.toByte(), 'l'.code.toByte(), 'e'.code.toByte(),
+            0x03, 'c'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte(),
+            0x00,
+        )
+        val query = DnsPacket.parseQuery(pkt)!!
+        val resp = DnsPacket.buildNxDomainResponse(query)
+
+        // Byte mentah tidak boleh disalin apa adanya: pointer 0xC0 0x16 akan menunjuk
+        // ke luar paket respons dan resolver menolaknya — pemblokiran gagal.
+        assertEquals(DnsPacket.RCODE_NXDOMAIN, readU16(resp, 2) and 0x0F)
+        assertEquals(1, readU16(resp, 4)) // QDCOUNT
+
+        // Question harus berupa QNAME utuh yang bisa di-parse ulang tanpa pointer.
+        val expectedName = DnsPacket.encodeDomainName("www.example.com")!!
+        val expectedTail = byteArrayOf(0x00, 0x01, 0x00, 0x01) // QTYPE=A, QCLASS=IN
+        assertArrayEquals(
+            expectedName + expectedTail,
+            resp.copyOfRange(DnsPacket.DNS_HEADER_SIZE, resp.size),
+        )
+    }
+
+    @Test
+    fun `parseQuery menolak pointer kompresi yang menunjuk ke dalam header`() {
+        // Pointer ke offset 2 (di dalam header DNS) bukan nama yang sah.
+        val pkt = byteArrayOf(
+            0x00, 0x01, 0x01, 0x00,
+            0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xC0.toByte(), 0x02,
+            0x00, 0x01, 0x00, 0x01,
+        )
+        assertNull(DnsPacket.parseQuery(pkt))
+    }
+
     private fun readU16(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset].toInt() and 0xFF) shl 8) or (bytes[offset + 1].toInt() and 0xFF)
 
