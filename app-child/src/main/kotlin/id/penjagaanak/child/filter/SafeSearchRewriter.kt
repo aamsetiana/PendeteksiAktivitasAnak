@@ -64,11 +64,16 @@ object SafeSearchRewriter {
     )
 
     private val YOUTUBE_DOMAINS: Set<String> = setOf(
+        // Apex wajib ikut: tanpa ini anak cukup mengetik `youtube.com` (tanpa
+        // `www.`) untuk melewati pembatasan video.
+        "youtube.com",
         "www.youtube.com",
         "m.youtube.com",
+        "music.youtube.com",
         "youtubei.googleapis.com",
         "youtube.googleapis.com",
         "www.youtube-nocookie.com",
+        "youtube-nocookie.com",
     )
 
     private val PIXABAY_DOMAINS: Set<String> = setOf(

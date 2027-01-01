@@ -67,7 +67,16 @@ class SafeSearchRewriterTest {
 
     @Test
     fun `youtube mengikuti flag enforceYoutubeRestricted`() {
-        listOf("www.youtube.com", "m.youtube.com", "youtubei.googleapis.com", "youtube.googleapis.com", "www.youtube-nocookie.com")
+        listOf(
+            "youtube.com",
+            "www.youtube.com",
+            "m.youtube.com",
+            "music.youtube.com",
+            "youtubei.googleapis.com",
+            "youtube.googleapis.com",
+            "youtube-nocookie.com",
+            "www.youtube-nocookie.com",
+        )
             .forEach { d ->
                 val strict = SafeSearchRewriter.rewrite(d, enforceYoutubeRestricted = true)
                 assertNotNull("Seharusnya rewrite saat strict aktif: $d", strict)
