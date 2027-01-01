@@ -34,7 +34,15 @@ data class PinGateStatus(
     val escalated: Boolean,
 )
 
-/** Pengelola verifikasi PIN/OTP beserta lockout persisten dan eskalasi. */
+/**
+ * Pengelola verifikasi PIN/OTP beserta lockout persisten dan eskalasi.
+ *
+ * TODO(fase-5): `PinGateScreen`/`PinGateViewModel` belum dibuka dari layar mana
+ * pun, dan `setPin()` belum dipanggil alur pendaftaran orang tua — jadi PIN
+ * belum pernah terpasang di perangkat nyata. Pemanggil yang dituju: layar
+ * pengaturan keamanan launcher (ROADMAP Fase 5: "Device Admin + layar PIN +
+ * lockout").
+ */
 interface PinGateManager {
     fun status(): PinGateStatus
     fun setPin(pin: String): Boolean
