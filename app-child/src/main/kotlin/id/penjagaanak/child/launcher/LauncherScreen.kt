@@ -1,37 +1,52 @@
 package id.penjagaanak.child.launcher
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.LockClock
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.penjagaanak.core.ui.component.AppIconGrid
-import id.penjagaanak.core.ui.component.BlockScreen
 import id.penjagaanak.core.ui.component.AppIconImage
+import id.penjagaanak.core.ui.component.BlockScreen
 import id.penjagaanak.core.ui.component.EmptyState
 import id.penjagaanak.core.ui.component.PenjagaProgressBar
 import id.penjagaanak.core.ui.component.RemainingTimeCard
 import id.penjagaanak.core.ui.format.DurationFormat
+import id.penjagaanak.core.ui.theme.PillShape
 import id.penjagaanak.core.ui.theme.Space
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import id.penjagaanak.core.ui.theme.statusColors
 
 /**
  * Launcher anak (`desain/ui/anak-launcher.png`).
@@ -149,17 +164,24 @@ internal fun LauncherContent(
             )
         }
 
+        state.activeSchedule?.let { schedule ->
+            ActiveScheduleBanner(schedule = schedule)
+        }
+
         if (state.apps.isEmpty()) {
             EmptyState(
-                title = if (state.appsLoadFailed) {
-                    "Belum bisa membaca daftar aplikasi"
-                } else {
-                    "Belum ada aplikasi yang diizinkan"
+                title = when {
+                    state.appsLoadFailed -> "Belum bisa membaca daftar aplikasi"
+                    state.activeSchedule?.isLockAll == true -> state.activeSchedule.title
+                    else -> "Belum ada aplikasi yang diizinkan"
                 },
-                message = if (state.appsLoadFailed) {
-                    "Minta orang tua membuka aplikasi ini sekali lagi."
-                } else {
-                    when (state.policySource) {
+                message = when {
+                    state.appsLoadFailed ->
+                        "Minta orang tua membuka aplikasi ini sekali lagi."
+                    state.activeSchedule?.isLockAll == true ->
+                        "Semua aplikasi dijeda sementara selama ${state.activeSchedule.timeRangeLabel}. " +
+                            "Kalau butuh akses penting, minta izin ke orang tua, ya."
+                    else -> when (state.policySource) {
                         // Aturan dari orang tua belum pernah diterima: katakan apa adanya.
                         PolicySource.LocalDefault ->
                             "Perangkat ini belum terhubung ke akun orang tua, jadi hanya " +
@@ -177,7 +199,11 @@ internal fun LauncherContent(
                             "Orang tua bisa menambah aplikasi lewat menu Aplikasi di HP mereka."
                     }
                 },
-                icon = Icons.Outlined.Apps,
+                icon = if (state.activeSchedule?.isLockAll == true) {
+                    Icons.Outlined.LockClock
+                } else {
+                    Icons.Outlined.Apps
+                },
             )
         } else {
             AppIconGrid(
@@ -235,6 +261,95 @@ internal fun LauncherContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+/**
+ * Banner indikator jadwal aktif ramah anak (`RANCANGAN.md` §3.6, `DESIGN.md` §1-§6).
+ *
+ * Selalu menampilkan ikon dan label teks di samping warna agar status mudah
+ * dikenali oleh semua pembaca (tidak bergantung warna saja).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ActiveScheduleBanner(
+    schedule: ActiveScheduleInfo,
+    modifier: Modifier = Modifier,
+) {
+    val containerColor = if (schedule.isLockAll) {
+        statusColors.warningContainer
+    } else {
+        MaterialTheme.colorScheme.tertiaryContainer
+    }
+    val contentColor = if (schedule.isLockAll) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    }
+    val icon = if (schedule.isLockAll) {
+        Icons.Outlined.LockClock
+    } else {
+        Icons.Outlined.Schedule
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${schedule.title}. ${schedule.modeChipLabel}. ${schedule.message}"
+            },
+        shape = MaterialTheme.shapes.large,
+        color = containerColor,
+    ) {
+        Row(
+            modifier = Modifier.padding(Space.lg),
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(24.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
+                    Text(
+                        text = schedule.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = contentColor,
+                    )
+                    // Memakai permukaan kontras tinggi + garis tepi 1 dp agar
+                    // batas chip selalu >= 3:1 terhadap latar banner (cerah & gelap).
+                    Surface(
+                        shape = PillShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, contentColor),
+                    ) {
+                        Text(
+                            text = schedule.modeChipLabel,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = contentColor,
+                        )
+                    }
+                }
+                Text(
+                    text = schedule.message,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = contentColor,
+                )
+            }
+        }
     }
 }
 
