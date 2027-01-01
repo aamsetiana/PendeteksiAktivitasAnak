@@ -5,6 +5,63 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 ## [Unreleased]
 
 ### Added
+- **Fondasi Fase 4–5 dari kontributor (7 branch, PR #8–#14)** — semuanya
+  **fondasi, belum tersambung ke UI/layanan**, jadi belum ada perlindungan baru
+  yang aktif di HP anak (Larangan L8: tidak ada teks UI yang mengklaim
+  sebaliknya). Tiap kelas yang belum dipanggil ditandai `TODO(fase-4/5):`
+  beserta pemanggil yang dituju (`AGENTS.md` §3.2).
+  - **Filter web DNS lokal** (`feat/filter-web-dns-engine`, `app-child/.../filter/`):
+    `DnsPacket` (parse query + bangun respons NXDOMAIN/alamat), `DomainName`
+    (normalisasi), `DomainBlocklist` (trie berkategori), `SafeSearchRewriter`,
+    dan `WebFilterEngine` yang menyatukan `PolicyEngine` + blocklist + grant
+    dengan urutan evaluasi deterministik. Pemanggil yang dituju: `VpnDnsService`.
+  - **Blocklist + sinkronisasi mingguan** (`feat/web-blocklist-repository-sync`):
+    aset `default-blocklist.txt` berkategori, `CategorizedBlocklistParser`,
+    `FileBlocklistCacheStore` atomik dengan verifikasi SHA-256 waktu-konstan,
+    `HttpBlocklistRemoteFetcher` (HTTPS, tanpa redirect otomatis sehingga tidak
+    bisa di-downgrade ke HTTP), `DefaultBlocklistRepository` fail-safe
+    (unduhan gagal/kosong/tidak cocok tidak pernah mengganti blocklist aktif),
+    dan `BlocklistSyncWorker` mingguan. `DefaultBlocklistSyncConfig` masih
+    mengembalikan `null` karena URL CDN resmi belum ditetapkan — sinkronisasi
+    belum pernah mengunduh apa pun.
+  - **Waktu tepercaya** (`feat/trusted-time-clock-tamper`,
+    `ADR/006-trusted-time.md`): `TrustedTimeTracker` berbasis `elapsedRealtime`
+    + jangkar waktu server, deteksi `CLOCK_MOVED_FORWARD`/`BACKWARD` dan
+    `WALL_CLOCK_REWIND_AFTER_REBOOT`/`EXTREME_FORWARD_JUMP`, high-water
+    monotonik, insiden persisten, serta `@TrustedClock` sebagai adaptor
+    `UsageClock`. `recordServerTime()` belum dipanggil dari mana pun sehingga
+    status waktu masih `UNSYNCED` di perangkat nyata.
+  - **Deteksi tamper lokal** (`feat/protection-tamper-guard`):
+    `AndroidProtectionSignalProbes` fail-closed (Akses penggunaan, notifikasi,
+    VPN, Device Admin/Owner, Aksesibilitas — semuanya hanya **diperiksa**, tidak
+    meminta izin baru), `FileTamperSignalQueue` atomik dengan deduplikasi
+    cooldown dan kapasitas berprioritas (membuang WARNING tertua lebih dulu),
+    `DefaultTamperGuard` yang menandai `protectionOk=false`, `tamperLocked`
+    untuk VPN/Device Admin dicabut atau jam dimanipulasi, dan
+    `ReasonCode.TAMPER_LOCKED` di `PolicyEngine`. `TamperPolicyConfig` bawaan
+    memakai `requireVpn/requireDeviceAdmin/requireAccessibility = false` supaya
+    tidak mengirim peringatan palsu untuk fitur yang belum aktif.
+  - **PIN anti-hapus** (`feat/protection-pin-gate`): `Pbkdf2PinHasher`
+    (`PBKDF2WithHmacSHA256`, salt acak 16 byte, `MessageDigest.isEqual`),
+    `EncryptedPinStore` (AES-256-GCM via AndroidKeyStore), `DefaultPinGateManager`
+    dengan lockout persisten bertingkat 15 → 30 → 60 menit yang tahan manipulasi
+    jam (memakai `maxOf` sisa waktu dinding dan monotonik), eskalasi level 3,
+    OTP sekali pakai, serta `PinGateScreen`/`PinGateViewModel`. Layar ini belum
+    dibuka dari menu mana pun.
+  - **Banner jadwal aktif di Kid Launcher** (`feat/launcher-active-schedule-banner`,
+    `RANCANGAN.md` §3.6): `ActiveScheduleResolver` menampilkan nama jadwal,
+    rentang waktu, mode (`Semua dijeda`/`Sebagian aplikasi`), dan pesan ramah
+    anak; `LauncherViewModel` menjadwalkan penyaringan ulang tepat saat batas
+    jadwal berikutnya. Pemilih jadwal memakai `firstOrNull { it.isActiveAt(...) }`
+    agar tidak pernah berbeda pendapat dengan `PolicyEngine`.
+  - **Panduan onboarding per merek HP** (`feat/onboarding-vendor-battery-guide`,
+    `PRD` FR-03): deteksi merek (Xiaomi/Redmi/POCO, OPPO/realme/OnePlus,
+    vivo/iQOO, Samsung, Huawei/HONOR + fallback Android standar),
+    `AndroidVendorGuideOpener` yang membuka layar pengaturan OEM di dalam
+    `runCatching` dengan fallback ke pengaturan baterai sistem (tidak crash di
+    merek tak dikenal), dan kartu panduan interaktif di `OnboardingScreen`.
+    Tidak ada centang palsu untuk status "Mulai Otomatis" karena Android tidak
+    menyediakan API publik untuk memeriksanya.
 - **Teks Kebijakan Privasi v1 lengkap di aplikasi & dokumen publik (celah 5, UU PDP)** —
   sebelumnya centang "Saya setuju Kebijakan Privasi & UU PDP" di layar masuk
   dan layar **Privasi & persetujuan** merujuk dokumen kebijakan yang tidak bisa
@@ -411,6 +468,60 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
   *(diverifikasi di emulator: `PUT /policy/app-rules` → ikon hilang dalam 6,2 detik)*
 
 ### Fixed
+- **Gerbang pemeriksaan Android terlewati diam-diam karena SIGPIPE** —
+  `has_kt()`/`has_sql()` di `automasi/check.sh` memakai `find … | grep -q .`.
+  `grep -q` keluar pada kecocokan pertama sehingga `find` menerima SIGPIPE
+  (exit 141); dengan `set -o pipefail` seluruh pipa dianggap gagal, `has_kt`
+  bernilai salah, dan **blok lint + unit test + gerbang cakupan core-policy
+  dilewati** sementara skrip tetap mencetak `LULUS` — padahal ada 211 berkas
+  `.kt` di repo. Pola yang sama ada di `grep -qi ktlintCheck`,
+  `grep -qi jacocoTestReport`, serta tiga langkah `ci.yml`
+  (design-detector, graphify, ktlint). Semuanya diganti: `find … -print -quit`
+  di dalam `$( )` (tanpa pipa) dan keluaran Gradle ditampung ke variabel lalu
+  di-`grep` lewat here-string. *(terbukti: `has_kt` mengembalikan 141 sepuluh
+  kali berturut-turut sebelum perbaikan; sesudahnya `check.sh` menjalankan
+  lint, unit test, dan gerbang 93,9%)*
+- **Respons DNS menyalin pointer kompresi query apa adanya** —
+  `DnsPacket.buildNxDomainResponse()`/`buildAddressResponse()` menyalin byte
+  question mentah dari query. Bila query memakai pointer kompresi RFC 1035,
+  offset pointer itu menunjuk posisi di paket **query** dan menjadi liar di
+  paket respons yang lebih pendek (probe: pointer `0xC016` → target 14199 pada
+  paket 22 byte): resolver menolak respons atau menafsirkan nama lain sehingga
+  pemblokiran gagal. Question kini di-encode ulang dari domain yang sudah
+  dinormalisasi lewat `encodeQuestionSection()`, dan `parseQuery()` menolak
+  pointer yang menunjuk ke dalam header DNS (`target < DNS_HEADER_SIZE`).
+- **Entri blocklist paling umum menutupi entri paling spesifik** —
+  `DomainBlocklist.match()` mengembalikan kecocokan **pertama** padahal
+  penelusuran trie berjalan dari TLD ke dalam. Akibatnya `badsite.example.com`
+  (kategori `adult`) tertutup oleh induknya `example.com` (kategori `ads`):
+  kategori salah, dan pengecualian `ALLOWED` untuk kategori `adult` tidak
+  pernah berlaku. Kini entri paling spesifik yang dikembalikan.
+- **Apex YouTube lolos dari pembatasan SafeSearch** — `YOUTUBE_DOMAINS` hanya
+  memuat `www.youtube.com`/`m.youtube.com`/`www.youtube-nocookie.com`. Anak
+  cukup mengetik `youtube.com` (tanpa `www.`) atau `music.youtube.com` untuk
+  melewati pembatasan video. Apex `youtube.com`, `music.youtube.com`, dan
+  `youtube-nocookie.com` kini ikut ditangani.
+- **Deteksi manipulasi jam mati total setelah reboot** —
+  `TrustedTimeTracker.evaluateAfterReboot()` tidak pernah memindahkan jangkar
+  ke sesi boot baru, sehingga `isRebootDetected` bernilai `true` untuk
+  selamanya dan seluruh evaluasi berhenti di jalur pasca-reboot: deteksi
+  `CLOCK_MOVED_*` tidak pernah berjalan lagi. Anak cukup me-reboot HP lalu
+  memajukan jam untuk melewati jadwal tanpa terdeteksi. Jangkar kini disimpan
+  ulang ke sesi boot baru setelah reboot yang wajar.
+- **`setPin()`/`registerOtp()` melaporkan berhasil padahal gagal menyimpan
+  (fail-open)** — `EncryptedPinStore` menelan kegagalan enkripsi (mis.
+  AndroidKeyStore terkunci) tanpa sinyal, sehingga `DefaultPinGateManager`
+  mengembalikan `true` padahal PIN tidak pernah tersimpan. Orang tua mengira
+  kunci anti-hapus sudah aktif, padahal layar proteksi masih memakai PIN lama
+  atau belum punya PIN sama sekali (Larangan L6). Keduanya kini membaca balik
+  rekaman yang baru disimpan dan membandingkannya penuh dengan yang diharapkan
+  (agar rekaman lama yang tertinggal tidak dianggap keberhasilan).
+- **Banner jadwal sepanjang hari tetap menyala sampai pagi berikutnya** —
+  `ActiveScheduleResolver.nextBoundaryDelayMs()` menghitung jadwal
+  `startTime == endTime` sebagai "08:00 sampai 08:00 besok", padahal
+  `Schedule.isActiveAt` memperlakukannya sebagai aktif sepanjang hari kalender
+  itu saja. Banner jadi menampilkan alasan yang sudah tidak berlaku pukul
+  00:00–08:00 (Larangan L8). Batasnya kini awal hari → awal hari berikutnya.
 - **Jadwal lintas tengah malam bocor ke malam berikutnya** — `Schedule.isActiveAt`
   memeriksa `dayOfWeek in days` sekali di awal lalu menerima `t >= startTime`
   untuk hari apa pun. Jadwal Selasa 21:00–06:00 karena itu mengunci HP anak

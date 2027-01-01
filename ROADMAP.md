@@ -87,7 +87,17 @@
 > berjalan), Fase 2 hampir selesai (sisa: QR pairing, deploy Supabase nyata).
 > Fase 3 selesai: permintaan izin, reset harian, grant kedaluwarsa, jadwal lintas
 > tengah malam, jadwal yang dapat dibuat/diubah/dimatikan/dihapus orang tua, dan
-> batas harian (per aplikasi + total semua aplikasi). Fase 4–8 belum.
+> batas harian (per aplikasi + total semua aplikasi).
+>
+> **Fase 4–5: fondasi selesai, belum tersambung** (7 branch kontributor, PR #8–#14,
+> semuanya `app-child/**`). Yang sudah ada dan teruji unit test: mesin filter web
+> DNS (`WebFilterEngine` + `DnsPacket` + `DomainBlocklist` + `SafeSearchRewriter`),
+> blocklist berkategori + cache atomik + `BlocklistSyncWorker` mingguan,
+> `TrustedTimeTracker` (ADR-006), `TamperGuard` + antrean sinyal, PIN/OTP dengan
+> lockout bertingkat, banner jadwal aktif di launcher, dan panduan onboarding per
+> merek HP. **Belum ada satu pun yang berjalan di HP anak** karena belum ada
+> pemanggilnya; tiap kelas ditandai `TODO(fase-4/5):` beserta pemanggil yang
+> dituju. Fase 6–8 belum.
 
 ### Fase 2 — Kontrol Aplikasi
 - [x] PolicyEngine + unit test ≥ 90% *(22 test, cakupan 93,2%)*
@@ -240,9 +250,39 @@
 >     - **Cadangan (backup) belum ikut terhapus** — baris yang sudah dihapus
 >       masih ada di dump mingguan (`DATABASE.md` §9) sampai masa simpan backup
 >       habis; kebijakan retensi backup belum ditulis.
+> 11. **Fondasi Fase 4–5 sudah ada tetapi belum tersambung ke apa pun**
+>     (PR #8–#14). Teruji unit test, tetapi **tidak berjalan di HP anak**:
+>     - `WebFilterEngine` / `BlocklistRepository` belum dipanggil `VpnDnsService`
+>       (belum ada), dan izin `BIND_VPN_SERVICE` belum dideklarasikan.
+>     - `TamperGuard.evaluate()` belum dipanggil `MonitorService`; sinyal antrean
+>       belum dikirim ke server dan belum ada FCM.
+>     - `PinGateScreen` belum dibuka dari menu mana pun; `setPin()` belum
+>       dipanggil alur pendaftaran orang tua.
+>     - `TrustedTimeTracker.recordServerTime()` belum menerima waktu server, jadi
+>       status waktu masih `UNSYNCED` di perangkat nyata dan `@TrustedClock` belum
+>       dipakai layar mana pun.
+>     - `DefaultBlocklistSyncConfig` mengembalikan `null` (URL CDN resmi belum
+>       ditetapkan), sehingga `BlocklistSyncWorker` belum pernah mengunduh.
+>     Semua titik masuk ini ditandai `TODO(fase-4/5):` beserta pemanggil yang
+>     dituju, sesuai `AGENTS.md` §3.2.
 
 ### Fase 3 — Izin & Jadwal
 - [x] Permintaan izin end-to-end *(dipindah ke Fase 2 — sudah jalan)*
+- [x] Panduan autostart & hemat baterai per merek HP (FR-03) —
+      `VendorBatteryGuide` + `AndroidVendorGuideOpener`: deteksi merek
+      (Xiaomi/Redmi/POCO, OPPO/realme/OnePlus, vivo/iQOO, Samsung,
+      Huawei/HONOR + fallback Android standar), membuka layar pengaturan OEM di
+      dalam `runCatching` dengan fallback ke pengaturan baterai sistem, dan
+      kartu panduan interaktif di `OnboardingScreen`. Tidak ada centang palsu
+      untuk status "Mulai Otomatis" karena Android tidak menyediakan API publik
+      untuk memeriksanya (Larangan L8).
+- [x] Banner jadwal aktif di Kid Launcher (RANCANGAN §3.6) —
+      `ActiveScheduleResolver` + `LauncherScreen`/`LauncherViewModel`: nama
+      jadwal, rentang waktu, mode (`Semua dijeda`/`Sebagian aplikasi`), pesan
+      ramah anak, dan penjadwalan penyaringan ulang tepat saat batas berikutnya.
+      Pemilih jadwal memakai `firstOrNull { it.isActiveAt(...) }` agar tidak
+      pernah berbeda pendapat dengan `PolicyEngine`. Jadwal sepanjang hari
+      (`startTime == endTime`) berbatas awal hari, bukan jam mulainya.
 - [x] Grant kedaluwarsa otomatis — `LauncherViewModel` memakai satu sumber waktu
       (`UsageClock`) untuk semua evaluasi dan menjadwalkan penyaringan ulang tepat
       saat grant terdekat habis, tanpa menunggu `/policy` berikutnya; penegakan
@@ -273,14 +313,52 @@
       esbuild, belum diuji terhadap Supabase nyata)*
 
 ### Fase 4 — Filter Web
-- [ ] VPN DNS lokal + blocklist
-- [ ] SafeSearch
-- [ ] Allow/block domain
-- [ ] Deteksi VPN revoke
+- [ ] VPN DNS lokal + blocklist — **fondasi selesai, belum tersambung.**
+      Sudah ada (teruji unit test): `WebFilterEngine`, `DnsPacket`,
+      `DomainBlocklist`, `SafeSearchRewriter`, `DomainName`,
+      `BlocklistRepository` + cache atomik SHA-256 + `BlocklistSyncWorker`
+      mingguan. **Sisa:** `VpnDnsService` (butuh izin `BIND_VPN_SERVICE` di
+      `AndroidManifest.xml` — wilayah Pemilik), panggil `loadInitial()` +
+      `BlocklistSyncWorker.schedule()` saat app start, dan tetapkan URL CDN
+      blocklist resmi (`DefaultBlocklistSyncConfig` masih `null`).
+- [ ] SafeSearch — **logika selesai** (`SafeSearchRewriter`: Google, Bing,
+      DuckDuckGo, YouTube + apex `youtube.com`/`youtube-nocookie.com`);
+      **sisa:** dipanggil dari `VpnDnsService` saat keputusan `RewriteSafeSearch`.
+- [ ] Allow/block domain — **logika selesai** di `WebFilterEngine` (urutan
+      evaluasi deterministik: darurat → tamper lock → jadwal LOCK_ALL →
+      webAllow/webBlock paling spesifik → `TimeGrant` → blocklist → default
+      mode); **sisa:** disambungkan ke `VpnDnsService`.
+- [ ] Deteksi VPN revoke — **logika selesai** (`AndroidProtectionSignalProbes.vpnActive()`
+      fail-closed + `TamperGuard` menandai `VPN_REVOKED` dan `tamperLocked`);
+      **sisa:** `TamperGuard.evaluate()` dipanggil `MonitorService` berkala dan
+      sinyalnya dikirim ke server. `TamperPolicyConfig.requireVpn` masih `false`
+      sampai VPN benar-benar aktif (agar tidak ada peringatan palsu).
 
 ### Fase 5 — Proteksi
-- [ ] Device Admin + layar PIN + lockout
-- [ ] Semua jalur tamper memicu alert
+- [ ] Device Admin + layar PIN + lockout — **logika + layar selesai, belum
+      tersambung.** Sudah ada: `Pbkdf2PinHasher`, `EncryptedPinStore`
+      (AES-256-GCM AndroidKeyStore), `DefaultPinGateManager` (lockout 15/30/60
+      menit tahan manipulasi jam, eskalasi, OTP sekali pakai), `PinGateScreen` +
+      `PinGateViewModel`. **Sisa:** buka `PinGateScreen` dari pengaturan launcher,
+      panggil `setPin()` di alur pendaftaran orang tua, dan permintaan Device
+      Admin (butuh `device_admin.xml` + deklarasi di `AndroidManifest.xml` —
+      wilayah Pemilik).
+- [ ] Semua jalur tamper memicu alert — **deteksi lokal selesai, pengiriman
+      belum.** Sudah ada: `TamperGuard` + `FileTamperSignalQueue` (atomik,
+      deduplikasi cooldown, kapasitas berprioritas) + `TrustedTimeTracker` +
+      `ReasonCode.TAMPER_LOCKED`. **Sisa:** `MonitorService` memanggil
+      `TamperGuard.evaluate()` berkala, `pendingSignals()` dikirim ke
+      `POST /alerts` (sisi server — wilayah Pemilik), dan FCM push ke HP orang
+      tua.
+- [ ] Kunci fail-safe lintas evaluasi — **belum diputuskan.** Saat ini
+      `requiresFailSafeLock` hanya terisi pada evaluasi yang *mendeteksi*
+      penyimpangan; begitu anak mengembalikan jam ke angka benar, pembacaan
+      kembali `TRUSTED` dengan `requiresFailSafeLock=false` padahal insiden
+      belum dikonfirmasi. Uji kontributor
+      (`insiden manipulasi jam tetap terkunci walau anak mengembalikan jam ke
+      normal`) justru mengharapkan perilaku itu, jadi membaliknya butuh
+      keputusan Pemilik + perubahan uji + catatan di `ADR/006`. Risiko saat ini
+      nol karena belum ada konsumen yang membaca flag tersebut.
 - [x] Heartbeat perangkat *(dipindah ke Fase 2 — sudah jalan)*
 - [x] Pemeriksaan izin yang mengisi `protection_ok=false` — `DeviceStatusSource`
       memeriksa Akses penggunaan (`AppOpsManager`) dan notifikasi; heartbeat
